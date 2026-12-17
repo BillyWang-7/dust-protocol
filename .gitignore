@@ -1,0 +1,11 @@
+# 依赖与本地临时产物
+node_modules/
+
+# 测试脚本与截图产物（不进版本库；游戏本体是 index.html）
+test/
+*.log
+Thumbs.db
+.DS_Store
+
+# 工具内部目录
+.workbuddy/
