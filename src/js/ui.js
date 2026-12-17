@@ -10,6 +10,7 @@ let lockTimer = null;
 let buyCards = {};
 let scoreboardBuilt = false;
 const pointerLook = { edgeX: 0, edgeY: 0, relockAt: 0 };
+let radarLastT = -10;
 let buyMenuTeam = null;
 const TEAM_LABEL = { CT: '反恐精英', T: '恐怖分子' };
 function pTeamClass() { return player && player.team === TT ? 't' : 'ct'; }
@@ -28,7 +29,8 @@ function initUI() {
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
     'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
-    'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint'];
+    'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
+    'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
   for (const id of ids) UI[id] = $(id);
   UI.timerPanel = UI.roundTimer.parentElement;
   UI.ammoNums = UI.ammoMag.parentElement;
@@ -38,11 +40,34 @@ function initUI() {
   UI.tPips.innerHTML = '<span class="pip"></span>'.repeat(5);
   UI.ctPipEls = Array.from(UI.ctPips.children);
   UI.tPipEls = Array.from(UI.tPips.children);
+  // crosshair colour swatches
+  if (UI.chSwatches) UI.chSwatches.innerHTML = CROSS_COLORS.map(c => `<button class="swatch" type="button" data-color="${c}" style="--sw:${c}" title="准星颜色 ${c}"></button>`).join('');
   // fx canvas sizing
   resizeFxCanvas();
   buildBuyMenu(CT);
   buildScoreboard();
+  syncSettingsUI();
   drawMenuRadar();
+}
+
+/* ---------------- settings panel (crosshair / trajectory / persistence) ---------------- */
+function syncSettingsUI() {
+  if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
+  if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
+  if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
+  if (UI.volRange) { UI.volRange.value = Math.round(G.volume * 100); UI.volVal.textContent = Math.round(G.volume * 100); }
+  if (UI.diffGroup) UI.diffGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.diff === G.difficulty));
+  if (UI.chSwatches) UI.chSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('active', String(el.dataset.color).toLowerCase() === String(G.cross.color).toLowerCase()));
+  if (UI.chGap) { UI.chGap.value = G.cross.gap; UI.chGapVal.textContent = String(G.cross.gap); }
+  if (UI.chLen) { UI.chLen.value = G.cross.len; UI.chLenVal.textContent = String(G.cross.len); }
+  if (UI.chDot) UI.chDot.classList.toggle('on', !!G.cross.dot);
+  if (UI.chHideScoped) UI.chHideScoped.classList.toggle('on', !!G.cross.hideScoped);
+  if (UI.chTraj) UI.chTraj.classList.toggle('on', !!G.traj);
+}
+function applySettingsUI() {
+  saveSettings();
+  syncSettingsUI();
+  if (G.state === 'playing') updateHUD(true);
 }
 
 function resizeFxCanvas() {
@@ -117,7 +142,8 @@ function addKillfeed(entry) {
     el.innerHTML = `<span class="sys">${entry.text}</span>`;
   } else {
     el.className = 'kf ' + (entry.killerTeam === CT ? 'ct' : 't') + (entry.me || entry.assist ? ' me' : '');
-    let html = `<span class="k">${entry.killerName}</span><span class="w">${entry.weapon}</span>`;
+    const wIco = (entry.weaponId && typeof weaponIconSvg === 'function') ? weaponIconSvg(entry.weaponId) : '';
+    let html = `<span class="k">${entry.killerName}</span><span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
     if (entry.headshot) html += '<span class="hs">爆头</span>';
     html += `<span class="v">${entry.victimName}</span>`;
     if (entry.reward) html += `<span class="r">+$${entry.reward}</span>`;
@@ -244,13 +270,14 @@ function renderScoreboard() {
     if (team === CT) list.push(player);
     for (const b of bots) if (b.team === team) list.push(b);
     let h = `<div class="sb-team"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
-      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>资金 / 武器</span></div>`;
+      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>资金 / 武器</span></div>`;
     for (const m of list) {
       const dotCls = m.alive ? (team === CT ? 'ct' : 't') : '';
       const right = m.isPlayer ? fmtMoney(player.money) : fmtWeaponShort(m.weapon);
+      const dmg = Math.round(m.isPlayer ? (G.stats.damage || 0) : (m.damage || 0));
       h += `<div class="sb-row ${m.alive ? '' : 'dead'} ${m.isPlayer ? 'me' : ''}">
         <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${m.isPlayer ? '你' : m.name}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
-        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-money">${right}</span></div>`;
+        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-num sb-dmg">${dmg}</span><span class="sb-money">${right}</span></div>`;
     }
     h += '</div>';
     return h;
@@ -342,6 +369,9 @@ function drawFxCanvas() {
 function drawRadar() {
   const cvs = UI.radar;
   if (!cvs || !minimapBase) return;
+  // the radar only needs ~22 updates per second — skip redundant 2D canvas redraws
+  if (G.time >= radarLastT && G.time - radarLastT < 0.045) return;
+  radarLastT = G.time;
   const ctx = cvs.getContext('2d');
   const S = 440;
   ctx.clearRect(0, 0, S, S);
@@ -424,7 +454,9 @@ function setStyle(el, key, prop, val) {
   const k = key + ':' + prop;
   if (hudCache[k] === val) return;
   hudCache[k] = val;
-  el.style[prop] = val;
+  // CSS custom properties (--gap, --len, --ch-color …) must go through setProperty
+  if (prop.charCodeAt(0) === 45) el.style.setProperty(prop, val);
+  else el.style[prop] = val;
 }
 
 function updateHUD(force) {
@@ -440,7 +472,7 @@ function updateHUD(force) {
   if (hudCache.tScore !== undefined && hudCache.tScore !== tStr) { UI.tScore.classList.remove('bump'); void UI.tScore.offsetWidth; UI.tScore.classList.add('bump'); }
   setText(UI.ctScore, 'ctScore', ctStr);
   setText(UI.tScore, 'tScore', tStr);
-  setText(UI.roundBadge, 'roundBadge', 'R' + Math.max(1, G.round));
+  setText(UI.roundBadge, 'roundBadge', (G.ot > 0 ? 'OT' + G.ot + ' · ' : '') + 'R' + Math.max(1, G.round));
   let tTxt, pTxt;
   if (G.state === 'matchEnd') { tTxt = '—'; pTxt = '行动结束'; }
   else if (phase === 'buy') { tTxt = fmtClock(G.buyTime); pTxt = '购买阶段'; }
@@ -490,6 +522,16 @@ function updateHUD(force) {
     if (def.kind === 'melee') sub = '近战武器 · 背刺一击致命';
     else if (def.kind === 'grenade') sub = '投掷物 · 左键投掷';
     setText(UI.weaponSub, 'weaponSub', sub);
+    if (UI.penTag) {
+      if (def.kind === 'gun') {
+        const layers = penLayers(def.pen);
+        setClass(UI.penTag, 'penTag', 'hidden', false);
+        setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
+        setClass(UI.penTag, 'penTag', 'none', layers === 0);
+      } else {
+        setClass(UI.penTag, 'penTag', 'hidden', true);
+      }
+    }
     if (def.kind === 'gun') {
       const ammo = curAmmo();
       const mag = ammo ? ammo.mag : 0, res = ammo ? ammo.reserve : 0;
@@ -497,7 +539,9 @@ function updateHUD(force) {
       setText(UI.ammoReserve, 'ammoReserve', String(res));
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'inline');
       setClass(UI.ammoNums, 'ammoNums', 'low', mag <= Math.max(1, Math.floor(def.mag * 0.18)));
+      setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));
     } else {
+      setClass(UI.ammoNums, 'ammoNums', 'critical', false);
       const n = def.kind === 'grenade' ? player.inv.nades[def.id] : 1;
       setText(UI.ammoMag, 'ammoMag', def.kind === 'melee' ? '∞' : String(n));
       setText(UI.ammoReserve, 'ammoReserve', '');
@@ -526,15 +570,20 @@ function updateHUD(force) {
   }
   if (bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
-  // crosshair
-  let gap = 5;
+  // crosshair (style comes from the player's saved settings)
+  const cr = G.cross || CROSS_DEFAULT;
+  let gap = cr.gap;
   if (def && def.kind === 'gun') {
     const sp = computeSpread(def);
-    gap = clamp(4 + sp * 400 + player.vmKick * 1.2, 4, 38);
-  } else if (def && def.kind === 'melee') gap = 6;
+    gap = clamp(cr.gap + sp * 400 + player.vmKick * 1.2, 3, 46);
+  } else if (def && def.kind === 'melee') gap = cr.gap + 1;
   setStyle(UI.crosshair, 'crosshair', '--gap', gap.toFixed(1) + 'px');
+  setStyle(UI.crosshair, 'crosshair', '--len', cr.len + 'px');
+  setStyle(UI.crosshair, 'crosshair', '--ch-color', cr.color);
+  setClass(UI.crosshair, 'crosshair', 'no-dot', !cr.dot);
   setClass(UI.crosshair, 'crosshair', 'dead', !player.alive);
   setClass(UI.crosshair, 'crosshair', 'scoped', !!player.scoped);
+  setClass(UI.crosshair, 'crosshair', 'keep', !!player.scoped && !cr.hideScoped);
   setClass(UI.crosshair, 'crosshair', 'flashed', G.flashTimer > 0.35);
   // reload
   const showReload = player.reloading && player.alive && def && def.kind === 'gun';
@@ -543,20 +592,26 @@ function updateHUD(force) {
     const pct = clamp(1 - player.reloadT / player.reloadDur, 0, 1) * 100;
     setStyle(UI.reloadBarFill, 'reloadFill', 'width', pct.toFixed(0) + '%');
   }
-  // phase hint
-  const showPhaseHint = phase === 'buy' && G.state === 'playing';
+  // phase hint (buy phase instructions / post-round looting countdown)
+  const showPhaseHint = (phase === 'buy' || phase === 'roundEnd') && G.state === 'playing';
   setClass(UI.phaseHint, 'phaseHint', 'hidden', !showPhaseHint);
   if (showPhaseHint) {
-    const html = `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`;
+    const html = phase === 'buy'
+      ? `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`
+      : `回合结束 · 可自由移动与拾取装备 · <b class="roundend-sec">${Math.max(0, Math.ceil((G.roundEndDur || 6) - (G.roundEndT || 0)))}</b> 秒后进入下一回合`;
     if (hudCache.phaseHintHtml !== html) { hudCache.phaseHintHtml = html; UI.phaseHint.innerHTML = html; }
   }
   // action hint / world progress / spectate
   let action = '';
-  if (G.state === 'playing' && player.alive && phase !== 'roundEnd') {
+  if (G.state === 'playing' && player.alive) {
     if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹';
-    else if (player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4';
-    else if (player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
-    else if (player.nearPickup) action = `<kbd>E</kbd> 拾取 ${pickupDisplayName(player.nearPickup)}`;
+    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4';
+    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
+    else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {
+      const n = player.nearPickups ? player.nearPickups.length : 1;
+      const idx = n > 1 ? ` <em class="pick-idx">${player.nearPickupIdx + 1}/${n}</em>` : '';
+      action = `<kbd>E</kbd> 拾取${idx} ${pickupDisplayName(player.nearPickup)}` + (n > 1 ? ' · <kbd>X</kbd> 切换' : '');
+    }
   }
   setClass(UI.actionHint, 'actionHint', 'hidden', !action);
   if (action && hudCache.actionHtml !== action) { hudCache.actionHtml = action; UI.actionHint.innerHTML = action; }
@@ -624,7 +679,17 @@ function onRoundStartUI(first) {
   G.buyOpen = false; G.scoreOpen = false; G.paused = false; G.softUnlock = false;
   G.flashTimer = 0; G.dmgFlash = 0;
   const tcls = pTeamClass();
-  if (G.justSwapped) {
+  if (G.ot > 0) {
+    if (G.justSwapped) {
+      G.justSwapped = false;
+      const isT = player.team === TT;
+      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot} · SIDE SWAP`, '加时赛换边',
+        `你已换到${isT ? '恐怖分子' : '反恐精英'} · 每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY}`, tcls, 3.6);
+    } else {
+      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot}`, `加时赛 · 第 ${G.round} 回合`,
+        `每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY} · 双方已换边`, tcls, 2.8);
+    }
+  } else if (G.justSwapped) {
     G.justSwapped = false;
     const isT = player.team === TT;
     showBanner(`ROUND ${G.round} · SIDE SWAP · 下半场`, isT ? '换边：恐怖分子' : '换边：反恐精英',
@@ -695,7 +760,7 @@ function onMatchEndUI() {
   UI.endEyebrow.textContent = win ? 'MISSION COMPLETE' : 'MISSION FAILED';
   UI.endTitle.textContent = win ? '行动成功' : '行动失败';
   const winLine = G.ctScore > G.tScore ? `反恐精英以 ${G.ctScore} : ${G.tScore} 赢得本场爆破行动` : `恐怖分子以 ${G.tScore} : ${G.ctScore} 赢下本场爆破行动`;
-  UI.endSub.textContent = `${win ? '你所在的' + TEAM_LABEL[player.team] + '获胜' : '你所在的' + TEAM_LABEL[player.team] + '落败'} · ${winLine}`;
+  UI.endSub.textContent = `${win ? '你所在的' + TEAM_LABEL[player.team] + '获胜' : '你所在的' + TEAM_LABEL[player.team] + '落败'} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
   UI.endCt.textContent = G.ctScore; UI.endT.textContent = G.tScore;
   const acc = G.stats.shots > 0 ? Math.round(G.stats.hits / G.stats.shots * 100) : 0;
   const cells = [
@@ -738,8 +803,7 @@ function pauseGame() {
   keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
   input.fireHeld = false; input.firePressed = false;
   hideScoreboard();
-  UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2);
-  UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100);
+  syncSettingsUI();
   UI.pause.classList.remove('hidden');
   UI.app.classList.add('paused-mode', 'ui-cursor');
   G.softUnlock = true;
@@ -781,6 +845,7 @@ function quitToMenu() {
   UI.flashOverlay.style.opacity = '0';
   UI.dmgVignette.style.opacity = '0';
   botGroup.visible = false;
+  if (typeof hideTrajPreview === 'function') hideTrajPreview();
   if (bomb) bomb.mesh.visible = false;
   if (view.model) view.model.outer.visible = false;
   keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
@@ -965,6 +1030,8 @@ function bindEvents() {
     else if (code === 'Digit4') switchSlot('he');
     else if (code === 'Digit5') switchSlot('flash');
     else if (code === 'Digit6') switchSlot('smoke');
+    else if (code === 'KeyG') dropCurrentWeapon();
+    else if (code === 'KeyX') cyclePickupTarget();
   });
   document.addEventListener('keyup', (e) => {
     keys[e.code] = false;
@@ -976,17 +1043,19 @@ function bindEvents() {
   UI.diffGroup.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
       G.difficulty = btn.dataset.diff;
-      UI.diffGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      applySettingsUI();
     });
   });
   UI.sensRange.addEventListener('input', () => {
     G.sensitivity = parseFloat(UI.sensRange.value);
     UI.sensVal.textContent = G.sensitivity.toFixed(2);
+    saveSettings();
   });
   UI.volRange.addEventListener('input', () => {
     const v = parseInt(UI.volRange.value, 10) / 100;
     UI.volVal.textContent = UI.volRange.value;
     Sound.setVolume(v);
+    saveSettings();
   });
   // pause
   UI.btnResume.addEventListener('click', () => resumeGame());
@@ -996,12 +1065,37 @@ function bindEvents() {
     G.sensitivity = parseFloat(UI.pauseSens.value);
     UI.pauseSensVal.textContent = G.sensitivity.toFixed(2);
     UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = G.sensitivity.toFixed(2);
+    saveSettings();
   });
   UI.pauseVol.addEventListener('input', () => {
     const v = parseInt(UI.pauseVol.value, 10) / 100;
     UI.pauseVolVal.textContent = UI.pauseVol.value;
     UI.volRange.value = UI.pauseVol.value; UI.volVal.textContent = UI.pauseVol.value;
     Sound.setVolume(v);
+    saveSettings();
+  });
+  // crosshair & interface settings (saved to localStorage)
+  if (UI.chSwatches) UI.chSwatches.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.swatch');
+    if (!b) return;
+    G.cross.color = b.dataset.color;
+    applySettingsUI();
+    Sound._click(1700, 0.03, 0.05);
+  });
+  if (UI.chGap) UI.chGap.addEventListener('input', () => {
+    G.cross.gap = clamp(parseInt(UI.chGap.value, 10) || 5, 2, 14);
+    applySettingsUI();
+  });
+  if (UI.chLen) UI.chLen.addEventListener('input', () => {
+    G.cross.len = clamp(parseInt(UI.chLen.value, 10) || 7, 3, 12);
+    applySettingsUI();
+  });
+  if (UI.chDot) UI.chDot.addEventListener('click', () => { G.cross.dot = !G.cross.dot; applySettingsUI(); });
+  if (UI.chHideScoped) UI.chHideScoped.addEventListener('click', () => { G.cross.hideScoped = !G.cross.hideScoped; applySettingsUI(); });
+  if (UI.chTraj) UI.chTraj.addEventListener('click', () => {
+    G.traj = !G.traj;
+    if (!G.traj && typeof hideTrajPreview === 'function') hideTrajPreview();
+    applySettingsUI();
   });
   // match end
   UI.btnAgain.addEventListener('click', () => {

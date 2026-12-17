@@ -65,6 +65,7 @@ function stepSim(dt) {
     updateFx(dt);
     updateDust(dt, camera.position);
     G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
+    updateSmokeOcclusion();
     return;
   }
   if (player.alive) {
@@ -81,6 +82,7 @@ function stepSim(dt) {
   updateFx(dt);
   updateDust(dt, camera.position);
   G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
+  updateSmokeOcclusion();
   input.firePressed = false;
 }
 
@@ -116,6 +118,7 @@ function mainLoop(now) {
 
 function boot() {
   try {
+    loadSettings();
     buildTextures();
     buildMaterials();
     initRenderer();
@@ -149,7 +152,7 @@ function boot() {
 
 function setupDebugApi() {
   window.__DP = {
-    G, input, keys, version: GAME_VERSION,
+    G, input, keys, version: GAME_VERSION, saveSettings, loadSettings, CROSS_COLORS, CROSS_DEFAULT,
     get player() { return player; },
     get bots() { return bots; },
     get bomb() { return bomb; },
@@ -157,6 +160,9 @@ function setupDebugApi() {
     get renderer() { return renderer; },
     get projectiles() { return projectiles; },
     THREE, refreshBuyMenu, updatePickups, botConsiderGrenade, clearPickups, findPath, planPath,
+    dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
+    groundHeightAt, launchGrenade, throwParamsFromCamera, botLobPlan, handleShooting, updatePlayer,
+    spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, get smokes() { return smokes; },
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
@@ -212,6 +218,8 @@ function setupDebugApi() {
       state() {
         return {
           state: G.state, phase: G.phase, paused: G.paused, buyOpen: G.buyOpen, round: G.round, half: G.half, roundInHalf: G.roundInHalf,
+          ot: G.ot, otScore: G.otScore ? { CT: G.otScore.CT, T: G.otScore.T } : null, otHalf: G.otHalf, otRoundInHalf: G.otRoundInHalf, justSwapped: G.justSwapped,
+          nearPickupCount: player.nearPickups ? player.nearPickups.length : 0, nearPickupIdx: player.nearPickupIdx,
           playerTeam: player.team, ct: G.ctScore, t: G.tScore, time: +G.time.toFixed(2), phaseTime: +(G.phaseTime || 0).toFixed(1),
           pickups: pickups.length, nearPickup: player.nearPickup ? player.nearPickup.kind + ':' + (player.nearPickup.weaponId || player.nearPickup.nadeType) : null,
           nearPlant: !!player.nearPlant, nearBombDrop: !!player.nearBombDrop, nearBomb: !!player.nearBomb, planting: !!player.planting, defusing: !!player.defusing,

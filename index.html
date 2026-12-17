@@ -110,20 +110,24 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .kf.ct .k{color:#8bdcff;}
 .kf.t .k{color:#ffad78;}
 .kf .v{color:rgba(255,255,255,.82);}
-.kf .w{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:#e8dfd0;background:rgba(255,255,255,.09);padding:2px 6px;text-transform:uppercase;}
+.kf .w{font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:#e8dfd0;background:rgba(255,255,255,.09);padding:2px 6px;text-transform:uppercase;display:inline-flex;align-items:center;gap:4px;}
+.kf .w-ico{display:inline-block;width:25px;height:10px;}
+.kf .w-ico svg{width:100%;height:100%;fill:#e8dfd0;display:block;}
 .kf .hs{font-size:10px;color:#ffd166;border:1px solid rgba(255,209,102,.45);padding:1px 4px;letter-spacing:.05em;}
 .kf .r{font-family:var(--mono);font-size:11px;color:var(--amber-soft);}
 .kf .sys{color:#ffd9d3;font-size:11px;letter-spacing:.08em;}
 
 /* center overlays */
-#crosshair{position:absolute;left:50%;top:50%;width:0;height:0;z-index:30;--gap:7px;--len:7px;filter:drop-shadow(0 0 1px rgba(0,0,0,.95));}
-#crosshair .ch{position:absolute;background:#d5ffe1;box-shadow:0 0 0 1px rgba(0,0,0,.5);}
+#crosshair{position:absolute;left:50%;top:50%;width:0;height:0;z-index:30;--gap:7px;--len:7px;--ch-color:#d5ffe1;filter:drop-shadow(0 0 1px rgba(0,0,0,.95));}
+#crosshair .ch{position:absolute;background:var(--ch-color);box-shadow:0 0 0 1px rgba(0,0,0,.5);}
 #crosshair .t{width:2px;height:var(--len);left:-1px;top:calc(-1 * (var(--gap) + var(--len)));}
 #crosshair .b{width:2px;height:var(--len);left:-1px;top:var(--gap);}
 #crosshair .l{height:2px;width:var(--len);top:-1px;left:calc(-1 * (var(--gap) + var(--len)));}
 #crosshair .r{height:2px;width:var(--len);top:-1px;left:var(--gap);}
-#crosshair .dot{position:absolute;width:2px;height:2px;left:-1px;top:-1px;background:#d5ffe1;box-shadow:0 0 0 1px rgba(0,0,0,.5);}
+#crosshair .dot{position:absolute;width:2px;height:2px;left:-1px;top:-1px;background:var(--ch-color);box-shadow:0 0 0 1px rgba(0,0,0,.5);}
+#crosshair.no-dot .dot{display:none;}
 #crosshair.scoped{opacity:0;}
+#crosshair.scoped.keep{opacity:1;}
 #crosshair.dead{opacity:0;}
 #crosshair.flashed{opacity:0;}
 
@@ -201,11 +205,17 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 #ammoBox{position:absolute;right:22px;bottom:22px;z-index:23;min-width:280px;padding:11px 16px 10px 26px;background:linear-gradient(270deg,rgba(8,11,15,.9),rgba(8,11,15,.58));border-right:3px solid var(--amber);clip-path:polygon(16px 0,100% 0,100% 100%,0 100%);backdrop-filter:blur(7px);text-align:right;}
 .ammo-top{display:flex;align-items:flex-end;justify-content:flex-end;gap:18px;}
 .weapon-meta{text-align:right;padding-bottom:2px;}
+.weapon-title{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.pen-tag{font-size:9px;letter-spacing:.05em;padding:2px 6px;border:1px solid rgba(255,189,107,.45);color:var(--amber-soft);background:rgba(255,189,107,.08);white-space:nowrap;line-height:1.2;}
+.pen-tag.none{opacity:.55;border-color:rgba(255,255,255,.18);color:rgba(255,255,255,.55);background:none;}
 #weaponName{font-family:var(--display);font-size:19px;font-weight:800;letter-spacing:.08em;line-height:1.1;color:#fff;}
 #weaponSub{font-size:11px;color:rgba(255,255,255,.5);margin-top:3px;letter-spacing:.04em;white-space:nowrap;}
 .ammo-nums{display:flex;align-items:baseline;font-family:var(--mono);white-space:nowrap;}
 #ammoMag{font-size:40px;font-weight:700;line-height:.9;color:#fff;}
 .ammo-nums.low #ammoMag{color:#ff6f5e;}
+.ammo-nums.critical #ammoMag{color:#ff6f5e;animation:ammoPulse .7s ease-in-out infinite;}
+.ammo-nums.critical{filter:drop-shadow(0 0 6px rgba(255,90,70,.45));}
+@keyframes ammoPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.07);}}
 .ammo-nums .slash{margin:0 5px;color:rgba(255,255,255,.32);font-size:20px;}
 #ammoReserve{font-size:19px;color:rgba(255,255,255,.62);}
 #nadeRow{display:flex;justify-content:flex-end;gap:5px;margin-top:7px;flex-wrap:wrap;}
@@ -221,6 +231,9 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .slot-chip.c4 b{color:#ff9c8c;opacity:1;font-weight:700;}
 @keyframes c4Chip{0%,100%{box-shadow:0 0 0 rgba(255,90,70,0);}50%{box-shadow:0 0 12px rgba(255,90,70,.45);}}
 .sb-tag{font-style:normal;font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;padding:1px 4px;margin-left:3px;border:1px solid rgba(255,189,107,.5);color:var(--amber-soft);font-weight:600;}
+.sb-dmg{color:#ffd9a8;}
+.pick-idx{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--amber-soft);margin:0 2px;}
+.roundend-sec{font-family:var(--mono);color:var(--amber-soft);font-weight:700;}
 .kf.assist{border-right-color:var(--green);}
 .kf.assist .sys{color:#c9f7d2;}
 #hud.team-t .vital-row{border-left-color:var(--t);background:linear-gradient(90deg,rgba(20,13,8,.9),rgba(8,11,15,.62));}
@@ -230,7 +243,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 #hud.team-t #topbar .timer-panel{border-color:rgba(255,154,92,.35);}
 #hud.team-t #crosshair .ch,#hud.team-t #crosshair .dot{background:#ffe9c9;}
 
-#keyHint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:16px;font-size:11px;color:rgba(255,255,255,.48);z-index:22;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8);}
+#keyHint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:12px;font-size:11px;color:rgba(255,255,255,.48);z-index:22;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8);}
 #keyHint span{display:inline-flex;align-items:center;gap:5px;}
 #keyHint kbd{height:19px;min-width:20px;font-size:9px;background:rgba(8,11,15,.55);}
 
@@ -294,7 +307,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .sb-head{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-family:var(--display);font-weight:700;letter-spacing:.12em;font-size:14px;}
 .sb-head.ct{color:var(--ct);background:linear-gradient(90deg,rgba(42,139,196,.22),transparent);}
 .sb-head.t{color:var(--t);background:linear-gradient(90deg,rgba(198,95,36,.22),transparent);}
-.sb-cols,.sb-row{display:grid;grid-template-columns:1fr 34px 34px 34px 58px;align-items:center;gap:4px;padding:0 12px;}
+.sb-cols,.sb-row{display:grid;grid-template-columns:1fr 28px 28px 28px 36px 58px;align-items:center;gap:3px;padding:0 12px;}
 .sb-cols{font-size:9px;letter-spacing:.14em;color:rgba(255,255,255,.35);padding-top:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,.06);}
 .sb-cols span:not(:first-child),.sb-num,.sb-money{text-align:right;}
 .sb-row{padding-top:7px;padding-bottom:7px;border-bottom:1px solid rgba(255,255,255,.045);font-size:12.5px;}
@@ -380,11 +393,25 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
 
 /* pause */
 #pause{background:rgba(4,6,9,.72);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;z-index:70;}
-.pause-panel{width:min(500px,92vw);background:linear-gradient(160deg,rgba(19,24,31,.98),rgba(9,12,16,.98));border:1px solid rgba(255,255,255,.13);padding:30px 32px 26px;box-shadow:0 30px 90px rgba(0,0,0,.65);position:relative;}
+.pause-panel{width:min(520px,92vw);max-height:94vh;overflow-y:auto;background:linear-gradient(160deg,rgba(19,24,31,.98),rgba(9,12,16,.98));border:1px solid rgba(255,255,255,.13);padding:26px 32px 22px;box-shadow:0 30px 90px rgba(0,0,0,.65);position:relative;}
+.swatches{display:flex;gap:9px;}
+.swatch{width:24px;height:24px;border:2px solid rgba(255,255,255,.22);background:var(--sw);cursor:pointer;padding:0;border-radius:50%;transition:transform .12s,border-color .12s,box-shadow .12s;}
+.swatch:hover{transform:scale(1.12);}
+.swatch.active{border-color:#fff;box-shadow:0 0 0 2px rgba(255,189,107,.65);}
+.setting-row.two{flex-direction:row;gap:16px;}
+.setting-row.two>div{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;}
+.setting-row.two label{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;letter-spacing:.08em;color:rgba(255,255,255,.55);}
+.setting-row.two label b{font-family:var(--mono);font-size:11px;color:var(--amber-soft);}
+.toggle-row{display:flex;gap:7px;flex-wrap:wrap;}
+.toggle-chip{flex:1;padding:7px 6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.6);font-size:11px;letter-spacing:.04em;cursor:pointer;transition:.15s;white-space:nowrap;}
+.toggle-chip:hover{background:rgba(255,255,255,.1);}
+.toggle-chip::before{content:"○";margin-right:5px;font-size:9px;opacity:.6;}
+.toggle-chip.on{background:rgba(255,189,107,.16);border-color:var(--amber);color:#ffe6c4;}
+.toggle-chip.on::before{content:"●";color:var(--amber);opacity:1;}
 .pause-panel::before{content:"";position:absolute;left:0;top:0;width:100%;height:3px;background:linear-gradient(90deg,var(--amber),transparent);}
 .pause-panel h2{font-family:var(--display);font-size:38px;font-weight:800;letter-spacing:.08em;margin:6px 0 2px;line-height:1.1;}
 .pause-sub{font-size:12px;color:rgba(255,255,255,.48);margin:0 0 18px;letter-spacing:.06em;}
-.pause-settings{display:flex;flex-direction:column;gap:12px;padding:14px 0 16px;border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:18px;}
+.pause-settings{display:flex;flex-direction:column;gap:10px;padding:12px 0 14px;border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:16px;}
 .pause-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;}
 .pause-actions .btn-primary{font-size:18px;padding:11px 20px 11px 24px;flex:none;}
 .pause-actions .btn-ghost{flex:1;padding:11px 12px;font-size:12.5px;}
@@ -618,7 +645,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
     <div id="ammoBox">
       <div class="ammo-top">
         <div class="weapon-meta">
-          <div id="weaponName">USP-S</div>
+          <div class="weapon-title"><div id="weaponName">USP-S</div><span id="penTag" class="pen-tag hidden"></span></div>
           <div id="weaponSub">消音手枪 · 半自动</div>
         </div>
         <div class="ammo-nums"><span id="ammoMag">12</span><span class="slash">/</span><span id="ammoReserve">24</span></div>
@@ -628,7 +655,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
     </div>
 
     <div id="keyHint">
-      <span><kbd>WASD</kbd> 移动</span><span><kbd>Shift</kbd> 静步</span><span><kbd>Ctrl</kbd> 下蹲</span><span><kbd>R</kbd> 装填</span><span><kbd>E</kbd> 拆弹 / 安放 / 拾取</span><span><kbd>B</kbd> 购买</span><span><kbd>Tab</kbd> 战绩</span>
+      <span><kbd>WASD</kbd> 移动</span><span><kbd>R</kbd> 装填</span><span><kbd>E</kbd> 拆弹 · 安放 · 拾取</span><span><kbd>G</kbd> 丢枪</span><span><kbd>X</kbd> 切换拾取</span><span><kbd>B</kbd> 购买</span><span><kbd>Tab</kbd> 战绩</span>
     </div>
   </div>
 
@@ -670,7 +697,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.0.3</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.1.0</b></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -712,6 +739,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
           <div><kbd>R</kbd><span>装填</span></div>
           <div><kbd>B</kbd><span>购买装备</span></div>
           <div><kbd>E</kbd><span>拆弹 / 安放 / 拾取</span></div>
+          <div><kbd>G</kbd><span>丢枪</span><kbd>X</kbd><span>切换拾取物</span></div>
           <div><kbd>1</kbd>–<kbd>6</kbd><span>切换武器 / 投掷物</span></div>
           <div><kbd>Shift</kbd><span>静步</span><kbd>Ctrl</kbd><span>下蹲</span></div>
           <div><kbd>Space</kbd><span>跳跃</span><kbd>Tab</kbd><span>战绩</span><kbd>Esc</kbd><span>暂停</span></div>
@@ -731,10 +759,10 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
             <span><i class="dot bomb"></i> 闪烁点：C4</span>
           </div>
         </div>
-        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式，点击画面可重新锁定</div>
+        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 暂停可调整准星颜色 / 间隙 / 长度、投掷轨迹预览等，设置会自动保存</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.0.3</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.1.0</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -752,13 +780,26 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
           <label>主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
+        <div class="setting-row">
+          <label>准星颜色</label>
+          <div class="swatches" id="chSwatches"></div>
+        </div>
+        <div class="setting-row two">
+          <div><label>准星间隙 <b id="chGapVal">5</b></label><input id="chGap" type="range" min="2" max="14" step="1" value="5"></div>
+          <div><label>准星长度 <b id="chLenVal">7</b></label><input id="chLen" type="range" min="3" max="12" step="1" value="7"></div>
+        </div>
+        <div class="toggle-row">
+          <button class="toggle-chip" id="chDot">中心点</button>
+          <button class="toggle-chip" id="chHideScoped">开镜隐藏准星</button>
+          <button class="toggle-chip" id="chTraj">投掷轨迹预览</button>
+        </div>
       </div>
       <div class="pause-actions">
         <button id="btnResume" class="btn-primary"><span>继续行动</span><i>›</i></button>
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>B</kbd> 购买 · <kbd>E</kbd> 拆弹 / 安放 / 拾取 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.0.3</b> · 版本记录与后续路线见 CHANGELOG.md / ROADMAP.md</div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.1.0</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
     </div>
   </div>
 
@@ -784,7 +825,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.0.0.3</div>
+      <div class="load-ver">V0.0.1.0</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -824,6 +865,9 @@ const CT = 'CT';
 const TT = 'T';
 const TARGET_SCORE = 9;
 const HALF_ROUNDS = 8;
+const OT_HALF_ROUNDS = 3;   // overtime (MR3): rounds per half
+const OT_WIN = 4;           // overtime round wins needed to take the match
+const OT_MONEY = 10000;     // starting money for every overtime
 const BUY_DURATION = 12;
 const LIVE_DURATION = 115;
 const BOMB_TIMER = 40;
@@ -834,7 +878,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.0.0.3';
+const GAME_VERSION = 'V0.0.1.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -871,6 +915,54 @@ function fmtWeaponShort(id) {
   if (w) return w.short || w.name;
   if (typeof NADES !== 'undefined' && NADES[id]) return NADES[id].short;
   return id;
+}
+// weapon id → buy-menu SVG icon key (also used by the killfeed)
+const WEAPON_ICON = {
+  usp: 'pistol', glock: 'pistol', p250: 'pistol', fiveseven: 'pistolFive', deagle: 'pistolBig',
+  ump45: 'smg', mp9: 'smg', mp5sd: 'smgSilenced', p90: 'smgBullpup', mac10: 'smgCompact',
+  famas: 'rifle', galil: 'rifle', ak47: 'rifle', m4a4: 'rifle', m4a1s: 'rifleSilenced',
+  aug: 'rifleScope', sg553: 'rifleScope', ssg08: 'sniperLight', awp: 'sniper', mag7: 'shotgun',
+  he: 'he', flash: 'flash', smoke: 'smoke'
+};
+function weaponIconSvg(id) {
+  const key = WEAPON_ICON[id];
+  return key && typeof ICONS !== 'undefined' && ICONS[key] ? ICONS[key] : '';
+}
+// how many crate layers a bullet can pierce (each layer costs 0.8 penetration)
+function penLayers(pen) {
+  if (!pen) return 0;
+  return Math.max(0, Math.floor((pen + 1e-6) / 0.8));
+}
+
+/* ---------------- persistent settings ---------------- */
+const SETTINGS_KEY = 'dust_protocol_settings_v1';
+const CROSS_COLORS = ['#d5ffe1', '#7fe7ff', '#ff6fd8', '#ffe066', '#ffffff'];
+const CROSS_DEFAULT = { color: '#d5ffe1', gap: 5, len: 7, dot: true, hideScoped: true };
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.sensitivity === 'number' && isFinite(s.sensitivity)) G.sensitivity = clamp(s.sensitivity, 0.4, 2.6);
+    if (typeof s.volume === 'number' && isFinite(s.volume)) G.volume = clamp(s.volume, 0, 1);
+    if (s.difficulty && typeof DIFFICULTY !== 'undefined' && DIFFICULTY[s.difficulty]) G.difficulty = s.difficulty;
+    if (typeof s.traj === 'boolean') G.traj = s.traj;
+    if (s.cross && typeof s.cross === 'object') {
+      const c = s.cross;
+      if (typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)) G.cross.color = c.color;
+      if (typeof c.gap === 'number' && isFinite(c.gap)) G.cross.gap = clamp(Math.round(c.gap), 2, 14);
+      if (typeof c.len === 'number' && isFinite(c.len)) G.cross.len = clamp(Math.round(c.len), 3, 12);
+      if (typeof c.dot === 'boolean') G.cross.dot = c.dot;
+      if (typeof c.hideScoped === 'boolean') G.cross.hideScoped = c.hideScoped;
+    }
+  } catch (e) { /* storage unavailable — use defaults */ }
+}
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross
+    }));
+  } catch (e) { /* ignore */ }
 }
 
 /* ---------------- Weapons ---------------- */
@@ -1053,7 +1145,7 @@ const BUY_SECTIONS_CT = [
     title: '投掷物', items: [
       { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 11 秒烟雾 · 阻挡视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
     ]
   }
 ];
@@ -1102,7 +1194,7 @@ const BUY_SECTIONS_T = [
     title: '投掷物', items: [
       { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 11 秒烟雾 · 阻挡视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
     ]
   }
 ];
@@ -1211,6 +1303,9 @@ const G = {
   ctRotateSite: null,
   ctRotateT: 0,
   half: 1, roundInHalf: 0, justSwapped: false,
+  ot: 0, otScore: { CT: 0, T: 0 }, otHalf: 1, otRoundInHalf: 0,
+  cross: { color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
+  traj: true,
   stats: { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 },
   bestStreak: 0,
   currentStreak: 0
@@ -3570,7 +3665,10 @@ function createLanternString(x1, z1, x2, z2, y, count = 9, sag = 0.55) {
 const FLOOR_RECTS = [
   [18, 41, 29, 46], // T spawn
   [21, 36, 26, 42], // T mid exit
-  [20, 12, 27, 37], // Mid avenue
+  [20, 12, 27, 17], // Mid avenue (north half, CT side)
+  [20, 18, 20, 19], // Mid west alley (bypass around the divider)
+  [27, 18, 27, 19], // Mid east alley (bypass around the divider)
+  [20, 20, 27, 37], // Mid avenue (south half, market side)
   [17, 21, 30, 29], // Mid market plaza
   [21, 8, 26, 13],  // CT -> mid
   [18, 2, 29, 8],   // CT spawn
@@ -3654,7 +3752,7 @@ const T_HOLDS = {
 const T_ROUTES = {
   A: [
     [[33, 44], [36, 39], [42, 36], [42, 28], [42, 18], [43, 15], [41, 11]],
-    [[23, 39], [23, 34], [23, 28], [23, 21], [23, 18], [28, 18], [34, 18], [35, 14], [37, 11]]
+    [[23, 39], [23, 34], [23, 28], [23, 21], [20, 20], [20, 16], [24, 16], [28, 18], [34, 18], [35, 14], [37, 11]]
   ],
   B: [
     [[17, 44], [9, 44], [6, 39], [6, 34], [10, 30], [6, 24], [6, 17], [8, 13]],
@@ -3691,19 +3789,27 @@ function buildBlockers() {
     const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2;
     const h = p.dir === 'h';
     const soft = p.type === 'stackWood' || p.type === 'stackArmy';
-    list.push({ type: 'box', minX: cx - (h ? 1.87 : 0.94), maxX: cx + (h ? 1.87 : 0.94), minZ: cz - (h ? 0.94 : 1.87), maxZ: cz + (h ? 0.94 : 1.87), pen: soft ? 0.8 : 0, los: true, tag: p.type });
+    // top = visual height of the cover (grenades can fly over it or land on it)
+    const top = soft ? (p.type === 'stackWood' ? 3.52 : 3.35) : 2.28;
+    list.push({ type: 'box', minX: cx - (h ? 1.87 : 0.94), maxX: cx + (h ? 1.87 : 0.94), minZ: cz - (h ? 0.94 : 1.87), maxZ: cz + (h ? 0.94 : 1.87), pen: soft ? 0.8 : 0, los: true, tag: p.type, top });
   }
   for (const [c, r] of CRATE_SINGLES) {
     const p = tileCenter(c, r);
-    list.push({ type: 'box', minX: p.x - 0.95, maxX: p.x + 0.95, minZ: p.z - 0.95, maxZ: p.z + 0.95, pen: 0.8, los: true, tag: 'crate' });
+    // same variant hash as addCrateSingle() so the collider height matches the rendered crate
+    const variant = Math.floor(hash2(c * 2.3 + 1.1, r * 3.7 + 0.4) * 4);
+    const top = [1.95, 2.04, 2.72, 2.38][variant];
+    list.push({ type: 'box', minX: p.x - 0.95, maxX: p.x + 0.95, minZ: p.z - 0.95, maxZ: p.z + 0.95, pen: 0.8, los: true, tag: 'crate', top });
   }
   for (const st of STALLS) {
     const hx = st.alongZ ? 0.93 : 1.86, hz = st.alongZ ? 1.86 : 0.93;
-    list.push({ type: 'box', minX: st.x - hx, maxX: st.x + hx, minZ: st.z - hz, maxZ: st.z + hz, pen: 0.8, los: true, tag: 'stall' });
+    list.push({ type: 'box', minX: st.x - hx, maxX: st.x + hx, minZ: st.z - hz, maxZ: st.z + hz, pen: 0.8, los: true, tag: 'stall', top: 1.55 });
   }
-  list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 2.1, pen: 0, los: true, losR: 0.82, tag: 'fountain' });
+  list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 2.1, yMax: 0.98, pen: 0, los: true, losR: 0.82, tag: 'fountain' });
   list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 0.8, yMax: 2.8, pen: 0, los: true, losR: 0.8, tag: 'fountainPedestal' });
   staticWorld.blockers = list;
+  staticWorld.blockerGrid = buildBlockerGrid(list);
+  blockerStamp = new Int32Array(list.length);
+  blockerStampId = 0;
 }
 
 function pointInBlocker(b, x, z, margin = 0, forLos = false) {
@@ -3713,6 +3819,29 @@ function pointInBlocker(b, x, z, margin = 0, forLos = false) {
   const r = (forLos && b.losR !== undefined ? b.losR : b.r) + margin;
   const dx = x - b.x, dz = z - b.z;
   return dx * dx + dz * dz < r * r;
+}
+
+/* Spatial hash: tile → blocker indices. Collision, line-of-sight and grenade bounces only test the
+   handful of blockers registered in nearby tiles instead of scanning the whole staticWorld.blockers list. */
+let blockerStamp = new Int32Array(0);
+let blockerStampId = 0;
+
+function buildBlockerGrid(list) {
+  const grid = new Array(GW * GH);
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    let minX, maxX, minZ, maxZ;
+    if (b.type === 'box') { minX = b.minX; maxX = b.maxX; minZ = b.minZ; maxZ = b.maxZ; }
+    else { minX = b.x - b.r; maxX = b.x + b.r; minZ = b.z - b.r; maxZ = b.z + b.r; }
+    const c0 = clamp(Math.floor(minX / TILE + HALF_W), 0, GW - 1), c1 = clamp(Math.floor(maxX / TILE + HALF_W), 0, GW - 1);
+    const r0 = clamp(Math.floor(minZ / TILE + HALF_H), 0, GH - 1), r1 = clamp(Math.floor(maxZ / TILE + HALF_H), 0, GH - 1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const k = r * GW + c;
+      if (!grid[k]) grid[k] = [];
+      grid[k].push(i);
+    }
+  }
+  return grid;
 }
 
 function tileAt(c, r) {
@@ -3813,6 +3942,31 @@ function circleBlocked(x, z, r) {
     }
   }
   const blockers = staticWorld.blockers || [];
+  const grid = staticWorld.blockerGrid;
+  if (grid) {
+    if (blockerStamp.length !== blockers.length) blockerStamp = new Int32Array(blockers.length);
+    const sid = ++blockerStampId;
+    const rc0 = Math.max(0, c0), rc1 = Math.min(GW - 1, c1), rr0 = Math.max(0, r0), rr1 = Math.min(GH - 1, r1);
+    for (let jr = rr0; jr <= rr1; jr++) for (let jc = rc0; jc <= rc1; jc++) {
+      const list = grid[jr * GW + jc];
+      if (!list) continue;
+      for (let k = 0; k < list.length; k++) {
+        const bi = list[k];
+        if (blockerStamp[bi] === sid) continue;
+        blockerStamp[bi] = sid;
+        const b = blockers[bi];
+        if (b.type === 'box') {
+          const nx = clamp(x, b.minX, b.maxX), nz = clamp(z, b.minZ, b.maxZ);
+          const dx = x - nx, dz = z - nz;
+          if (dx * dx + dz * dz < r * r - 1e-6) return true;
+        } else {
+          const dx = x - b.x, dz = z - b.z, br = r + b.r;
+          if (dx * dx + dz * dz < br * br - 1e-6) return true;
+        }
+      }
+    }
+    return false;
+  }
   for (let i = 0; i < blockers.length; i++) {
     const b = blockers[i];
     if (b.type === 'box') {
@@ -3828,16 +3982,60 @@ function circleBlocked(x, z, r) {
 }
 
 // used for grenade bounces: walls + tight obstacle footprints
-function physicalBlockedAt(x, z, r = 0.06) {
+function blockerTop(b) {
+  if (b.top !== undefined) return b.top;
+  if (b.yMax !== undefined) return b.yMax;
+  return WALL_H;
+}
+
+// Height-aware solid test for thrown objects: a grenade flying above a crate / stall / container is NOT blocked,
+// only walls (up to WALL_H) and obstacles whose top is above the grenade matter. y defaults to 0 (ground level).
+function physicalBlockedAt(x, z, r = 0.06, y = 0) {
   const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
-  if (tileAt(cc, rr) === 0) return true;
+  if (tileAt(cc, rr) === 0) return y < WALL_H - 0.05;
   const blockers = staticWorld.blockers || [];
+  const grid = staticWorld.blockerGrid;
+  if (grid) {
+    const c0 = Math.max(0, Math.floor((x - r) / TILE + HALF_W)), c1 = Math.min(GW - 1, Math.floor((x + r) / TILE + HALF_W));
+    const r0 = Math.max(0, Math.floor((z - r) / TILE + HALF_H)), r1 = Math.min(GH - 1, Math.floor((z + r) / TILE + HALF_H));
+    for (let jr = r0; jr <= r1; jr++) for (let jc = c0; jc <= c1; jc++) {
+      const list = grid[jr * GW + jc];
+      if (!list) continue;
+      for (let k = 0; k < list.length; k++) {
+        const b = blockers[list[k]];
+        if (b.tag === 'fountainPedestal') continue;
+        if (y >= blockerTop(b) - 0.05) continue;      // flying above this obstacle
+        if (pointInBlocker(b, x, z, r)) return true;
+      }
+    }
+    return false;
+  }
   for (let i = 0; i < blockers.length; i++) {
     const b = blockers[i];
     if (b.tag === 'fountainPedestal') continue;
+    if (y >= blockerTop(b) - 0.05) continue;
     if (pointInBlocker(b, x, z, r)) return true;
   }
   return false;
+}
+
+// Highest obstacle top under a point (0 on open floor; WALL_H inside a wall tile) — lets grenades land on crate tops.
+function groundHeightAt(x, z) {
+  const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
+  if (tileAt(cc, rr) === 0) return WALL_H;
+  const grid = staticWorld.blockerGrid;
+  if (!grid) return 0;
+  const list = grid[rr * GW + cc];
+  if (!list) return 0;
+  const blockers = staticWorld.blockers;
+  let h = 0;
+  for (let k = 0; k < list.length; k++) {
+    const b = blockers[list[k]];
+    if (!pointInBlocker(b, x, z, 0.02)) continue;
+    const top = blockerTop(b);
+    if (top > h) h = top;
+  }
+  return h;
 }
 
 function moveEntity(pos, dx, dz, radius) {
@@ -3889,16 +4087,27 @@ function losClear(x1, z1, x2, z2, ignoreSmoke = false) {
   const dx = x2 - x1, dz = z2 - z1;
   const dist = Math.hypot(dx, dz);
   const steps = Math.max(2, Math.ceil(dist / 0.24));
+  const grid = staticWorld.blockerGrid;
   const blockers = staticWorld.blockers || [];
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const x = x1 + dx * t, z = z1 + dz * t;
     const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
     if (tileAt(cc, rr) === 0) return false;
-    for (let bi = 0; bi < blockers.length; bi++) {
-      const b = blockers[bi];
-      if (!b.los) continue;
-      if (pointInBlocker(b, x, z, 0, true)) return false;
+    if (grid) {
+      const list = grid[rr * GW + cc];
+      if (list) {
+        for (let k = 0; k < list.length; k++) {
+          const b = blockers[list[k]];
+          if (b.los && pointInBlocker(b, x, z, 0, true)) return false;
+        }
+      }
+    } else {
+      for (let bi = 0; bi < blockers.length; bi++) {
+        const b = blockers[bi];
+        if (!b.los) continue;
+        if (pointInBlocker(b, x, z, 0, true)) return false;
+      }
     }
   }
   if (!ignoreSmoke && smokes.length && smokeBlocksSeg(x1, z1, x2, z2)) return false;
@@ -4099,7 +4308,7 @@ function addWallChunk(c0, c1, r, h, mat, solids, mergers) {
       mergers.cap.addBox(MAT.trimLight, 0.62, 0.42, 0.5, mx, h + 0.36, cz);
     }
   }
-  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY: h, minZ: cz - d / 2, maxZ: cz + d / 2, pen: 0 });
+  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY: h, minZ: cz - d / 2, maxZ: cz + d / 2, pen: 0, mat: 'stone' });
 }
 
 function addGateway(x, z, span, solids) {
@@ -4107,7 +4316,7 @@ function addGateway(x, z, span, solids) {
   const hw = span / 2;
   for (const s of [-1, 1]) {
     const px = x + s * (hw - 0.02);
-    if (solids) solids.push({ minX: px - 0.3, maxX: px + 0.3, minY: 0, maxY: 5.0, minZ: z - 0.36, maxZ: z + 0.36, pen: 0 });
+    if (solids) solids.push({ minX: px - 0.3, maxX: px + 0.3, minY: 0, maxY: 5.0, minZ: z - 0.36, maxZ: z + 0.36, pen: 0, mat: 'stone' });
     const pil = addBox(worldGroup, matA, 0.56, 4.6, 0.65, px, 2.3, z);
     pil.castShadow = true; pil.receiveShadow = true;
     // stone base with chamfer + capital
@@ -4181,7 +4390,7 @@ function addCratePair(p, solids) {
     maxY = 3.35;
   }
   const soft = p.type === 'stackWood' || p.type === 'stackArmy';
-  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY, minZ: cz - d / 2, maxZ: cz + d / 2, pen: soft ? 1 : 0, penCost: 0.8 });
+  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY, minZ: cz - d / 2, maxZ: cz + d / 2, pen: soft ? 1 : 0, penCost: 0.8, mat: soft ? 'wood' : 'metal' });
 }
 
 function addCrateSingle(c, r, idx, solids) {
@@ -4208,7 +4417,7 @@ function addCrateSingle(c, r, idx, solids) {
     const t = addBox(worldGroup, MAT.wood, 1.0, 0.55, 1.0, cx - 0.15, 2.09, cz + 0.1, 0, 0.35, 0); t.castShadow = true;
     maxY = 2.38;
   }
-  solids.push({ minX: cx - 0.95, maxX: cx + 0.95, minY: 0, maxY, minZ: cz - 0.95, maxZ: cz + 0.95, pen: 1, penCost: 0.8 });
+  solids.push({ minX: cx - 0.95, maxX: cx + 0.95, minY: 0, maxY, minZ: cz - 0.95, maxZ: cz + 0.95, pen: 1, penCost: 0.8, mat: 'wood' });
 }
 
 function addGroundDecal(tex, x, z, size, rot = 0, opacity = 0.8) {
@@ -4404,7 +4613,7 @@ function addProps() {
     stall.position.set(s.x, 0, s.z);
     worldGroup.add(stall);
     const cx = s.x, cz = s.z, hw = s.alongZ ? 0.95 : 1.9, hd = s.alongZ ? 1.9 : 0.95;
-    staticWorld.solids.push({ minX: cx - hw, maxX: cx + hw, minY: 0, maxY: 1.55, minZ: cz - hd, maxZ: cz + hd, pen: 1, penCost: 0.8 });
+    staticWorld.solids.push({ minX: cx - hw, maxX: cx + hw, minY: 0, maxY: 1.55, minZ: cz - hd, maxZ: cz + hd, pen: 1, penCost: 0.8, mat: 'wood' });
   }
 
   // awnings, poles, valances
@@ -4547,6 +4756,12 @@ function buildWorld() {
   reserved.add(key(39, 4));
   addWallPlane(TEX.rugB, tileEdgeX(46) - 0.045, 2.75, tileCenter(0, 10).z, 1.25, 2.4, -Math.PI / 2);
   reserved.add(key(46, 10));
+  // central mid divider (blocks the spawn-to-spawn sightline): hang rugs on both faces
+  addWallPlane(TEX.rugA, -5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, 5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, -5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
+  addWallPlane(TEX.rugA, 5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
+  reserved.add(key(23, 19)); reserved.add(key(24, 19)); reserved.add(key(23, 18)); reserved.add(key(24, 18));
 
   // windows
   const winMats = [
@@ -4862,7 +5077,7 @@ function muzzleFlashLight(pos, forward, power = 1) {
 const keys = {};
 const input = { fireHeld: false, firePressed: false, jumpQueued: false, wheelAcc: 0 };
 const timers = [];
-const view = { id: null, model: null };
+const view = { id: null, model: null, smPos: null, smRot: null, smValid: false };
 
 function later(delay, fn) { timers.push({ t: G.time + delay, fn }); }
 function processTimers() {
@@ -4946,7 +5161,7 @@ function initPlayer() {
     recoilP: 0, recoilY: 0,
     stepDist: 0, bobT: 0, landDip: 0, nadeCooldown: 0, throwAnim: 0, knifeAnim: 0,
     vmKick: 0, swayX: 0, swayY: 0, muzzleT: 0,
-    defusing: false, nearBomb: false, planting: false, nearPlant: false, nearBombDrop: false, nearPickup: null, wasDead: false,
+    defusing: false, nearBomb: false, planting: false, nearPlant: false, nearBombDrop: false, nearPickup: null, nearPickups: [], nearPickupIdx: 0, wasDead: false,
     flashTimer: 0, lookSens: 1, scopeFov: 22,
     hitFlash: 0, lastHurtT: -10, lastAttacker: null,
     speedNow: 0
@@ -5009,12 +5224,19 @@ function buyItem(itemId) {
 }
 
 /* ---------------- weapon slots / viewmodel ---------------- */
+function clearScope() {
+  if (!player) return;
+  player.scoped = false;
+  const so = $('scopeOverlay'); if (so) so.classList.remove('on');
+  const ch = $('crosshair'); if (ch) { ch.classList.remove('scoped'); ch.classList.remove('keep'); }
+}
 function setViewSlot(slot, silent = false) {
   const id = modelIdForSlot(slot);
   if (!id) return;
   if (view.model) view.model.outer.visible = false;
   view.id = id;
   view.model = VM_MODELS[id];
+  view.smValid = false;
   if (view.model) {
     view.model.outer.visible = true;
     view.model.outer.position.copy(view.model.base);
@@ -5032,7 +5254,7 @@ function switchSlot(slot, silent = false) {
     return false;
   }
   if (slot === player.slot && view.id === modelIdForSlot(slot)) return false;
-  if (player.scoped) { player.scoped = false; $('scopeOverlay').classList.remove('on'); $('crosshair').classList.remove('scoped'); }
+  if (player.scoped) clearScope();
   player.reloading = false; player.reloadT = 0; player.autoReloadAt = 0;
   player.throwAnim = 0; player.knifeAnim = 0;
   player.bloom = 0; player.sprayCount = 0;
@@ -5051,18 +5273,21 @@ function cycleSlot(dir) {
 }
 function setScoped(on) {
   if (!player || !player.alive) return;
+  if (player.scoped === on) return;
   const d = curGunDef();
   if (!d || !d.scope) return;
   if (on) {
-    if (player.reloading || player.drawT > 0) return;
+    // cannot raise the scope mid-reload, while the gun is still coming up, or while planting
+    if (player.reloading || player.planting || player.drawT > 0.05 || G.phase === 'buy' || G.phase === 'roundEnd') return;
   }
-  if (player.scoped === on) return;
   player.scoped = on;
   if (on) player.scopeFov = d.scopeFov || 22;
   const so = $('scopeOverlay');
   so.classList.toggle('on', on);
-  so.dataset.scope = d.id;
-  $('crosshair').classList.toggle('scoped', on);
+  if (on) so.dataset.scope = d.id;
+  const ch = $('crosshair');
+  ch.classList.toggle('scoped', on);
+  ch.classList.toggle('keep', on && !(G.cross && G.cross.hideScoped));
   Sound.scope(on);
 }
 function startReload() {
@@ -5214,6 +5439,13 @@ function fireGun() {
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id);
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
+        if (bHit.bot.armor > 0 && bHit.zone !== 'legs' && res.dmg > 0) {
+          // metallic sparks when rounds glance off kevlar
+          for (let si = 0; si < 3; si++) {
+            spawnParticle(hitPoint, new THREE.Vector3(rand(-1.8, 1.8), rand(0.3, 1.7), rand(-1.8, 1.8)), { glow: true, additive: true, color: 0xffd27a, size: rand(0.05, 0.095), grow: 0.5, opacity: 0.95, life: rand(0.1, 0.2), grav: 4.5 });
+          }
+          if (pi === 0) Sound._click(2300, 0.03, 0.05);
+        }
         if (pi === 0) alertBotsNear(hitPoint, player.team, 14);
         break;
       }
@@ -5226,11 +5458,14 @@ function fireGun() {
       traveled += wHit.t;
       const wallPen = wHit.pen || 0;
       const penCost = wHit.penCost || 0.8;
+      const mat = wHit.isGround ? 'sand' : (wHit.solid && wHit.solid.mat) || (wallPen > 0 ? 'wood' : 'stone');
+      const fxCol = mat === 'wood' ? 0xb98a52 : (mat === 'metal' ? 0xd7d9dc : (mat === 'sand' ? 0xd8bd92 : 0xdcc49c));
+      const fxDecal = mat === 'wood' ? 0x4a3826 : (mat === 'metal' ? 0x8f979e : 0x3a3229);
       if (wallPen > 0 && penPower >= penCost && pens < 3 && !wHit.isGround) {
         // penetrate this obstacle, lose damage and keep flying
-        spawnDustPuff(hp, dir.clone().negate(), 2, 0xcbb28d, 0.7);
-        spawnDustPuff(o.clone().addScaledVector(dir, wHit.tmax), wHit.normal, 2, 0xcbb28d, 0.6);
-        spawnDecal(hp, wHit.normal, 0.1, 0.45, 0x6b5a45);
+        spawnDustPuff(hp, dir.clone().negate(), 2, fxCol, 0.7);
+        spawnDustPuff(o.clone().addScaledVector(dir, wHit.tmax), wHit.normal, 2, fxCol, 0.6);
+        spawnDecal(hp, wHit.normal, 0.1, 0.45, fxDecal);
         dmgMult *= 0.62;
         penPower -= penCost;
         pens++;
@@ -5242,8 +5477,18 @@ function fireGun() {
       }
       // blocked
       endPoint = hp;
-      spawnDecal(hp, wHit.normal, pellets > 1 ? 0.1 : 0.15);
-      spawnDustPuff(hp, wHit.normal, pellets > 1 ? 2 : 3, 0xd9bf94, 0.8);
+      spawnDecal(hp, wHit.normal, pellets > 1 ? 0.1 : 0.15, 0.92, fxDecal);
+      spawnDustPuff(hp, wHit.normal, pellets > 1 ? 2 : 3, fxCol, 0.8);
+      if (mat === 'metal' || mat === 'wood') {
+        // splinters / metallic sparks fly back out of the impact point
+        const n = pellets > 1 ? 1 : 3;
+        for (let si = 0; si < n; si++) {
+          spawnParticle(hp, new THREE.Vector3(wHit.normal.x * rand(0.5, 1.8) + rand(-0.8, 0.8), rand(0.3, 1.6), wHit.normal.z * rand(0.5, 1.8) + rand(-0.8, 0.8)), {
+            glow: mat === 'metal', additive: mat === 'metal', color: mat === 'metal' ? 0xffd27a : 0xa87a48,
+            size: mat === 'metal' ? rand(0.045, 0.08) : rand(0.05, 0.1), grow: 0.7, opacity: 0.9, life: rand(0.18, 0.36), grav: 5.5
+          });
+        }
+      }
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
@@ -5322,24 +5567,89 @@ function launchGrenade(owner, type, pos, vel) {
   projectiles.push({ type, pos: pos.clone(), vel: vel.clone(), t: 0, fuse: type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : 1.6), mesh, owner, spin: rand(4, 10), bounced: 0 });
 }
 
-function throwNade() {
-  const type = player.slot;
-  if (!['he', 'flash', 'smoke'].includes(type)) return;
-  if (player.inv.nades[type] <= 0) return;
-  if (player.defusing) return;
-  player.inv.nades[type]--;
-  player.nextFire = G.time + 0.85;
-  player.throwAnim = 0.36;
-  player.vmKick = 0.6;
-  Sound.pinPull(); Sound.whoosh();
+// Launch origin & velocity of a player grenade — shared by throwNade() and the trajectory preview.
+function throwParamsFromCamera() {
   const e = new THREE.Euler(clamp(player.pitch, -1.4, 1.4), player.yaw, 0, 'YXZ');
   const q = new THREE.Quaternion().setFromEuler(e);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
   const up = new THREE.Vector3(0, 1, 0);
-  const pos = camera.position.clone().addScaledVector(fwd, 0.45).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  let pos = camera.position.clone().addScaledVector(fwd, 0.45).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  // hugging a wall? pull the release point back toward the eye so the grenade never spawns inside geometry
+  for (let k = 0; k < 5 && physicalBlockedAt(pos.x, pos.z, 0.06, pos.y); k++) {
+    pos = camera.position.clone().addScaledVector(fwd, 0.42 - 0.09 * (k + 1)).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  }
   const vel = fwd.clone().multiplyScalar(15.2 + Math.max(0, player.pitch) * 2.5).addScaledVector(up, 3.4).addScaledVector(player.vel, 0.35);
-  launchGrenade(player, type, pos, vel);
+  return { pos, vel };
+}
+
+/* ---------------- grenade trajectory preview ---------------- */
+const trajDots = [];
+let trajReady = false;
+function initTrajPreview() {
+  if (trajReady) return;
+  trajReady = true;
+  const geo = new THREE.SphereGeometry(0.05, 8, 6);
+  for (let i = 0; i < 26; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd684, transparent: true, opacity: 0.78, depthWrite: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.visible = false; m.frustumCulled = false;
+    scene.add(m);
+    trajDots.push({ mesh: m, mat });
+  }
+}
+function hideTrajPreview() {
+  for (const d of trajDots) if (d.mesh.visible) d.mesh.visible = false;
+}
+function updateTrajPreview() {
+  if (!trajReady) initTrajPreview();
+  const slot = player.slot;
+  const show = !!G.traj && player.alive && G.state === 'playing' && !G.paused && !G.buyOpen &&
+    (G.phase === 'live' || G.phase === 'planted') && (slot === 'he' || slot === 'flash' || slot === 'smoke') &&
+    player.inv.nades[slot] > 0 && player.drawT <= 0.05 && !player.scoped;
+  if (!show) { hideTrajPreview(); return; }
+  const tp = throwParamsFromCamera();
+  let x = tp.pos.x, y = tp.pos.y, z = tp.pos.z, vx = tp.vel.x, vy = tp.vel.y, vz = tp.vel.z;
+  const dt = 0.028, g = 13.5;
+  let dot = 0;
+  const color = slot === 'he' ? 0xffb066 : (slot === 'flash' ? 0xd8ecff : 0xd7dde3);
+  for (let i = 0; i < 90 && dot < trajDots.length; i++) {
+    vy -= g * dt; x += vx * dt; y += vy * dt; z += vz * dt;
+    const surface = groundHeightAt(x, z) + 0.1;
+    if (y <= surface) {
+      // lands on the floor, or on top of a crate / stall
+      const d = trajDots[dot++]; d.mesh.position.set(x, surface + 0.04, z); d.mesh.visible = true; d.mat.color.setHex(color); d.mat.opacity = 0.9;
+      break;
+    }
+    if (i > 2 && physicalBlockedAt(x, z, 0.07, y)) {
+      // hits the side of a wall / obstacle below its top
+      const d = trajDots[dot++]; d.mesh.position.set(x, Math.max(0.14, y), z); d.mesh.visible = true; d.mat.color.setHex(0xff7d5c); d.mat.opacity = 0.95;
+      break;
+    }
+    if (i % 2 === 1) {
+      const d = trajDots[dot++];
+      d.mesh.position.set(x, y, z); d.mesh.visible = true;
+      d.mat.color.setHex(color); d.mat.opacity = 0.82 - 0.5 * (dot / trajDots.length);
+      const sc = 1 - 0.45 * (dot / trajDots.length);
+      d.mesh.scale.setScalar(sc);
+    }
+  }
+  for (; dot < trajDots.length; dot++) trajDots[dot].mesh.visible = false;
+}
+
+function throwNade() {
+  const type = player.slot;
+  if (!['he', 'flash', 'smoke'].includes(type)) return;
+  if (player.inv.nades[type] <= 0) return;
+  if (player.defusing || player.planting) return;
+  player.inv.nades[type]--;
+  player.nextFire = G.time + 0.85;
+  player.throwAnim = 0.36;
+  player.vmKick = 0.6;
+  Sound.pinPull(); Sound.whoosh();
+  const tp = throwParamsFromCamera();
+  launchGrenade(player, type, tp.pos, tp.vel);
+  hideTrajPreview();
   later(0.3, () => {
     if (player.alive && (player.slot === 'he' || player.slot === 'flash' || player.slot === 'smoke') && player.inv.nades[player.slot] <= 0) {
       switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true);
@@ -5353,17 +5663,18 @@ function updateProjectiles(dt) {
     p.t += dt;
     p.vel.y -= 13.5 * dt;
     const nx = p.pos.x + p.vel.x * dt, ny = p.pos.y + p.vel.y * dt, nz = p.pos.z + p.vel.z * dt;
-    // ground bounce
-    if (ny < 0.09) {
+    // bounce / rest on whatever surface is below: floor, crate top, stall roof or fountain rim
+    const support = groundHeightAt(nx, nz) + 0.09;
+    if (ny < support) {
       if (p.vel.y < -1.6) {
         Sound.grenadeBounce(clamp(1 / (1 + p.pos.distanceTo(camera.position) * 0.12), 0.1, 1));
         p.vel.y *= -0.42; p.vel.x *= 0.72; p.vel.z *= 0.72; p.bounced++;
       } else { p.vel.y = 0; p.vel.x *= 0.9; p.vel.z *= 0.9; }
-      p.pos.y = 0.09;
+      p.pos.y = support;
     } else p.pos.y = ny;
-    // wall bounce (axis separated)
-    if (physicalBlockedAt(nx, p.pos.z, 0.07)) { p.vel.x *= -0.45; } else p.pos.x = nx;
-    if (physicalBlockedAt(p.pos.x, nz, 0.07)) { p.vel.z *= -0.45; } else p.pos.z = nz;
+    // wall / obstacle side bounce (axis separated) — height-aware: nothing bounces off an obstacle the grenade is flying over
+    if (physicalBlockedAt(nx, p.pos.z, 0.07, p.pos.y)) { p.vel.x *= -0.45; } else p.pos.x = nx;
+    if (physicalBlockedAt(p.pos.x, nz, 0.07, p.pos.y)) { p.vel.z *= -0.45; } else p.pos.z = nz;
     // clamp inside map bounds
     const gl = GW * TILE / 2 - 1;
     p.pos.x = clamp(p.pos.x, -gl, gl); p.pos.z = clamp(p.pos.z, -gl, gl);
@@ -5438,16 +5749,30 @@ function detonateNade(p) {
 
 function spawnSmoke(pos) {
   const center = new THREE.Vector3(pos.x, 0.1, pos.z);
-  const s = { pos: center, t: 0, dur: 11, radius: 2.8, sprites: [] };
-  for (let i = 0; i < 18; i++) {
-    const mat = new THREE.SpriteMaterial({ map: TEX.smoke, transparent: true, opacity: 0, depthWrite: false, color: 0xd9d5cc });
+  const s = { pos: center, t: 0, dur: 12, radius: 3.0, sprites: [] };
+  const addPuff = (bx, bz, by, size, op, color) => {
+    const mat = new THREE.SpriteMaterial({ map: TEX.smoke, transparent: true, opacity: 0, depthWrite: false, color });
     const spr = new THREE.Sprite(mat);
-    const a = rand(0, Math.PI * 2), r = rand(0, 1.9);
-    spr.userData = { bx: Math.cos(a) * r, bz: Math.sin(a) * r, by: rand(0.3, 2.7), ph: rand(0, 6.28), size: rand(2.4, 3.8), rotSpd: rand(-0.25, 0.25) };
-    spr.position.set(center.x + spr.userData.bx, spr.userData.by, center.z + spr.userData.bz);
+    spr.userData = { bx, bz, by, ph: rand(0, 6.28), size, op, rotSpd: rand(-0.22, 0.22) };
+    spr.position.set(center.x + bx, by, center.z + bz);
     spr.scale.setScalar(1);
     scene.add(spr);
     s.sprites.push(spr);
+  };
+  // dense core: layered puffs add up to an opaque wall of smoke
+  for (let i = 0; i < 13; i++) {
+    const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 1.1;
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.9, 2.3), rand(4.6, 5.6), 0.85, i % 3 === 0 ? 0xe9e5dd : 0xdad6ce);
+  }
+  // mid body
+  for (let i = 0; i < 18; i++) {
+    const a = rand(0, Math.PI * 2), r = rand(0.7, 2.3);
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.6, 3.0), rand(2.8, 3.9), 0.8, i % 4 === 0 ? 0xcfcbc3 : 0xdfdbd3);
+  }
+  // low skirt around the rim so the cloud sits on the ground with a clear silhouette
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + rand(-0.2, 0.2), r = rand(2.0, 2.75);
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.45, 1.15), rand(2.4, 3.2), 0.72, 0xc8c4bc);
   }
   smokes.push(s);
 }
@@ -5456,22 +5781,46 @@ function updateSmokes(dt) {
   for (let i = smokes.length - 1; i >= 0; i--) {
     const s = smokes[i];
     s.t += dt;
-    let k = s.t / s.dur;
     let alpha;
-    if (s.t < 0.6) alpha = s.t / 0.6;
-    else if (s.t > s.dur - 1.2) alpha = Math.max(0, (s.dur - s.t) / 1.2);
+    if (s.t < 0.55) alpha = s.t / 0.55;
+    else if (s.t > s.dur - 1.4) alpha = Math.max(0, (s.dur - s.t) / 1.4);
     else alpha = 1;
+    const grow = 0.45 + 0.55 * Math.min(1, s.t / 1.0);
+    const expand = 0.72 + 0.28 * Math.min(1, s.t / 1.1);
     for (const spr of s.sprites) {
       const u = spr.userData;
-      const drift = Math.sin(G.time * 0.35 + u.ph) * 0.35;
-      spr.position.set(s.pos.x + u.bx * (0.7 + 0.3 * Math.min(1, k * 3)) + drift, u.by + Math.sin(G.time * 0.5 + u.ph) * 0.12, s.pos.z + u.bz * (0.7 + 0.3 * Math.min(1, k * 3)));
-      spr.scale.setScalar(u.size * (0.45 + 0.55 * Math.min(1, s.t / 1.1)));
-      spr.material.opacity = alpha * 0.6;
+      spr.position.set(
+        s.pos.x + u.bx * expand + Math.sin(G.time * 0.35 + u.ph) * 0.2,
+        u.by + Math.sin(G.time * 0.5 + u.ph) * 0.09,
+        s.pos.z + u.bz * expand + Math.cos(G.time * 0.29 + u.ph * 1.6) * 0.2
+      );
+      spr.scale.setScalar(u.size * grow);
+      spr.material.opacity = alpha * u.op;
       spr.material.rotation += u.rotSpd * dt;
     }
     if (s.t >= s.dur) {
       for (const spr of s.sprites) { scene.remove(spr); spr.material.dispose(); }
       smokes.splice(i, 1);
+    }
+  }
+}
+
+// Smoke really blocks the player's view too: any character whose line of sight from the camera crosses an
+// active smoke cloud is hidden until the cloud clears (AI sight uses the same smokeBlocksSeg rule in losClear).
+function updateSmokeOcclusion() {
+  const any = smokes.length > 0;
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const b of bots) {
+    const m = b.mesh;
+    if (!m || !m.tilt) continue;
+    const hidden = any && smokeBlocksSeg(cx, cz, b.pos.x, b.pos.z);
+    if (m.tilt.visible === !hidden) continue;
+    m.tilt.visible = !hidden;
+    if (hidden) {
+      if (m.pack) m.pack.visible = false;
+      if (m.flash) m.flash.visible = false;
+    } else if (m.pack) {
+      m.pack.visible = !!(bomb && bomb.state === 'carried' && bomb.carrier === b);
     }
   }
 }
@@ -5524,7 +5873,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   }
   const p = {
     id: 'pk' + (pickupSeq++), kind, weaponId: kind === 'weapon' ? id : null, nadeType: kind === 'nade' ? id : null,
-    count: opt.count || 1, ammo: opt.ammo || null, group: g, ringMat, glowMat, itemMesh,
+    count: opt.count || 1, ammo: opt.ammo || null, group: g, ring, ringMat, glowMat, itemMesh,
     x: fx, z: fz, readyAt: G.time + (opt.delay !== undefined ? opt.delay : 0.4), t: rand(0, 6.28)
   };
   scene.add(g);
@@ -5538,33 +5887,102 @@ function pickupDisplayName(p) {
   const n = NADES[p.nadeType]; return n ? n.name + (p.count > 1 ? ' ×' + p.count : '') : '投掷物';
 }
 
+function safeDropPoint(fx, fz) {
+  for (let d = 1.15; d >= 0.35; d -= 0.2) {
+    const x = player.pos.x + fx * d, z = player.pos.z + fz * d;
+    if (!isBlockedAt(x, z) && !circleBlocked(x, z, 0.35)) return { x, z };
+  }
+  return { x: player.pos.x, z: player.pos.z };
+}
+
 function updatePickups(dt) {
   player.nearBombDrop = false;
-  if (player.nearBomb && bomb && bomb.state === 'planted') player.nearPickup = null;
-  else {
-    let best = null, bd = 1.9;
-    if (player.alive && G.state === 'playing' && G.phase !== 'roundEnd' && G.phase !== 'buy') {
+  if (!player.nearPickups) player.nearPickups = [];
+  const list = player.nearPickups;
+  list.length = 0;
+  if (player.nearBomb && bomb && bomb.state === 'planted') {
+    player.nearPickup = null;
+  } else {
+    if (player.alive && G.state === 'playing' && G.phase !== 'buy') {
       for (const p of pickups) {
         if (G.time < p.readyAt) continue;
         const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
-        if (d < bd) { bd = d; best = p; }
+        if (d < 2.1) { p._dist = d; list.push(p); }
       }
+      list.sort((a, b) => a._dist - b._dist);
       // dropped C4 can be recovered by a T-side player
       if (player.team === TT && bomb && bomb.state === 'dropped' && G.phase === 'live') {
         if (Math.hypot(bomb.pos.x - player.pos.x, bomb.pos.z - player.pos.z) < 2.2) player.nearBombDrop = true;
       }
     }
-    player.nearPickup = best;
+    const n = list.length;
+    if (player.nearPickupIdx >= n) player.nearPickupIdx = 0;
+    const prev = player.nearPickup;
+    if (n && prev && prev !== list[player.nearPickupIdx]) {
+      const k = list.indexOf(prev);
+      if (k >= 0) player.nearPickupIdx = k;
+    }
+    player.nearPickup = n ? list[player.nearPickupIdx] : null;
   }
   for (const p of pickups) {
     p.t += dt;
-    const s = 1 + Math.sin(p.t * 3.4) * 0.08;
-    p.ringMat.opacity = 0.45 + 0.2 * Math.sin(p.t * 3.4);
-    p.glowMat.opacity = 0.28 + 0.12 * Math.sin(p.t * 3.4 + 1);
-    if (p.itemMesh) p.itemMesh.position.y = (p.kind === 'weapon' ? 0.17 : 0.2) + Math.sin(p.t * 2.4) * 0.025;
-    if (p === player.nearPickup) { p.group.scale.setScalar(1.0); }
-    else p.group.scale.setScalar(1.0);
+    const sel = p === player.nearPickup;
+    const beat = p.t * 3.4;
+    p.ringMat.opacity = sel ? 0.86 + 0.12 * Math.sin(beat * 1.7) : 0.42 + 0.18 * Math.sin(beat);
+    p.glowMat.opacity = sel ? 0.5 + 0.14 * Math.sin(beat * 1.7 + 1) : 0.26 + 0.1 * Math.sin(beat + 1);
+    if (p.ring) p.ring.rotation.z += dt * (sel ? 1.8 : 0.45);
+    if (p.itemMesh) p.itemMesh.position.y = (p.kind === 'weapon' ? 0.17 : 0.2) + Math.sin(p.t * 2.4) * 0.025 + (sel ? 0.035 : 0);
+    p.group.scale.setScalar(sel ? 1.1 + 0.035 * Math.sin(beat * 1.7) : 1);
   }
+}
+
+// X key: switch the highlighted loot target when several items lie close together
+function cyclePickupTarget() {
+  const n = player.nearPickups ? player.nearPickups.length : 0;
+  if (n < 2) return false;
+  player.nearPickupIdx = (player.nearPickupIdx + 1) % n;
+  player.nearPickup = player.nearPickups[player.nearPickupIdx];
+  Sound._click(1500, 0.04, 0.035);
+  updateHUD(true);
+  return true;
+}
+
+// G key: drop the weapon / grenade in hand onto the ground (becomes loot for anyone)
+function dropCurrentWeapon() {
+  if (!player || !player.alive) return false;
+  if (G.state !== 'playing' || G.paused || G.buyOpen || G.phase === 'buy' || G.phase === 'roundEnd') return false;
+  const slot = player.slot;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  if (slot === 'primary' || slot === 'secondary') {
+    const id = slot === 'primary' ? player.inv.primary : player.inv.secondary;
+    if (!id) return false;
+    const d = WEAPONS[id];
+    const a = player.ammo[id] || { mag: d.mag, reserve: d.reserve };
+    spawnPickup('weapon', id, safeDropPoint(fx, fz), { ammo: { mag: a.mag, reserve: a.reserve }, delay: 1.0 });
+    if (slot === 'primary') player.inv.primary = null; else player.inv.secondary = null;
+    delete player.ammo[id];
+    clearScope();
+    player.slot = '';
+    switchSlot(slot === 'primary' ? (player.inv.secondary ? 'secondary' : 'knife') : 'knife', true);
+    Sound.switchWeapon();
+    showToast(`已丢弃 ${d.name}`);
+    updateHUD(true);
+    return true;
+  }
+  if (slot === 'he' || slot === 'flash' || slot === 'smoke') {
+    if ((player.inv.nades[slot] | 0) <= 0) return false;
+    player.inv.nades[slot]--;
+    spawnPickup('nade', slot, safeDropPoint(fx, fz), { count: 1, delay: 1.0 });
+    Sound.pinPull();
+    showToast(`已丢弃 ${NADES[slot].name}`);
+    if (player.inv.nades[slot] <= 0) {
+      player.slot = '';
+      switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true);
+    }
+    updateHUD(true);
+    return true;
+  }
+  return false;
 }
 
 function tryPickupNearby() {
@@ -5579,7 +5997,7 @@ function tryPickupNearby() {
     showToast(`拾取 ${NADES[p.nadeType].name} ×${add}`);
     Sound.buy();
     if (p.count <= 0) { if (p.group.parent) p.group.parent.remove(p.group); pickups.splice(pickups.indexOf(p), 1); }
-    player.nearPickup = null; updateHUD(true);
+    player.nearPickup = null; player.nearPickupIdx = 0; updateHUD(true);
     return true;
   }
   const d = WEAPONS[p.weaponId];
@@ -5594,23 +6012,25 @@ function tryPickupNearby() {
       cur.reserve = Math.min(Math.round(d.reserve * 1.5), cur.reserve + p.ammo.reserve);
       cur.mag = Math.max(cur.mag, Math.min(d.mag, p.ammo.mag));
     }
+    if (player.slot !== slot) switchSlot(slot, true); // picking up your own gun equips it again
     showToast(`补充弹药 ${d.name}`);
+    showKillPop(`补充弹药 ${d.name}`);
   } else {
     if (oldId) {
       const oldAmmo = player.ammo[oldId] ? { mag: player.ammo[oldId].mag, reserve: player.ammo[oldId].reserve } : { mag: WEAPONS[oldId].mag, reserve: WEAPONS[oldId].reserve };
-      const backX = player.pos.x + Math.sin(player.yaw) * 1.05, backZ = player.pos.z + Math.cos(player.yaw) * 1.05;
-      spawnPickup('weapon', oldId, { x: backX, z: backZ }, { ammo: oldAmmo, delay: 1.8 });
+      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+      spawnPickup('weapon', oldId, safeDropPoint(fx, fz), { ammo: oldAmmo, delay: 1.8 });
     }
     if (slot === 'primary') player.inv.primary = p.weaponId; else player.inv.secondary = p.weaponId;
     player.ammo[p.weaponId] = { mag: p.ammo ? p.ammo.mag : d.mag, reserve: p.ammo ? p.ammo.reserve : d.reserve };
-    switchSlot(slot, true);
-    player.drawT = 0;
+    switchSlot(slot, true); // plays the full raise animation; nextFire is aligned with it
     showToast(`拾取 ${d.name}`);
+    showKillPop(`+ ${d.name}`);
   }
   Sound.switchWeapon();
   if (p.group.parent) p.group.parent.remove(p.group);
   pickups.splice(pickups.indexOf(p), 1);
-  player.nearPickup = null;
+  player.nearPickup = null; player.nearPickupIdx = 0;
   updateHUD(true);
   return true;
 }
@@ -5632,12 +6052,15 @@ function updatePlayer(dt) {
   if (!player) return;
   // decay flash timer even when dead
   if (G.flashTimer > 0) G.flashTimer = Math.max(0, G.flashTimer - dt);
+  updateTrajPreview();
   if (!player.alive) {
     if (view.model) view.model.outer.visible = false;
     return;
   }
+  // `active`: interactions such as defuse / plant / C4 pickup are disabled after the round ends
   const active = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'roundEnd';
-  const canMove = active && (G.phase === 'live' || G.phase === 'planted');
+  // free movement continues through the 6s post-round looting window (live, planted and roundEnd)
+  const canMove = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'buy';
   const def = slotDef();
   const crouchHeld = !!(keys.ControlLeft || keys.ControlRight || keys.KeyC) && canMove;
   player.crouchK = damp(player.crouchK, crouchHeld ? 1 : 0, 12, dt);
@@ -5777,7 +6200,7 @@ function updatePlayer(dt) {
   }
 
   // fallback pointer-look: if the cursor is parked against a window edge, keep turning (no dead stop)
-  if (player.alive && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY) && active) {
+  if (player.alive && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY) && G.phase !== 'buy') {
     const es = 2.1;
     player.yaw -= pointerLook.edgeX * es * dt;
     player.pitch = clamp(player.pitch - pointerLook.edgeY * es * 0.72 * dt, -1.5, 1.5);
@@ -5863,6 +6286,10 @@ function updateViewModel(dt, speedRatio, ix, walking) {
   const def = slotDef();
   const pos = m.base.clone();
   const rot = new THREE.Euler(m.baseRot.x, m.baseRot.y, m.baseRot.z);
+  // idle breathing — the weapon gently rises and settles even while standing still
+  pos.y += Math.sin(G.time * 1.35) * 0.0032;
+  rot.x += Math.sin(G.time * 1.05 + 0.6) * 0.0055;
+  rot.z += Math.sin(G.time * 0.85 + 1.7) * 0.004;
   // walk bob
   const amp = player.onGround ? clamp(speedRatio, 0, 1.2) * (walking ? 0.55 : 1) : 0.25;
   const bobT = player.bobT;
@@ -5909,6 +6336,16 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     pos.x -= s * 0.14; pos.z -= s * 0.12; pos.y += s * 0.04;
     rot.y -= s * 0.95; rot.x -= s * 0.3; rot.z += s * 0.25;
   }
+  // grenades: ready sway + wrist twist to pull the pin before the throw swing
+  if (def && def.kind === 'grenade') {
+    rot.z += Math.sin(G.time * 2.1) * 0.03;
+    pos.y += Math.sin(G.time * 2.1 + 0.9) * 0.004;
+    if (player.throwAnim > 0) {
+      const p = clamp(1 - player.throwAnim / 0.36, 0, 1);
+      const pin = p < 0.32 ? Math.sin((p / 0.32) * Math.PI) : 0;
+      rot.z -= pin * 0.5; rot.y += pin * 0.22;
+    }
+  }
   // nade throw
   if (player.throwAnim > 0) {
     const p = 1 - player.throwAnim / 0.36;
@@ -5916,9 +6353,22 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     pos.z -= s * 0.2; pos.y += s * 0.05;
     rot.x -= s * 0.85;
   }
-  // AWP / scoped slight lowering not needed
-  m.outer.position.copy(pos);
-  m.outer.rotation.copy(rot);
+  // spring smoothing: keeps slot switches, reloads and recoil soft at any frame rate
+  if (!view.smValid || !view.smPos || !view.smRot) {
+    view.smPos = pos.clone();
+    view.smRot = rot.clone();
+    view.smValid = true;
+  } else {
+    const lam = 34;
+    view.smPos.x = damp(view.smPos.x, pos.x, lam, dt);
+    view.smPos.y = damp(view.smPos.y, pos.y, lam, dt);
+    view.smPos.z = damp(view.smPos.z, pos.z, lam, dt);
+    view.smRot.x = damp(view.smRot.x, rot.x, lam, dt);
+    view.smRot.y = damp(view.smRot.y, rot.y, lam, dt);
+    view.smRot.z = damp(view.smRot.z, rot.z, lam, dt);
+  }
+  m.outer.position.copy(view.smPos);
+  m.outer.rotation.copy(view.smRot);
 }
 
 function handleShooting() {
@@ -5985,6 +6435,8 @@ function createBot(id, name, team, index) {
     alive: false, pos: new THREE.Vector3(), yaw: 0, health: 100, armor: 0, helmet: false,
     weapon: 'usp', ammoMag: 0, nextFire: 0, reloading: false, reloadT: 0, kills: 0, deaths: 0, assists: 0, damageContrib: {},
     nades: { he: 0, flash: 0, smoke: 0 }, nadeCooldown: 0, lastShotT: -10, lastNadeRoll: -10, throwT: 0,
+    damage: 0, hitShake: 0,
+    waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0,
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
     routeSite: null, homeSite: 'A', postPlant: false,
     target: null, reactT: 0, aimTime: 0, lastSeenPos: new THREE.Vector3(), lastSeenT: -10,
@@ -6065,6 +6517,7 @@ function clearRoundFx() {
   for (const d of FX.decals) d.mesh.visible = false;
   FX.muzzleLight.intensity = 0;
   if (typeof clearPickups === 'function') clearPickups();
+  if (typeof updateSmokeOcclusion === 'function') updateSmokeOcclusion();
 }
 
 function startMatch() {
@@ -6075,6 +6528,7 @@ function startMatch() {
   G.scoreOpen = false;
   G.round = 0; G.ctScore = 0; G.tScore = 0;
   G.half = 1; G.roundInHalf = 0; G.justSwapped = false;
+  G.ot = 0; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
   G.lossStreak = { CT: 0, T: 0 };
   G.playerDefused = false;
   G.bestStreak = 0; G.currentStreak = 0;
@@ -6086,14 +6540,19 @@ function startMatch() {
   player.inv = { primary: null, secondary: 'usp', nades: { he: 0, flash: 0, smoke: 0 } };
   player.ammo = {}; initAmmo('usp'); player.slot = 'secondary'; player.lastGunSlot = 'secondary';
   player.armor = 0; player.helmet = false; player.health = 100; player.alive = true;
-  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; ensureBotMesh(b); }
+  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; b.damage = 0; b.hitShake = 0; ensureBotMesh(b); }
   startRound(true);
 }
 
 function startRound(first) {
   clearRoundFx();
   G.round++;
-  G.roundInHalf = ((G.round - 1) % HALF_ROUNDS) + 1;
+  if (G.ot > 0) {
+    G.otRoundInHalf++;
+    G.roundInHalf = OT_HALF_ROUNDS + G.otRoundInHalf;   // 4..6 → always a full buy for the bots
+  } else {
+    G.roundInHalf = ((G.round - 1) % HALF_ROUNDS) + 1;
+  }
   G.phase = 'buy';
   G.buyTime = first ? 12 : 10;
   G.buyDuration = G.buyTime;
@@ -6143,7 +6602,8 @@ function startRound(first) {
     b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
     b.throwT = 0; b.gunKick = 0; b.flashT = 0; b.rotating = false; b.rotSite = null;
     b.damageContrib = {};
-    b.lastShotT = -10; b.lastNadeRoll = -10; b.nadeCooldown = 0; b.throwT = 0;
+    b.lastShotT = -10; b.lastNadeRoll = -10; b.nadeCooldown = 0; b.throwT = 0; b.hitShake = 0;
+    b.waitUntil = 0; b.pushUntil = 0; b.pushTarget = null; b.retreatUntil = 0; b.retreatFrom = null; b.defuseHoldUntil = 0;
     ensureBotMesh(b);
     b.teamSlot = spawnSlots[b.team]++;
     const spawnList = b.team === CT ? ctSpawns : tSpawns;
@@ -6156,6 +6616,7 @@ function startRound(first) {
     assignBotLoadout(b, G.roundInHalf);
     const m = b.mesh;
     m.root.visible = true;
+    m.tilt.visible = true;
     m.root.position.copy(b.pos);
     m.root.rotation.y = b.yaw;
     m.tilt.rotation.set(0, 0, 0); m.tilt.position.set(0, 0, 0);
@@ -6206,10 +6667,10 @@ function assignBotLoadout(bot, roundNum) {
   bot.armor = roundNum >= 2 ? 100 : 0;
   bot.helmet = roundNum >= 3;
   bot.nades = { he: 0, flash: 0, smoke: 0 };
-  if (roundNum >= 2 && Math.random() < 0.72) bot.nades.flash = bot.team === CT ? 2 : 1;
-  if (roundNum >= 3 && (bot.teamSlot === 0 || Math.random() < 0.4)) bot.nades.he = 1;
-  if (roundNum >= 5 && (bot.teamSlot === 1 || Math.random() < 0.35)) bot.nades.smoke = 1;
-  bot.nadeCooldown = rand(2.5, 8.5);
+  if (roundNum >= 2 && Math.random() < 0.78) bot.nades.flash = bot.team === CT ? 2 : 1;
+  if (roundNum >= 3 && (bot.teamSlot === 0 || Math.random() < 0.45)) bot.nades.he = 1;
+  if (roundNum >= 4 && (bot.teamSlot === 1 || Math.random() < 0.4)) bot.nades.smoke = 1;
+  bot.nadeCooldown = rand(2.0, 7.0);
   replaceBotGun(bot, id);
 }
 
@@ -6233,6 +6694,8 @@ function issueOrders() {
       if (!path) path = planPath([[st.c, st.r], dest]);
       b.path = path || []; b.pathIdx = 0; b.goalTile = dest;
       b.state = 'move'; b.holdReached = false; b.target = null; b.rotating = false; b.rotSite = null;
+      // staggered entry: the carrier and the point man leave immediately, support players wait a beat
+      b.waitUntil = (isCarrier || slot === 0 || !bomb.carrier || bomb.carrier === player) ? (slot === 0 ? 0 : G.time + rand(0.8, 2.6)) : G.time + rand(1.4, 4.4) + (slot % 3) * 0.45;
     } else {
       const home = b.homeSite;
       const hold = CT_HOLDS[home][slot % 2];
@@ -6278,7 +6741,7 @@ function endRound(winner, reason, type) {
   if (G.phase === 'roundEnd' || G.state !== 'playing') return;
   G.phase = 'roundEnd';
   G.roundEndWinner = winner; G.roundEndReason = reason; G.roundEndType = type;
-  G.roundEndT = 0; G.roundEndDur = 4.8;
+  G.roundEndT = 0; G.roundEndDur = 6.0;   // 6s post-round window: move freely and loot enemy weapons
   for (const b of bots) {
     if (b.alive) { b.target = null; b.moving = false; b.speedNow = 0; b.defusing = false; b.planting = false; b.path = []; }
     if (b.mesh.flash) b.mesh.flash.visible = false;
@@ -6294,6 +6757,10 @@ function endRound(winner, reason, type) {
   }
   if (winner === CT) { G.ctScore++; G.lossStreak.CT = 0; G.lossStreak.T = Math.min(4, G.lossStreak.T + 1); }
   else { G.tScore++; G.lossStreak.T = 0; G.lossStreak.CT = Math.min(4, G.lossStreak.CT + 1); }
+  if (G.ot > 0) {
+    if (!G.otScore) G.otScore = { CT: 0, T: 0 };
+    G.otScore[winner] = (G.otScore[winner] || 0) + 1;
+  }
   const playerWon = winner === player.team;
   let reward;
   if (playerWon) reward = 3250;
@@ -6502,6 +6969,28 @@ function updateBomb(dt) {
   if (bomb.state === 'planted') {
     bomb.timer = Math.max(0, bomb.timer - dt);
     G.phaseTime = bomb.timer;
+    // T-side defenders hear the defuse kit: converge on the bomb to stop it
+    if (G.time >= (bomb.nextDefuseAlertT || 0)) {
+      const defusingNow = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ||
+        (bomb.playerDefusing && player.alive && player.defusing) || bomb.defuseProgress > 0.02;
+      if (defusingNow) {
+        bomb.nextDefuseAlertT = G.time + 0.7;
+        for (const b of bots) {
+          if (b.team !== TT || !b.alive) continue;
+          const d = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
+          if (d < 26) {
+            b.alertT = Math.max(b.alertT || 0, G.time + 2.6);
+            if (!b.target) { b.lastSeenPos.copy(bomb.pos); b.lastSeenT = G.time; }
+            if (b.state === 'hold' && !b.target && d > 6.5) {
+              const bt = worldToTile(bomb.pos.x, bomb.pos.z);
+              const t = nearestFloorTile(bt.c + randInt(-2, 2), bt.r + randInt(-2, 2));
+              const tp = tileCenter(t.c, t.r);
+              b.pushUntil = G.time + 2.4; b.pushTarget = { x: tp.x, z: tp.z };
+            }
+          }
+        }
+      }
+    }
     const pDef = player.alive && player.defusing;
     const bDef = bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing;
     if (bomb.defuseProgress <= 0) bomb.playerDefusing = pDef;
@@ -6588,7 +7077,13 @@ function applyDamage(entity, raw, zone, attacker, weaponId) {
     }
   }
   dmg = Math.max(1, Math.round(dmg));
+  const eff = Math.min(dmg, Math.max(0, entity.health));   // overkill is not credited as damage
   entity.health -= dmg;
+  // per-unit damage dealt (scoreboard + match stats); self-inflicted damage never counts
+  if (attacker && attacker !== entity) {
+    if (attacker.isPlayer) G.stats.damage = (G.stats.damage || 0) + eff;
+    else if (attacker.isBot) attacker.damage = (attacker.damage || 0) + eff;
+  }
   if (entity.isPlayer) {
     G.dmgFlash = 1;
     G.shake = Math.min(1, G.shake + 0.2);
@@ -6605,13 +7100,13 @@ function applyDamage(entity, raw, zone, attacker, weaponId) {
   }
   // bot
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
+  entity.hitShake = Math.min(1.4, (entity.hitShake || 0) + 0.55 + dmg / 90);
   if (attacker && attacker.pos) { entity.lastSeenPos.copy(attacker.pos); entity.lastSeenT = G.time; }
   if (attacker && attacker !== entity) {
     const aid = attacker.isPlayer ? 'player' : attacker.id;
     if (!entity.damageContrib) entity.damageContrib = {};
     entity.damageContrib[aid] = (entity.damageContrib[aid] || 0) + dmg;
   }
-  if (attacker && attacker.isPlayer) G.stats.damage = (G.stats.damage || 0) + dmg;
   if (entity.health <= 0) {
     entity.health = 0;
     killBot(entity, attacker, weaponId, zone === 'head');
@@ -6633,11 +7128,11 @@ function killPlayer(attacker, weaponId, headshot) {
   const pTeam = player.team, eTeam = pTeam === CT ? TT : CT;
   if (attacker && attacker.isBot) {
     attacker.kills++;
-    addKillfeed({ killerName: attacker.name, killerTeam: attacker.team, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), headshot, me: true });
+    addKillfeed({ killerName: attacker.name, killerTeam: attacker.team, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true });
   } else if (attacker === player) {
-    addKillfeed({ killerName: '高爆手雷', killerTeam: eTeam, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), headshot: false, me: true });
+    addKillfeed({ killerName: '高爆手雷', killerTeam: eTeam, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true });
   } else {
-    addKillfeed({ killerName: 'C4', killerTeam: TT, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), headshot: false, me: true });
+    addKillfeed({ killerName: 'C4', killerTeam: TT, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true });
   }
   $('spectateBar').classList.remove('hidden');
   Sound.hurt();
@@ -6701,7 +7196,7 @@ function killBot(bot, attacker, weaponId, headshot) {
   if (teamkill) {
     player.money = Math.max(0, player.money - 300);
     showMoneyDelta(-300);
-    addKillfeed({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, headshot, me: true });
+    addKillfeed({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, weaponId, headshot, me: true });
     showKillPop(`误伤队友 ${bot.name}  -$300`);
     G.currentStreak = 0;
   } else if (attacker === player) {
@@ -6717,13 +7212,13 @@ function killBot(bot, attacker, weaponId, headshot) {
     else if (G.currentStreak === 3) streakTxt = ' · 三连杀';
     else if (G.currentStreak === 4) streakTxt = ' · 四连杀';
     else if (G.currentStreak >= 5) streakTxt = ' · 五连绝世';
-    addKillfeed({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, headshot, reward, me: true });
+    addKillfeed({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, weaponId, headshot, reward, me: true });
     showKillPop(`击杀 ${bot.name}${headshot ? ' · 爆头' : ''}${streakTxt}  +$${reward}`);
   } else if (attacker && attacker.isBot) {
     attacker.kills++;
-    addKillfeed({ killerName: attacker.name, killerTeam: attacker.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, headshot });
+    addKillfeed({ killerName: attacker.name, killerTeam: attacker.team, victimName: bot.name, victimTeam: bot.team, weapon: wShort, weaponId, headshot });
   } else {
-    addKillfeed({ killerName: 'C4', killerTeam: TT, victimName: bot.name, victimTeam: bot.team, weapon: wShort, headshot: false });
+    addKillfeed({ killerName: 'C4', killerTeam: TT, victimName: bot.name, victimTeam: bot.team, weapon: wShort, weaponId: null, headshot: false });
   }
   if (!teamkill) grantAssists(bot, attacker);
   // drop weapon & remaining grenades for pickup
@@ -6806,54 +7301,158 @@ function botStartReload(bot, def) {
   bot.burstLeft = 0;
 }
 
-function botConsiderGrenade(bot, target) {
-  if (!bot || !target || !target.alive || !bot.nades) return;
-  if (G.time < (bot.nadeCooldown || 0)) return;
-  if (bot.throwT > 0 || bot.planting || bot.state === 'plant' || bot.state === 'defuse') return;
-  const dx = target.pos.x - bot.pos.x, dz = target.pos.z - bot.pos.z;
-  const dist = Math.hypot(dx, dz);
-  if (dist < 7.5 || dist > 27) return;
-  if (G.time - (bot.lastNadeRoll || -10) < 1.4) return;
-  bot.lastNadeRoll = G.time;
-  const hasHe = (bot.nades.he | 0) > 0, hasFlash = (bot.nades.flash | 0) > 0, hasSmoke = (bot.nades.smoke | 0) > 0;
-  if (!hasHe && !hasFlash && !hasSmoke) { bot.nadeCooldown = 999; return; }
-  const r = Math.random();
-  let type = null;
-  if (hasHe && r < 0.34) type = 'he';
-  else if (hasFlash && r < 0.66) type = 'flash';
-  else if (hasSmoke && r > 0.82) type = 'smoke';
-  if (!type) return;
-  // never throw high-explosive into a cluster that includes our own squadmates
-  if (type === 'he') {
-    for (const a of bots) {
-      if (a === bot || !a.alive || a.team === target.team) continue;
-      if (Math.hypot(a.pos.x - target.pos.x, a.pos.z - target.pos.z) < 5.5) return;
-      if (Math.hypot(a.pos.x - bot.pos.x, a.pos.z - bot.pos.z) < 4.5) return;
+/* ---------------- tactical grenade planner ----------------
+   Every bot uses all three grenade types depending on the situation:
+     · smoke → cover a retake / bomb defuse, hide the planted C4 from CT, or break line of sight when hurt
+     · HE    → punish a defusing CT, blow up a visible target or a called-out / last-known position
+     · flash → blind an angle before pushing it (sets bot.pushUntil so the bot actually advances afterwards)
+   Throws are lobbed with real ballistics and a skill-scaled aim error so easy bots scatter them more. */
+function botLobPlan(origin, tx, tz, fuse) {
+  const dx0 = tx - origin.x, dz0 = tz - origin.z, d0 = Math.hypot(dx0, dz0);
+  const dirx = dx0 / (d0 || 1), dirz = dz0 / (d0 || 1);
+  let ax = tx, az = tz, best = null;
+  for (let it = 0; it < 7; it++) {
+    const dx = ax - origin.x, dz = az - origin.z, dist = Math.hypot(dx, dz);
+    // long soft lobs for close targets, flatter throws for far ones; always timed to pop right after landing
+    const t = Math.max(0.5, Math.min(fuse - 0.24, 0.46 + dist * 0.08));
+    const vx = dx / t, vz = dz / t, vy = (0.16 - origin.y + 0.5 * 13.5 * t * t) / t;
+    // dry-run the real grenade physics (gravity + ground bounces + slide) up to the fuse
+    let x = origin.x, y = origin.y, z = origin.z, sx = vx, sy = vy, sz = vz, tt = 0;
+    const sdt = 0.02;
+    while (tt < fuse) {
+      sy -= 13.5 * sdt; x += sx * sdt; y += sy * sdt; z += sz * sdt; tt += sdt;
+      if (y < 0.09) { y = 0.09; if (sy < -1.6) { sy *= -0.42; sx *= 0.72; sz *= 0.72; } else { sy = 0; sx *= 0.9; sz *= 0.9; } }
     }
+    const ex = tx - x, ez = tz - z, err = Math.hypot(ex, ez);
+    if (!best || err < best.err) best = { vx, vy, vz, err };
+    if (err < 0.3) break;
+    ax += ex * 0.8; az += ez * 0.8;
+    let ox = ax - origin.x, oz = az - origin.z;
+    let along = ox * dirx + oz * dirz, side = Math.abs(ox * dirz - oz * dirx);
+    along = Math.max(0.4, Math.min(d0 * 1.2, along));
+    side = Math.min(side, 2.5);
+    ax = origin.x + dirx * along - dirz * side; az = origin.z + dirz * along + dirx * side;
   }
+  return best;
+}
+
+function botThrowSetup(bot, type, aim, t, err) {
   bot.nades[type]--;
-  bot.nadeCooldown = type === 'smoke' ? rand(9, 15) : rand(6, 12);
+  bot.nadeCooldown = rand(5.0, 10.0);
   bot.throwT = 0.35;
   bot.burstLeft = 0;
-  bot.burstPause = rand(0.55, 0.85);
-  bot.nextFire = Math.max(bot.nextFire, G.time + 0.75);
+  bot.burstPause = rand(0.5, 0.8);
+  bot.nextFire = Math.max(bot.nextFire, G.time + 0.7);
   bot.aimTime = Math.min(bot.aimTime, 0.3);
-  const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
-  const sx = Math.cos(bot.yaw), sz = -Math.sin(bot.yaw);
-  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx * 0.2, 1.42, bot.pos.z + fz * 0.42 + sz * 0.2);
-  const err = clamp(dist * 0.055, 0.35, 1.6);
-  const aim = new THREE.Vector3(target.pos.x + rand(-1, 1) * err, 0.16, target.pos.z + rand(-1, 1) * err);
-  if (type === 'smoke') { aim.x = bot.pos.x + dx * 0.58; aim.z = bot.pos.z + dz * 0.58; }
   const fuse = type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : 1.6);
-  const t = type === 'smoke' ? clamp(dist / 13, 0.5, 1.25) : clamp(dist / 12.5, 0.5, fuse - 0.12);
-  const g = 13.5;
-  const vel = new THREE.Vector3(
-    (aim.x - origin.x) / t,
-    (aim.y - origin.y + 0.5 * g * t * t) / t,
-    (aim.z - origin.z) / t
-  );
-  launchGrenade(bot, type, origin, vel);
+  const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
+  const sx2 = Math.cos(bot.yaw), sz2 = -Math.sin(bot.yaw);
+  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx2 * 0.2, 1.42, bot.pos.z + fz * 0.42 + sz2 * 0.2);
+  // skill-scaled aim jitter first, then a bounce-compensated lob so the grenade really comes to rest on the aim point
+  const ax = aim.x + rand(-1, 1) * (err || 0), az = aim.z + rand(-1, 1) * (err || 0);
+  const plan = botLobPlan(origin, ax, az, fuse);
+  launchGrenade(bot, type, origin, new THREE.Vector3(plan.vx, plan.vy, plan.vz));
   Sound.pinPull();
+  return true;
+}
+
+function botConsiderGrenade(bot, target) {
+  if (!bot || !bot.nades) return false;
+  if (G.time < (bot.nadeCooldown || 0)) return false;
+  if (bot.throwT > 0 || bot.planting || bot.state === 'plant' || bot.state === 'defuse') return false;
+  if (G.time - (bot.lastNadeRoll || -10) < 1.2) return false;
+  bot.lastNadeRoll = G.time;
+  const n = bot.nades;
+  const hasHe = (n.he | 0) > 0, hasFlash = (n.flash | 0) > 0, hasSmoke = (n.smoke | 0) > 0;
+  if (!hasHe && !hasFlash && !hasSmoke) { bot.nadeCooldown = 999; return false; }
+  const skill = G.difficulty === 'hard' ? 1.0 : (G.difficulty === 'easy' ? 0.55 : 0.82);
+  const errScale = 1.55 - skill;
+  const distTo = (x, z) => Math.hypot(x - bot.pos.x, z - bot.pos.z);
+  const allyNear = (x, z, r) => {
+    for (const a of bots) if (a !== bot && a.alive && a.team === bot.team && Math.hypot(a.pos.x - x, a.pos.z - z) < r) return true;
+    return false;
+  };
+  const smokeOver = (x, z, r) => smokes.some(sm => Math.hypot(sm.pos.x - x, sm.pos.z - z) < r);
+
+  // 1) SMOKE — CT retake: smoke the bomb so the defuse is hidden; T post-plant: smoke the bomb to blind the retake
+  if (hasSmoke && bomb && bomb.state === 'planted') {
+    const db = distTo(bomb.pos.x, bomb.pos.z);
+    if (bot.team === CT && bot.retakeDefuser && db > 3.0 && db < 19 && !smokeOver(bomb.pos.x, bomb.pos.z, 3.0)) {
+      if (Math.random() < 0.55 + 0.35 * skill) {
+        return botThrowSetup(bot, 'smoke', { x: bomb.pos.x, z: bomb.pos.z, y: 0.12 }, clamp(db / 13, 0.45, 1.25), clamp(db * 0.05, 0.3, 1.1) * errScale);
+      }
+    }
+    if (bot.team === TT && bot.postPlant && !bot.target && db > 3.2 && db < 15 && !smokeOver(bomb.pos.x, bomb.pos.z, 3.0)) {
+      if (Math.random() < 0.28 + 0.2 * skill) {
+        return botThrowSetup(bot, 'smoke', { x: bomb.pos.x, z: bomb.pos.z, y: 0.12 }, clamp(db / 13, 0.45, 1.2), clamp(db * 0.06, 0.3, 0.9) * errScale);
+      }
+    }
+  }
+
+  // 2) HE — T defenders grenade a CT who is defusing the bomb ("手雷逼拆")
+  if (hasHe && bot.team === TT && bomb && bomb.state === 'planted') {
+    const defuser = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ? bomb.botDefuser
+      : ((bomb.playerDefusing && player.alive && player.team === CT && player.defusing) ? player : null);
+    if (defuser && defuser !== bot) {
+      const dd = distTo(defuser.pos.x, defuser.pos.z);
+      if (dd > 7.5 && dd < 27 && !allyNear(defuser.pos.x, defuser.pos.z, 5.2)) {
+        if (Math.random() < 0.45 + 0.35 * skill) {
+          return botThrowSetup(bot, 'he', { x: defuser.pos.x, z: defuser.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
+        }
+      }
+    }
+  }
+
+  // 3) SMOKE — hurt and under fire: drop smoke between us and the shooter, then fall back
+  if (hasSmoke && target && target.alive) {
+    const dd = distTo(target.pos.x, target.pos.z);
+    const hurt = bot.health <= 50 && (G.time - (bot.lastHitT || -10) < 1.7);
+    if (dd > 10 && dd < 30 && hurt && Math.random() < 0.45 + 0.3 * skill) {
+      const mx = bot.pos.x + (target.pos.x - bot.pos.x) * 0.42, mz = bot.pos.z + (target.pos.z - bot.pos.z) * 0.42;
+      bot.retreatUntil = G.time + 3.0; bot.retreatFrom = { x: target.pos.x, z: target.pos.z };
+      return botThrowSetup(bot, 'smoke', { x: mx, z: mz, y: 0.12 }, clamp(dd * 0.42 / 13, 0.35, 0.95), 0.5);
+    }
+    // no smoke? still break off when badly hurt so the bot doesn't stand in the open
+    if (!hasSmoke && dd > 9 && dd < 26 && bot.health <= 40 && (G.time - (bot.lastHitT || -10) < 1.5)) {
+      bot.retreatUntil = G.time + 2.2; bot.retreatFrom = { x: target.pos.x, z: target.pos.z };
+    }
+  }
+
+  // 4) FLASH — blind an angle before pushing: visible target, or a called-out / last-known enemy when attacking or retaking
+  if (hasFlash) {
+    let fx = 0, fz = 0, fd = 0, push = false;
+    if (target && target.alive) {
+      fd = distTo(target.pos.x, target.pos.z);
+      if (fd >= 9 && fd <= 26) { fx = target.pos.x; fz = target.pos.z; push = true; }
+    } else if (G.time < (bot.alertT || 0) && bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 3.5) {
+      fd = distTo(bot.lastSeenPos.x, bot.lastSeenPos.z);
+      if (fd >= 8 && fd <= 24) {
+        fx = bot.lastSeenPos.x; fz = bot.lastSeenPos.z;
+        push = bot.team === TT || !!bot.retakeDefuser || bot.state === 'retake_move';
+      }
+    }
+    if (fd > 0 && push && Math.random() < 0.26 + 0.18 * skill) {
+      const err = clamp(fd * 0.05, 0.35, 1.4) * errScale;
+      bot.pushUntil = G.time + 2.7; bot.pushTarget = { x: fx, z: fz };
+      return botThrowSetup(bot, 'flash', { x: fx, z: fz, y: 0.55 }, clamp(fd / 13, 0.5, 1.42), err);
+    }
+  }
+
+  // 5) HE — visible target, or a last-known position behind cover (10–26 m, clear of teammates)
+  if (hasHe) {
+    let ax = 0, az = 0, ad = 0;
+    if (target && target.alive) {
+      ad = distTo(target.pos.x, target.pos.z);
+      if (ad >= 7.5 && ad <= 27) { ax = target.pos.x; az = target.pos.z; }
+    } else if (bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 4.0) {
+      ad = distTo(bot.lastSeenPos.x, bot.lastSeenPos.z);
+      if (ad >= 10 && ad <= 26) { ax = bot.lastSeenPos.x; az = bot.lastSeenPos.z; }
+    }
+    if (ad > 0 && !allyNear(ax, az, 5.5) && Math.random() < 0.3 + 0.2 * skill) {
+      return botThrowSetup(bot, 'he', { x: ax, z: az, y: 0.16 }, clamp(ad / 12.5, 0.5, 1.55), clamp(ad * 0.05, 0.35, 1.4) * errScale);
+    }
+  }
+  return false;
 }
 
 function botFire(bot, def, dt) {
@@ -7002,6 +7601,11 @@ function botFollowPath(bot, dt, speed) {
 function botStateUpdate(bot, dt, def) {
   const movingState = bot.state === 'move' || bot.state === 'retake_move' || bot.state === 'pickup';
   if (movingState) {
+    // staggered entry: support players hold at the choke for a beat so the team arrives together
+    if (bot.waitUntil && G.time < bot.waitUntil && bot.state === 'move') {
+      bot.moving = false; bot.speedNow = 0;
+      return;
+    }
     // pickup check
     if (bot.state === 'pickup') {
       if (bomb.state !== 'dropped') {
@@ -7041,6 +7645,41 @@ function botStateUpdate(bot, dt, def) {
     }
     return;
   }
+  // flash-assisted push: advance onto the angle we just flashed / called out
+  if (G.time < (bot.pushUntil || 0) && bot.pushTarget && !bot.target) {
+    bot.pushUntil = 0;
+    const pt = worldToTile(bot.pushTarget.x, bot.pushTarget.z);
+    const dest = nearestFloorTile(pt.c, pt.r);
+    const dp = tileCenter(dest.c, dest.r);
+    const nearBomb = bomb && bomb.state === 'planted' && Math.hypot(bot.pushTarget.x - bomb.pos.x, bot.pushTarget.z - bomb.pos.z) < 10;
+    const allow = bomb !== null && (bot.team === TT || !bot.retakeDefuser || nearBomb);
+    if (allow && Math.hypot(dp.x - bot.pos.x, dp.z - bot.pos.z) > 1.8) {
+      const st = worldToTile(bot.pos.x, bot.pos.z);
+      const path = planPath([[st.c, st.r], [dest.c, dest.r]]);
+      if (path && path.length) {
+        bot.path = path; bot.pathIdx = 0; bot.goalTile = [dest.c, dest.r];
+        bot.state = (bot.team === CT && bomb && bomb.state === 'planted') ? 'retake_move' : 'move';
+        bot.holdReached = false; bot.moving = true;
+        return;
+      }
+    }
+  }
+  // hurt & outgunned: fall back toward cover instead of standing in the line of fire
+  if (G.time < (bot.retreatUntil || 0) && bot.retreatFrom && !bot.target) {
+    bot.retreatUntil = 0;
+    const st = worldToTile(bot.pos.x, bot.pos.z);
+    let tx = bot.pos.x - bot.retreatFrom.x, tz = bot.pos.z - bot.retreatFrom.z;
+    const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    const dest = nearestFloorTile(Math.floor((bot.pos.x + tx * 6) / TILE + HALF_W), Math.floor((bot.pos.z + tz * 6) / TILE + HALF_H));
+    const path = planPath([[st.c, st.r], [dest.c, dest.r]]);
+    if (path && path.length > 2) {
+      bot.path = path.slice(0, Math.max(2, Math.ceil(path.length * 0.55))); bot.pathIdx = 0;
+      bot.goalTile = [bot.path[bot.path.length - 1].c, bot.path[bot.path.length - 1].r];
+      bot.state = (bot.team === CT && bomb && bomb.state === 'planted') ? 'retake_move' : 'move';
+      bot.holdReached = false; bot.moving = true;
+      return;
+    }
+  }
   // standing states: hold / retake_hold / idle
   bot.moving = false; bot.speedNow = 0;
   let wantYaw = bot.holdYaw || 0;
@@ -7058,6 +7697,53 @@ function botStateUpdate(bot, dt, def) {
   // CT bot holding before plant when bomb gets planted -> safety net
   if (bot.team === CT && bomb.state === 'planted' && !bot.postPlant) {
     orderCTRetake();
+  }
+}
+
+/* ---------------- defuse decision making ----------------
+   A defusing CT bot weighs the clock against what it can currently perceive:
+     commit → keep both hands on the C4 (even blind or under fire) because there is no time to waste;
+     abort  → let go, step off the bomb and wait for sight / cover before resuming;
+     fight  → an enemy is visible: drop the defuse and shoot back.
+   A flashed bot is never forced to stop — it just loses sight and has to decide with the clock. */
+function defuseDecision(bot, flashed) {
+  const need = Math.max(0, 1 - bomb.defuseProgress) * DEFUSE_TIME + 0.2;
+  const slack = bomb.timer - need;                       // spare seconds after a full defuse
+  if (slack <= 0.7) return 'commit';                     // 炸弹马上要响：摸黑/顶着交火也得拆
+  const underFire = G.time - (bot.lastHitT || -10) < 1.4;
+  const lowHp = bot.health <= 35;
+  let enemyNear = 99;
+  if (player.alive && player.team !== bot.team) enemyNear = Math.min(enemyNear, Math.hypot(player.pos.x - bot.pos.x, player.pos.z - bot.pos.z));
+  for (const e of bots) if (e.alive && e.team !== bot.team) enemyNear = Math.min(enemyNear, Math.hypot(e.pos.x - bot.pos.x, e.pos.z - bot.pos.z));
+  if (flashed) {
+    if (slack <= 1.5) return 'commit';                   // 闪光结束前炸弹就要响：继续拆完
+    if (underFire || lowHp || enemyNear < 10) return 'abort'; // 被压制 / 残血 / 敌人贴近：先退开等恢复
+    return slack > 3.6 ? 'abort' : 'commit';             // 周围安全：时间充裕就等视野，时间中等就接着拆
+  }
+  if (bot.target) return 'fight';                        // 看得见敌人：先处理目标
+  if (underFire && (lowHp || enemyNear < 6.5) && slack > 2.2) return 'abort';
+  return 'commit';
+}
+
+function abortDefuse(bot, flashed) {
+  bot.defusing = false;
+  if (bomb.botDefuser === bot) bomb.botDefuser = null;
+  bot.state = 'retake_hold'; bot.holdReached = true;
+  // blind: wait until sight returns; otherwise a short cooldown so we don't flicker between states
+  bot.defuseHoldUntil = G.time + (flashed ? Math.max(0.45, (bot.flashUntil || G.time) - G.time + 0.25) : 1.1);
+  // step away from the threat / bomb to break the line of fire, staying close enough to come back quickly
+  const db = Math.hypot(bot.pos.x - bomb.pos.x, bot.pos.z - bomb.pos.z);
+  if (db < 3.3) {
+    let tx = bot.pos.x - bomb.pos.x, tz = bot.pos.z - bomb.pos.z;
+    if (!flashed && bot.lastHitBy && bot.lastHitBy.pos) { tx = bot.pos.x - bot.lastHitBy.pos.x; tz = bot.pos.z - bot.lastHitBy.pos.z; }
+    let tl = Math.hypot(tx, tz);
+    if (tl < 0.05) { tx = Math.sin(bot.yaw + Math.PI); tz = Math.cos(bot.yaw + Math.PI); tl = 1; }
+    tx /= tl; tz /= tl;
+    for (let s = 0; s < 3; s++) {
+      const nx = bot.pos.x + tx * 0.32, nz = bot.pos.z + tz * 0.32;
+      if (circleBlocked(nx, nz, 0.36)) break;
+      bot.pos.x = nx; bot.pos.z = nz;
+    }
   }
 }
 
@@ -7099,15 +7785,23 @@ function updateBot(bot, dt) {
   }
   if (bot.target && (!bot.target.alive || flashed)) bot.target = null;
 
-  // clutch defuse: when the bomb is about to blow and no enemy is in your face, keep defusing
+  // defuse decision: commit (stay on the C4), abort (step off and wait) or fight (enemy in sight)
   if (bot.state === 'defuse' && bomb.state === 'planted' && bot.retakeDefuser) {
-    const tDist = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) : 99;
-    if (bomb.timer < 7 && tDist > 2.7) {
+    const dec = defuseDecision(bot, flashed);
+    if (dec === 'commit') {
       bot.defusing = true; bomb.botDefuser = bot; bot.moving = false; bot.speedNow = 0;
       const dy = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
       bot.yaw += clamp(angDiff(bot.yaw, dy), -6 * dt, 6 * dt);
       updateBotVisual(bot, dt);
       return;
+    }
+    if (dec === 'abort') {
+      abortDefuse(bot, flashed);
+      // fall through: this frame may still end up fighting if a target is visible
+    } else {
+      bot.defusing = false; bot.state = 'retake_hold';
+      if (bomb.botDefuser === bot) bomb.botDefuser = null;
+      bot.defuseHoldUntil = G.time + 0.5;
     }
   }
 
@@ -7141,10 +7835,17 @@ function updateBot(bot, dt) {
 
   // no target: decay aim time
   bot.aimTime = damp(bot.aimTime, 0, 5, dt);
-  // CT defuse trigger (a flashed bot may continue defusing, but won't start a new one while blind)
-  if (bomb.state === 'planted' && bot.team === CT) {
+  botConsiderGrenade(bot, null);   // situational utility: smoke screens, HE on called-out spots, flash before a push
+  if (bomb.state === 'planted' && bot.team === CT && bot.retakeDefuser && !flashed && !bot.target && G.time >= (bot.defuseHoldUntil || 0)) {
     const distB = Math.hypot(bot.pos.x - bomb.pos.x, bot.pos.z - bomb.pos.z);
-    if (bot.retakeDefuser && distB < 2.3 && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold') && (!flashed || bot.state === 'defuse')) {
+    // stepped away after aborting? walk back onto the C4 to resume defusing
+    if (bot.state === 'retake_hold' && distB > 2.25 && distB < 9) {
+      const bt = worldToTile(bomb.pos.x, bomb.pos.z), st = worldToTile(bot.pos.x, bot.pos.z);
+      const path = planPath([[st.c, st.r], [bt.c, bt.r]]);
+      if (path) { bot.path = path; bot.pathIdx = 0; bot.goalTile = [bt.c, bt.r]; bot.state = 'retake_move'; bot.holdReached = false; }
+    }
+    // CT defuse trigger: only starts a new defuse with clear sight (blind bots must decide via defuseDecision)
+    if (distB < 2.3 && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold')) {
       bot.state = 'defuse'; bot.defusing = true; bot.moving = false; bot.speedNow = 0; bot.reloading = false;
       bomb.botDefuser = bot;
       const dy = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
@@ -7169,12 +7870,15 @@ function updateBotVisual(bot, dt) {
   if (!m.root.visible) return;
   m.root.position.copy(bot.pos);
   m.root.rotation.y = bot.yaw;
+  bot.hitShake = damp(bot.hitShake || 0, 0, 9, dt);
   if (!bot.alive) {
     const k = clamp(bot.deathT / 0.45, 0, 1);
     const e = 1 - Math.pow(1 - k, 3);
+    // brief upward jolt right after the killing blow, then the body settles
+    const jolt = Math.sin(clamp(bot.deathT / 0.26, 0, 1) * Math.PI) * 0.08;
     m.tilt.rotation.x = -Math.PI / 2 * e;
     m.tilt.rotation.z = bot.fallSide * 0.22 * e;
-    m.tilt.position.y = 0.18 * e;
+    m.tilt.position.y = 0.18 * e + jolt;
     m.legL.rotation.x = -0.25 * e; m.legR.rotation.x = 0.35 * e;
     const dl = m.armLBase || { x: -1.32, y: -0.1, z: -0.55 }, dr = m.armRBase || { x: -1.15, y: 0.1, z: 0.18 };
     m.armL.rotation.set(dl.x - 0.4 * e, dl.y, dl.z - 0.5 * e);
@@ -7198,6 +7902,15 @@ function updateBotVisual(bot, dt) {
   if (m.gun) {
     m.gun.position.z = m.gunBaseZ + bot.gunKick * 0.06;
     m.gun.rotation.x = bot.gunKick * 0.07;
+  }
+  // hit flinch: short torso recoil wobble when taking damage
+  const hs = bot.hitShake || 0;
+  if (hs > 0.004) {
+    const w = Math.sin(G.time * 58 + bot.index * 1.3);
+    m.tilt.rotation.x += w * 0.055 * hs;
+    m.tilt.rotation.z += Math.sin(G.time * 47 + bot.index * 1.7) * 0.07 * hs;
+    m.tilt.position.y -= 0.028 * hs;
+    if (m.gun) m.gun.rotation.x -= w * 0.06 * hs;
   }
   // pack
   const hasBomb = bomb.state === 'carried' && bomb.carrier === bot;
@@ -7233,7 +7946,7 @@ function updateBotVisual(bot, dt) {
 
 /* ---------------- update all bots & round ---------------- */
 function updateBots(dt) {
-  if (G.state === 'playing' && G.phase !== 'buy' && G.phase !== 'roundEnd') updatePickups(dt);
+  if (G.state === 'playing' && G.phase !== 'buy') updatePickups(dt);
   for (const b of bots) {
     if (!b.mesh.root.visible) continue;
     if (G.phase === 'buy' || G.phase === 'roundEnd' || G.state !== 'playing') {
@@ -7363,24 +8076,52 @@ function updateSpotted() {
   else if (spotB >= 2) triggerCTRotation('B');
 }
 
-function halftimeSwap() {
-  // swap player and every bot to the other side; swap side scores & loss streaks
+// Swap the player and every bot to the other side; side scores, loss streaks and OT points follow the teams.
+function swapSides() {
   const oldScoreCT = G.ctScore, oldScoreT = G.tScore;
   G.ctScore = oldScoreT; G.tScore = oldScoreCT;
   const ls = G.lossStreak.CT; G.lossStreak.CT = G.lossStreak.T; G.lossStreak.T = ls;
+  if (G.otScore) { const os = G.otScore.CT; G.otScore.CT = G.otScore.T; G.otScore.T = os; }
   player.team = player.team === CT ? TT : CT;
   for (const b of bots) { b.team = b.team === CT ? TT : CT; b.moveSpeed = b.team === CT ? 4.25 : 4.15; }
-  G.half = 2;
   G.ctRotateSite = ''; G.ctRotateT = 0; G.playerDefused = false;
   player.nearPickup = null;
+}
+
+function halftimeSwap() {
+  swapSides();
+  G.half = 2;
   // fresh half economy/loadout
   player.money = 800;
   player.armor = 0; player.helmet = false;
-  player.kills = player.kills; // career stats carry over
   player.wasDead = true;       // forces loadout reset in startRound
   player.flashTimer = 0; G.flashTimer = 0;
   G.justSwapped = true;
   addKillfeed({ sys: true, text: '半场换边 · 你现在是' + (player.team === CT ? '反恐精英' : '恐怖分子') });
+}
+
+function resetForOvertime() {
+  G.lossStreak = { CT: 0, T: 0 };
+  player.money = OT_MONEY;
+  player.armor = 0; player.helmet = false;
+  player.wasDead = true;       // forces loadout reset in startRound
+  player.flashTimer = 0; G.flashTimer = 0;
+  G.justSwapped = true;
+}
+
+// 常规时间 8:8 → 加时赛 OT1（MR3：每半场 3 回合，先取 4 个加时回合胜者赢下比赛；3:3 则再打一个加时）
+function startOvertime() {
+  G.ot = 1; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
+  swapSides();
+  resetForOvertime();
+  addKillfeed({ sys: true, text: `8 : 8 · 进入加时赛 OT1（每半场 ${OT_HALF_ROUNDS} 回合，先取 ${OT_WIN} 胜）` });
+}
+function startNextOvertime() {
+  G.ot++;
+  G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
+  swapSides();
+  resetForOvertime();
+  addKillfeed({ sys: true, text: `加时赛平局 · 进入 OT${G.ot}` });
 }
 
 function updateRound(dt) {
@@ -7396,8 +8137,24 @@ function updateRound(dt) {
   } else if (G.phase === 'roundEnd') {
     G.roundEndT += dt;
     if (G.roundEndT >= G.roundEndDur) {
+      const w = G.roundEndWinner;
+      if (G.ot > 0) {
+        // overtime: first to OT_WIN overtime rounds wins the match
+        if (w && (G.otScore[w] || 0) >= OT_WIN) { endMatch(); return; }
+        if (G.otHalf === 1 && G.otRoundInHalf >= OT_HALF_ROUNDS) {
+          swapSides();
+          G.otHalf = 2; G.otRoundInHalf = 0;
+          G.justSwapped = true;
+          addKillfeed({ sys: true, text: '加时赛换边 · 你现在是' + (player.team === CT ? '反恐精英' : '恐怖分子') });
+        } else if (G.otHalf === 2 && G.otRoundInHalf >= OT_HALF_ROUNDS) {
+          startNextOvertime();
+        }
+        startRound(false);
+        return;
+      }
       if (G.ctScore >= G.targetScore || G.tScore >= G.targetScore) { endMatch(); return; }
       if (G.round === HALF_ROUNDS && G.half === 1) halftimeSwap();
+      else if (G.round === HALF_ROUNDS * 2 && G.half === 2) startOvertime();
       startRound(false);
     }
   }
@@ -7418,6 +8175,7 @@ let lockTimer = null;
 let buyCards = {};
 let scoreboardBuilt = false;
 const pointerLook = { edgeX: 0, edgeY: 0, relockAt: 0 };
+let radarLastT = -10;
 let buyMenuTeam = null;
 const TEAM_LABEL = { CT: '反恐精英', T: '恐怖分子' };
 function pTeamClass() { return player && player.team === TT ? 't' : 'ct'; }
@@ -7436,7 +8194,8 @@ function initUI() {
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
     'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
-    'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint'];
+    'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
+    'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
   for (const id of ids) UI[id] = $(id);
   UI.timerPanel = UI.roundTimer.parentElement;
   UI.ammoNums = UI.ammoMag.parentElement;
@@ -7446,11 +8205,34 @@ function initUI() {
   UI.tPips.innerHTML = '<span class="pip"></span>'.repeat(5);
   UI.ctPipEls = Array.from(UI.ctPips.children);
   UI.tPipEls = Array.from(UI.tPips.children);
+  // crosshair colour swatches
+  if (UI.chSwatches) UI.chSwatches.innerHTML = CROSS_COLORS.map(c => `<button class="swatch" type="button" data-color="${c}" style="--sw:${c}" title="准星颜色 ${c}"></button>`).join('');
   // fx canvas sizing
   resizeFxCanvas();
   buildBuyMenu(CT);
   buildScoreboard();
+  syncSettingsUI();
   drawMenuRadar();
+}
+
+/* ---------------- settings panel (crosshair / trajectory / persistence) ---------------- */
+function syncSettingsUI() {
+  if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
+  if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
+  if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
+  if (UI.volRange) { UI.volRange.value = Math.round(G.volume * 100); UI.volVal.textContent = Math.round(G.volume * 100); }
+  if (UI.diffGroup) UI.diffGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.diff === G.difficulty));
+  if (UI.chSwatches) UI.chSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('active', String(el.dataset.color).toLowerCase() === String(G.cross.color).toLowerCase()));
+  if (UI.chGap) { UI.chGap.value = G.cross.gap; UI.chGapVal.textContent = String(G.cross.gap); }
+  if (UI.chLen) { UI.chLen.value = G.cross.len; UI.chLenVal.textContent = String(G.cross.len); }
+  if (UI.chDot) UI.chDot.classList.toggle('on', !!G.cross.dot);
+  if (UI.chHideScoped) UI.chHideScoped.classList.toggle('on', !!G.cross.hideScoped);
+  if (UI.chTraj) UI.chTraj.classList.toggle('on', !!G.traj);
+}
+function applySettingsUI() {
+  saveSettings();
+  syncSettingsUI();
+  if (G.state === 'playing') updateHUD(true);
 }
 
 function resizeFxCanvas() {
@@ -7525,7 +8307,8 @@ function addKillfeed(entry) {
     el.innerHTML = `<span class="sys">${entry.text}</span>`;
   } else {
     el.className = 'kf ' + (entry.killerTeam === CT ? 'ct' : 't') + (entry.me || entry.assist ? ' me' : '');
-    let html = `<span class="k">${entry.killerName}</span><span class="w">${entry.weapon}</span>`;
+    const wIco = (entry.weaponId && typeof weaponIconSvg === 'function') ? weaponIconSvg(entry.weaponId) : '';
+    let html = `<span class="k">${entry.killerName}</span><span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
     if (entry.headshot) html += '<span class="hs">爆头</span>';
     html += `<span class="v">${entry.victimName}</span>`;
     if (entry.reward) html += `<span class="r">+$${entry.reward}</span>`;
@@ -7652,13 +8435,14 @@ function renderScoreboard() {
     if (team === CT) list.push(player);
     for (const b of bots) if (b.team === team) list.push(b);
     let h = `<div class="sb-team"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
-      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>资金 / 武器</span></div>`;
+      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>资金 / 武器</span></div>`;
     for (const m of list) {
       const dotCls = m.alive ? (team === CT ? 'ct' : 't') : '';
       const right = m.isPlayer ? fmtMoney(player.money) : fmtWeaponShort(m.weapon);
+      const dmg = Math.round(m.isPlayer ? (G.stats.damage || 0) : (m.damage || 0));
       h += `<div class="sb-row ${m.alive ? '' : 'dead'} ${m.isPlayer ? 'me' : ''}">
         <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${m.isPlayer ? '你' : m.name}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
-        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-money">${right}</span></div>`;
+        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-num sb-dmg">${dmg}</span><span class="sb-money">${right}</span></div>`;
     }
     h += '</div>';
     return h;
@@ -7750,6 +8534,9 @@ function drawFxCanvas() {
 function drawRadar() {
   const cvs = UI.radar;
   if (!cvs || !minimapBase) return;
+  // the radar only needs ~22 updates per second — skip redundant 2D canvas redraws
+  if (G.time >= radarLastT && G.time - radarLastT < 0.045) return;
+  radarLastT = G.time;
   const ctx = cvs.getContext('2d');
   const S = 440;
   ctx.clearRect(0, 0, S, S);
@@ -7832,7 +8619,9 @@ function setStyle(el, key, prop, val) {
   const k = key + ':' + prop;
   if (hudCache[k] === val) return;
   hudCache[k] = val;
-  el.style[prop] = val;
+  // CSS custom properties (--gap, --len, --ch-color …) must go through setProperty
+  if (prop.charCodeAt(0) === 45) el.style.setProperty(prop, val);
+  else el.style[prop] = val;
 }
 
 function updateHUD(force) {
@@ -7848,7 +8637,7 @@ function updateHUD(force) {
   if (hudCache.tScore !== undefined && hudCache.tScore !== tStr) { UI.tScore.classList.remove('bump'); void UI.tScore.offsetWidth; UI.tScore.classList.add('bump'); }
   setText(UI.ctScore, 'ctScore', ctStr);
   setText(UI.tScore, 'tScore', tStr);
-  setText(UI.roundBadge, 'roundBadge', 'R' + Math.max(1, G.round));
+  setText(UI.roundBadge, 'roundBadge', (G.ot > 0 ? 'OT' + G.ot + ' · ' : '') + 'R' + Math.max(1, G.round));
   let tTxt, pTxt;
   if (G.state === 'matchEnd') { tTxt = '—'; pTxt = '行动结束'; }
   else if (phase === 'buy') { tTxt = fmtClock(G.buyTime); pTxt = '购买阶段'; }
@@ -7898,6 +8687,16 @@ function updateHUD(force) {
     if (def.kind === 'melee') sub = '近战武器 · 背刺一击致命';
     else if (def.kind === 'grenade') sub = '投掷物 · 左键投掷';
     setText(UI.weaponSub, 'weaponSub', sub);
+    if (UI.penTag) {
+      if (def.kind === 'gun') {
+        const layers = penLayers(def.pen);
+        setClass(UI.penTag, 'penTag', 'hidden', false);
+        setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
+        setClass(UI.penTag, 'penTag', 'none', layers === 0);
+      } else {
+        setClass(UI.penTag, 'penTag', 'hidden', true);
+      }
+    }
     if (def.kind === 'gun') {
       const ammo = curAmmo();
       const mag = ammo ? ammo.mag : 0, res = ammo ? ammo.reserve : 0;
@@ -7905,7 +8704,9 @@ function updateHUD(force) {
       setText(UI.ammoReserve, 'ammoReserve', String(res));
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'inline');
       setClass(UI.ammoNums, 'ammoNums', 'low', mag <= Math.max(1, Math.floor(def.mag * 0.18)));
+      setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));
     } else {
+      setClass(UI.ammoNums, 'ammoNums', 'critical', false);
       const n = def.kind === 'grenade' ? player.inv.nades[def.id] : 1;
       setText(UI.ammoMag, 'ammoMag', def.kind === 'melee' ? '∞' : String(n));
       setText(UI.ammoReserve, 'ammoReserve', '');
@@ -7934,15 +8735,20 @@ function updateHUD(force) {
   }
   if (bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
-  // crosshair
-  let gap = 5;
+  // crosshair (style comes from the player's saved settings)
+  const cr = G.cross || CROSS_DEFAULT;
+  let gap = cr.gap;
   if (def && def.kind === 'gun') {
     const sp = computeSpread(def);
-    gap = clamp(4 + sp * 400 + player.vmKick * 1.2, 4, 38);
-  } else if (def && def.kind === 'melee') gap = 6;
+    gap = clamp(cr.gap + sp * 400 + player.vmKick * 1.2, 3, 46);
+  } else if (def && def.kind === 'melee') gap = cr.gap + 1;
   setStyle(UI.crosshair, 'crosshair', '--gap', gap.toFixed(1) + 'px');
+  setStyle(UI.crosshair, 'crosshair', '--len', cr.len + 'px');
+  setStyle(UI.crosshair, 'crosshair', '--ch-color', cr.color);
+  setClass(UI.crosshair, 'crosshair', 'no-dot', !cr.dot);
   setClass(UI.crosshair, 'crosshair', 'dead', !player.alive);
   setClass(UI.crosshair, 'crosshair', 'scoped', !!player.scoped);
+  setClass(UI.crosshair, 'crosshair', 'keep', !!player.scoped && !cr.hideScoped);
   setClass(UI.crosshair, 'crosshair', 'flashed', G.flashTimer > 0.35);
   // reload
   const showReload = player.reloading && player.alive && def && def.kind === 'gun';
@@ -7951,20 +8757,26 @@ function updateHUD(force) {
     const pct = clamp(1 - player.reloadT / player.reloadDur, 0, 1) * 100;
     setStyle(UI.reloadBarFill, 'reloadFill', 'width', pct.toFixed(0) + '%');
   }
-  // phase hint
-  const showPhaseHint = phase === 'buy' && G.state === 'playing';
+  // phase hint (buy phase instructions / post-round looting countdown)
+  const showPhaseHint = (phase === 'buy' || phase === 'roundEnd') && G.state === 'playing';
   setClass(UI.phaseHint, 'phaseHint', 'hidden', !showPhaseHint);
   if (showPhaseHint) {
-    const html = `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`;
+    const html = phase === 'buy'
+      ? `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`
+      : `回合结束 · 可自由移动与拾取装备 · <b class="roundend-sec">${Math.max(0, Math.ceil((G.roundEndDur || 6) - (G.roundEndT || 0)))}</b> 秒后进入下一回合`;
     if (hudCache.phaseHintHtml !== html) { hudCache.phaseHintHtml = html; UI.phaseHint.innerHTML = html; }
   }
   // action hint / world progress / spectate
   let action = '';
-  if (G.state === 'playing' && player.alive && phase !== 'roundEnd') {
+  if (G.state === 'playing' && player.alive) {
     if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹';
-    else if (player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4';
-    else if (player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
-    else if (player.nearPickup) action = `<kbd>E</kbd> 拾取 ${pickupDisplayName(player.nearPickup)}`;
+    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4';
+    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
+    else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {
+      const n = player.nearPickups ? player.nearPickups.length : 1;
+      const idx = n > 1 ? ` <em class="pick-idx">${player.nearPickupIdx + 1}/${n}</em>` : '';
+      action = `<kbd>E</kbd> 拾取${idx} ${pickupDisplayName(player.nearPickup)}` + (n > 1 ? ' · <kbd>X</kbd> 切换' : '');
+    }
   }
   setClass(UI.actionHint, 'actionHint', 'hidden', !action);
   if (action && hudCache.actionHtml !== action) { hudCache.actionHtml = action; UI.actionHint.innerHTML = action; }
@@ -8032,7 +8844,17 @@ function onRoundStartUI(first) {
   G.buyOpen = false; G.scoreOpen = false; G.paused = false; G.softUnlock = false;
   G.flashTimer = 0; G.dmgFlash = 0;
   const tcls = pTeamClass();
-  if (G.justSwapped) {
+  if (G.ot > 0) {
+    if (G.justSwapped) {
+      G.justSwapped = false;
+      const isT = player.team === TT;
+      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot} · SIDE SWAP`, '加时赛换边',
+        `你已换到${isT ? '恐怖分子' : '反恐精英'} · 每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY}`, tcls, 3.6);
+    } else {
+      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot}`, `加时赛 · 第 ${G.round} 回合`,
+        `每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY} · 双方已换边`, tcls, 2.8);
+    }
+  } else if (G.justSwapped) {
     G.justSwapped = false;
     const isT = player.team === TT;
     showBanner(`ROUND ${G.round} · SIDE SWAP · 下半场`, isT ? '换边：恐怖分子' : '换边：反恐精英',
@@ -8103,7 +8925,7 @@ function onMatchEndUI() {
   UI.endEyebrow.textContent = win ? 'MISSION COMPLETE' : 'MISSION FAILED';
   UI.endTitle.textContent = win ? '行动成功' : '行动失败';
   const winLine = G.ctScore > G.tScore ? `反恐精英以 ${G.ctScore} : ${G.tScore} 赢得本场爆破行动` : `恐怖分子以 ${G.tScore} : ${G.ctScore} 赢下本场爆破行动`;
-  UI.endSub.textContent = `${win ? '你所在的' + TEAM_LABEL[player.team] + '获胜' : '你所在的' + TEAM_LABEL[player.team] + '落败'} · ${winLine}`;
+  UI.endSub.textContent = `${win ? '你所在的' + TEAM_LABEL[player.team] + '获胜' : '你所在的' + TEAM_LABEL[player.team] + '落败'} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
   UI.endCt.textContent = G.ctScore; UI.endT.textContent = G.tScore;
   const acc = G.stats.shots > 0 ? Math.round(G.stats.hits / G.stats.shots * 100) : 0;
   const cells = [
@@ -8146,8 +8968,7 @@ function pauseGame() {
   keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
   input.fireHeld = false; input.firePressed = false;
   hideScoreboard();
-  UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2);
-  UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100);
+  syncSettingsUI();
   UI.pause.classList.remove('hidden');
   UI.app.classList.add('paused-mode', 'ui-cursor');
   G.softUnlock = true;
@@ -8189,6 +9010,7 @@ function quitToMenu() {
   UI.flashOverlay.style.opacity = '0';
   UI.dmgVignette.style.opacity = '0';
   botGroup.visible = false;
+  if (typeof hideTrajPreview === 'function') hideTrajPreview();
   if (bomb) bomb.mesh.visible = false;
   if (view.model) view.model.outer.visible = false;
   keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
@@ -8373,6 +9195,8 @@ function bindEvents() {
     else if (code === 'Digit4') switchSlot('he');
     else if (code === 'Digit5') switchSlot('flash');
     else if (code === 'Digit6') switchSlot('smoke');
+    else if (code === 'KeyG') dropCurrentWeapon();
+    else if (code === 'KeyX') cyclePickupTarget();
   });
   document.addEventListener('keyup', (e) => {
     keys[e.code] = false;
@@ -8384,17 +9208,19 @@ function bindEvents() {
   UI.diffGroup.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
       G.difficulty = btn.dataset.diff;
-      UI.diffGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      applySettingsUI();
     });
   });
   UI.sensRange.addEventListener('input', () => {
     G.sensitivity = parseFloat(UI.sensRange.value);
     UI.sensVal.textContent = G.sensitivity.toFixed(2);
+    saveSettings();
   });
   UI.volRange.addEventListener('input', () => {
     const v = parseInt(UI.volRange.value, 10) / 100;
     UI.volVal.textContent = UI.volRange.value;
     Sound.setVolume(v);
+    saveSettings();
   });
   // pause
   UI.btnResume.addEventListener('click', () => resumeGame());
@@ -8404,12 +9230,37 @@ function bindEvents() {
     G.sensitivity = parseFloat(UI.pauseSens.value);
     UI.pauseSensVal.textContent = G.sensitivity.toFixed(2);
     UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = G.sensitivity.toFixed(2);
+    saveSettings();
   });
   UI.pauseVol.addEventListener('input', () => {
     const v = parseInt(UI.pauseVol.value, 10) / 100;
     UI.pauseVolVal.textContent = UI.pauseVol.value;
     UI.volRange.value = UI.pauseVol.value; UI.volVal.textContent = UI.pauseVol.value;
     Sound.setVolume(v);
+    saveSettings();
+  });
+  // crosshair & interface settings (saved to localStorage)
+  if (UI.chSwatches) UI.chSwatches.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.swatch');
+    if (!b) return;
+    G.cross.color = b.dataset.color;
+    applySettingsUI();
+    Sound._click(1700, 0.03, 0.05);
+  });
+  if (UI.chGap) UI.chGap.addEventListener('input', () => {
+    G.cross.gap = clamp(parseInt(UI.chGap.value, 10) || 5, 2, 14);
+    applySettingsUI();
+  });
+  if (UI.chLen) UI.chLen.addEventListener('input', () => {
+    G.cross.len = clamp(parseInt(UI.chLen.value, 10) || 7, 3, 12);
+    applySettingsUI();
+  });
+  if (UI.chDot) UI.chDot.addEventListener('click', () => { G.cross.dot = !G.cross.dot; applySettingsUI(); });
+  if (UI.chHideScoped) UI.chHideScoped.addEventListener('click', () => { G.cross.hideScoped = !G.cross.hideScoped; applySettingsUI(); });
+  if (UI.chTraj) UI.chTraj.addEventListener('click', () => {
+    G.traj = !G.traj;
+    if (!G.traj && typeof hideTrajPreview === 'function') hideTrajPreview();
+    applySettingsUI();
   });
   // match end
   UI.btnAgain.addEventListener('click', () => {
@@ -8503,6 +9354,7 @@ function stepSim(dt) {
     updateFx(dt);
     updateDust(dt, camera.position);
     G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
+    updateSmokeOcclusion();
     return;
   }
   if (player.alive) {
@@ -8519,6 +9371,7 @@ function stepSim(dt) {
   updateFx(dt);
   updateDust(dt, camera.position);
   G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
+  updateSmokeOcclusion();
   input.firePressed = false;
 }
 
@@ -8554,6 +9407,7 @@ function mainLoop(now) {
 
 function boot() {
   try {
+    loadSettings();
     buildTextures();
     buildMaterials();
     initRenderer();
@@ -8587,7 +9441,7 @@ function boot() {
 
 function setupDebugApi() {
   window.__DP = {
-    G, input, keys, version: GAME_VERSION,
+    G, input, keys, version: GAME_VERSION, saveSettings, loadSettings, CROSS_COLORS, CROSS_DEFAULT,
     get player() { return player; },
     get bots() { return bots; },
     get bomb() { return bomb; },
@@ -8595,6 +9449,9 @@ function setupDebugApi() {
     get renderer() { return renderer; },
     get projectiles() { return projectiles; },
     THREE, refreshBuyMenu, updatePickups, botConsiderGrenade, clearPickups, findPath, planPath,
+    dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
+    groundHeightAt, launchGrenade, throwParamsFromCamera, botLobPlan, handleShooting, updatePlayer,
+    spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, get smokes() { return smokes; },
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
@@ -8650,6 +9507,8 @@ function setupDebugApi() {
       state() {
         return {
           state: G.state, phase: G.phase, paused: G.paused, buyOpen: G.buyOpen, round: G.round, half: G.half, roundInHalf: G.roundInHalf,
+          ot: G.ot, otScore: G.otScore ? { CT: G.otScore.CT, T: G.otScore.T } : null, otHalf: G.otHalf, otRoundInHalf: G.otRoundInHalf, justSwapped: G.justSwapped,
+          nearPickupCount: player.nearPickups ? player.nearPickups.length : 0, nearPickupIdx: player.nearPickupIdx,
           playerTeam: player.team, ct: G.ctScore, t: G.tScore, time: +G.time.toFixed(2), phaseTime: +(G.phaseTime || 0).toFixed(1),
           pickups: pickups.length, nearPickup: player.nearPickup ? player.nearPickup.kind + ':' + (player.nearPickup.weaponId || player.nearPickup.nadeType) : null,
           nearPlant: !!player.nearPlant, nearBombDrop: !!player.nearBombDrop, nearBomb: !!player.nearBomb, planting: !!player.planting, defusing: !!player.defusing,

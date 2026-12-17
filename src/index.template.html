@@ -116,7 +116,7 @@
     <div id="ammoBox">
       <div class="ammo-top">
         <div class="weapon-meta">
-          <div id="weaponName">USP-S</div>
+          <div class="weapon-title"><div id="weaponName">USP-S</div><span id="penTag" class="pen-tag hidden"></span></div>
           <div id="weaponSub">消音手枪 · 半自动</div>
         </div>
         <div class="ammo-nums"><span id="ammoMag">12</span><span class="slash">/</span><span id="ammoReserve">24</span></div>
@@ -126,7 +126,7 @@
     </div>
 
     <div id="keyHint">
-      <span><kbd>WASD</kbd> 移动</span><span><kbd>Shift</kbd> 静步</span><span><kbd>Ctrl</kbd> 下蹲</span><span><kbd>R</kbd> 装填</span><span><kbd>E</kbd> 拆弹 / 安放 / 拾取</span><span><kbd>B</kbd> 购买</span><span><kbd>Tab</kbd> 战绩</span>
+      <span><kbd>WASD</kbd> 移动</span><span><kbd>R</kbd> 装填</span><span><kbd>E</kbd> 拆弹 · 安放 · 拾取</span><span><kbd>G</kbd> 丢枪</span><span><kbd>X</kbd> 切换拾取</span><span><kbd>B</kbd> 购买</span><span><kbd>Tab</kbd> 战绩</span>
     </div>
   </div>
 
@@ -210,6 +210,7 @@
           <div><kbd>R</kbd><span>装填</span></div>
           <div><kbd>B</kbd><span>购买装备</span></div>
           <div><kbd>E</kbd><span>拆弹 / 安放 / 拾取</span></div>
+          <div><kbd>G</kbd><span>丢枪</span><kbd>X</kbd><span>切换拾取物</span></div>
           <div><kbd>1</kbd>–<kbd>6</kbd><span>切换武器 / 投掷物</span></div>
           <div><kbd>Shift</kbd><span>静步</span><kbd>Ctrl</kbd><span>下蹲</span></div>
           <div><kbd>Space</kbd><span>跳跃</span><kbd>Tab</kbd><span>战绩</span><kbd>Esc</kbd><span>暂停</span></div>
@@ -229,7 +230,7 @@
             <span><i class="dot bomb"></i> 闪烁点：C4</span>
           </div>
         </div>
-        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式，点击画面可重新锁定</div>
+        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 暂停可调整准星颜色 / 间隙 / 长度、投掷轨迹预览等，设置会自动保存</div>
       </div>
     </div>
     <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V__VERSION__</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
@@ -250,13 +251,26 @@
           <label>主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
+        <div class="setting-row">
+          <label>准星颜色</label>
+          <div class="swatches" id="chSwatches"></div>
+        </div>
+        <div class="setting-row two">
+          <div><label>准星间隙 <b id="chGapVal">5</b></label><input id="chGap" type="range" min="2" max="14" step="1" value="5"></div>
+          <div><label>准星长度 <b id="chLenVal">7</b></label><input id="chLen" type="range" min="3" max="12" step="1" value="7"></div>
+        </div>
+        <div class="toggle-row">
+          <button class="toggle-chip" id="chDot">中心点</button>
+          <button class="toggle-chip" id="chHideScoped">开镜隐藏准星</button>
+          <button class="toggle-chip" id="chTraj">投掷轨迹预览</button>
+        </div>
       </div>
       <div class="pause-actions">
         <button id="btnResume" class="btn-primary"><span>继续行动</span><i>›</i></button>
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>B</kbd> 购买 · <kbd>E</kbd> 拆弹 / 安放 / 拾取 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V__VERSION__</b> · 版本记录与后续路线见 CHANGELOG.md / ROADMAP.md</div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V__VERSION__</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
     </div>
   </div>
 

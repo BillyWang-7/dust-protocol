@@ -4,7 +4,10 @@
 const FLOOR_RECTS = [
   [18, 41, 29, 46], // T spawn
   [21, 36, 26, 42], // T mid exit
-  [20, 12, 27, 37], // Mid avenue
+  [20, 12, 27, 17], // Mid avenue (north half, CT side)
+  [20, 18, 20, 19], // Mid west alley (bypass around the divider)
+  [27, 18, 27, 19], // Mid east alley (bypass around the divider)
+  [20, 20, 27, 37], // Mid avenue (south half, market side)
   [17, 21, 30, 29], // Mid market plaza
   [21, 8, 26, 13],  // CT -> mid
   [18, 2, 29, 8],   // CT spawn
@@ -88,7 +91,7 @@ const T_HOLDS = {
 const T_ROUTES = {
   A: [
     [[33, 44], [36, 39], [42, 36], [42, 28], [42, 18], [43, 15], [41, 11]],
-    [[23, 39], [23, 34], [23, 28], [23, 21], [23, 18], [28, 18], [34, 18], [35, 14], [37, 11]]
+    [[23, 39], [23, 34], [23, 28], [23, 21], [20, 20], [20, 16], [24, 16], [28, 18], [34, 18], [35, 14], [37, 11]]
   ],
   B: [
     [[17, 44], [9, 44], [6, 39], [6, 34], [10, 30], [6, 24], [6, 17], [8, 13]],
@@ -125,19 +128,27 @@ function buildBlockers() {
     const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2;
     const h = p.dir === 'h';
     const soft = p.type === 'stackWood' || p.type === 'stackArmy';
-    list.push({ type: 'box', minX: cx - (h ? 1.87 : 0.94), maxX: cx + (h ? 1.87 : 0.94), minZ: cz - (h ? 0.94 : 1.87), maxZ: cz + (h ? 0.94 : 1.87), pen: soft ? 0.8 : 0, los: true, tag: p.type });
+    // top = visual height of the cover (grenades can fly over it or land on it)
+    const top = soft ? (p.type === 'stackWood' ? 3.52 : 3.35) : 2.28;
+    list.push({ type: 'box', minX: cx - (h ? 1.87 : 0.94), maxX: cx + (h ? 1.87 : 0.94), minZ: cz - (h ? 0.94 : 1.87), maxZ: cz + (h ? 0.94 : 1.87), pen: soft ? 0.8 : 0, los: true, tag: p.type, top });
   }
   for (const [c, r] of CRATE_SINGLES) {
     const p = tileCenter(c, r);
-    list.push({ type: 'box', minX: p.x - 0.95, maxX: p.x + 0.95, minZ: p.z - 0.95, maxZ: p.z + 0.95, pen: 0.8, los: true, tag: 'crate' });
+    // same variant hash as addCrateSingle() so the collider height matches the rendered crate
+    const variant = Math.floor(hash2(c * 2.3 + 1.1, r * 3.7 + 0.4) * 4);
+    const top = [1.95, 2.04, 2.72, 2.38][variant];
+    list.push({ type: 'box', minX: p.x - 0.95, maxX: p.x + 0.95, minZ: p.z - 0.95, maxZ: p.z + 0.95, pen: 0.8, los: true, tag: 'crate', top });
   }
   for (const st of STALLS) {
     const hx = st.alongZ ? 0.93 : 1.86, hz = st.alongZ ? 1.86 : 0.93;
-    list.push({ type: 'box', minX: st.x - hx, maxX: st.x + hx, minZ: st.z - hz, maxZ: st.z + hz, pen: 0.8, los: true, tag: 'stall' });
+    list.push({ type: 'box', minX: st.x - hx, maxX: st.x + hx, minZ: st.z - hz, maxZ: st.z + hz, pen: 0.8, los: true, tag: 'stall', top: 1.55 });
   }
-  list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 2.1, pen: 0, los: true, losR: 0.82, tag: 'fountain' });
+  list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 2.1, yMax: 0.98, pen: 0, los: true, losR: 0.82, tag: 'fountain' });
   list.push({ type: 'circle', x: FOUNTAIN.cx, z: FOUNTAIN.cz, r: 0.8, yMax: 2.8, pen: 0, los: true, losR: 0.8, tag: 'fountainPedestal' });
   staticWorld.blockers = list;
+  staticWorld.blockerGrid = buildBlockerGrid(list);
+  blockerStamp = new Int32Array(list.length);
+  blockerStampId = 0;
 }
 
 function pointInBlocker(b, x, z, margin = 0, forLos = false) {
@@ -147,6 +158,29 @@ function pointInBlocker(b, x, z, margin = 0, forLos = false) {
   const r = (forLos && b.losR !== undefined ? b.losR : b.r) + margin;
   const dx = x - b.x, dz = z - b.z;
   return dx * dx + dz * dz < r * r;
+}
+
+/* Spatial hash: tile → blocker indices. Collision, line-of-sight and grenade bounces only test the
+   handful of blockers registered in nearby tiles instead of scanning the whole staticWorld.blockers list. */
+let blockerStamp = new Int32Array(0);
+let blockerStampId = 0;
+
+function buildBlockerGrid(list) {
+  const grid = new Array(GW * GH);
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    let minX, maxX, minZ, maxZ;
+    if (b.type === 'box') { minX = b.minX; maxX = b.maxX; minZ = b.minZ; maxZ = b.maxZ; }
+    else { minX = b.x - b.r; maxX = b.x + b.r; minZ = b.z - b.r; maxZ = b.z + b.r; }
+    const c0 = clamp(Math.floor(minX / TILE + HALF_W), 0, GW - 1), c1 = clamp(Math.floor(maxX / TILE + HALF_W), 0, GW - 1);
+    const r0 = clamp(Math.floor(minZ / TILE + HALF_H), 0, GH - 1), r1 = clamp(Math.floor(maxZ / TILE + HALF_H), 0, GH - 1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const k = r * GW + c;
+      if (!grid[k]) grid[k] = [];
+      grid[k].push(i);
+    }
+  }
+  return grid;
 }
 
 function tileAt(c, r) {
@@ -247,6 +281,31 @@ function circleBlocked(x, z, r) {
     }
   }
   const blockers = staticWorld.blockers || [];
+  const grid = staticWorld.blockerGrid;
+  if (grid) {
+    if (blockerStamp.length !== blockers.length) blockerStamp = new Int32Array(blockers.length);
+    const sid = ++blockerStampId;
+    const rc0 = Math.max(0, c0), rc1 = Math.min(GW - 1, c1), rr0 = Math.max(0, r0), rr1 = Math.min(GH - 1, r1);
+    for (let jr = rr0; jr <= rr1; jr++) for (let jc = rc0; jc <= rc1; jc++) {
+      const list = grid[jr * GW + jc];
+      if (!list) continue;
+      for (let k = 0; k < list.length; k++) {
+        const bi = list[k];
+        if (blockerStamp[bi] === sid) continue;
+        blockerStamp[bi] = sid;
+        const b = blockers[bi];
+        if (b.type === 'box') {
+          const nx = clamp(x, b.minX, b.maxX), nz = clamp(z, b.minZ, b.maxZ);
+          const dx = x - nx, dz = z - nz;
+          if (dx * dx + dz * dz < r * r - 1e-6) return true;
+        } else {
+          const dx = x - b.x, dz = z - b.z, br = r + b.r;
+          if (dx * dx + dz * dz < br * br - 1e-6) return true;
+        }
+      }
+    }
+    return false;
+  }
   for (let i = 0; i < blockers.length; i++) {
     const b = blockers[i];
     if (b.type === 'box') {
@@ -262,16 +321,60 @@ function circleBlocked(x, z, r) {
 }
 
 // used for grenade bounces: walls + tight obstacle footprints
-function physicalBlockedAt(x, z, r = 0.06) {
+function blockerTop(b) {
+  if (b.top !== undefined) return b.top;
+  if (b.yMax !== undefined) return b.yMax;
+  return WALL_H;
+}
+
+// Height-aware solid test for thrown objects: a grenade flying above a crate / stall / container is NOT blocked,
+// only walls (up to WALL_H) and obstacles whose top is above the grenade matter. y defaults to 0 (ground level).
+function physicalBlockedAt(x, z, r = 0.06, y = 0) {
   const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
-  if (tileAt(cc, rr) === 0) return true;
+  if (tileAt(cc, rr) === 0) return y < WALL_H - 0.05;
   const blockers = staticWorld.blockers || [];
+  const grid = staticWorld.blockerGrid;
+  if (grid) {
+    const c0 = Math.max(0, Math.floor((x - r) / TILE + HALF_W)), c1 = Math.min(GW - 1, Math.floor((x + r) / TILE + HALF_W));
+    const r0 = Math.max(0, Math.floor((z - r) / TILE + HALF_H)), r1 = Math.min(GH - 1, Math.floor((z + r) / TILE + HALF_H));
+    for (let jr = r0; jr <= r1; jr++) for (let jc = c0; jc <= c1; jc++) {
+      const list = grid[jr * GW + jc];
+      if (!list) continue;
+      for (let k = 0; k < list.length; k++) {
+        const b = blockers[list[k]];
+        if (b.tag === 'fountainPedestal') continue;
+        if (y >= blockerTop(b) - 0.05) continue;      // flying above this obstacle
+        if (pointInBlocker(b, x, z, r)) return true;
+      }
+    }
+    return false;
+  }
   for (let i = 0; i < blockers.length; i++) {
     const b = blockers[i];
     if (b.tag === 'fountainPedestal') continue;
+    if (y >= blockerTop(b) - 0.05) continue;
     if (pointInBlocker(b, x, z, r)) return true;
   }
   return false;
+}
+
+// Highest obstacle top under a point (0 on open floor; WALL_H inside a wall tile) — lets grenades land on crate tops.
+function groundHeightAt(x, z) {
+  const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
+  if (tileAt(cc, rr) === 0) return WALL_H;
+  const grid = staticWorld.blockerGrid;
+  if (!grid) return 0;
+  const list = grid[rr * GW + cc];
+  if (!list) return 0;
+  const blockers = staticWorld.blockers;
+  let h = 0;
+  for (let k = 0; k < list.length; k++) {
+    const b = blockers[list[k]];
+    if (!pointInBlocker(b, x, z, 0.02)) continue;
+    const top = blockerTop(b);
+    if (top > h) h = top;
+  }
+  return h;
 }
 
 function moveEntity(pos, dx, dz, radius) {
@@ -323,16 +426,27 @@ function losClear(x1, z1, x2, z2, ignoreSmoke = false) {
   const dx = x2 - x1, dz = z2 - z1;
   const dist = Math.hypot(dx, dz);
   const steps = Math.max(2, Math.ceil(dist / 0.24));
+  const grid = staticWorld.blockerGrid;
   const blockers = staticWorld.blockers || [];
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const x = x1 + dx * t, z = z1 + dz * t;
     const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
     if (tileAt(cc, rr) === 0) return false;
-    for (let bi = 0; bi < blockers.length; bi++) {
-      const b = blockers[bi];
-      if (!b.los) continue;
-      if (pointInBlocker(b, x, z, 0, true)) return false;
+    if (grid) {
+      const list = grid[rr * GW + cc];
+      if (list) {
+        for (let k = 0; k < list.length; k++) {
+          const b = blockers[list[k]];
+          if (b.los && pointInBlocker(b, x, z, 0, true)) return false;
+        }
+      }
+    } else {
+      for (let bi = 0; bi < blockers.length; bi++) {
+        const b = blockers[bi];
+        if (!b.los) continue;
+        if (pointInBlocker(b, x, z, 0, true)) return false;
+      }
     }
   }
   if (!ignoreSmoke && smokes.length && smokeBlocksSeg(x1, z1, x2, z2)) return false;
@@ -533,7 +647,7 @@ function addWallChunk(c0, c1, r, h, mat, solids, mergers) {
       mergers.cap.addBox(MAT.trimLight, 0.62, 0.42, 0.5, mx, h + 0.36, cz);
     }
   }
-  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY: h, minZ: cz - d / 2, maxZ: cz + d / 2, pen: 0 });
+  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY: h, minZ: cz - d / 2, maxZ: cz + d / 2, pen: 0, mat: 'stone' });
 }
 
 function addGateway(x, z, span, solids) {
@@ -541,7 +655,7 @@ function addGateway(x, z, span, solids) {
   const hw = span / 2;
   for (const s of [-1, 1]) {
     const px = x + s * (hw - 0.02);
-    if (solids) solids.push({ minX: px - 0.3, maxX: px + 0.3, minY: 0, maxY: 5.0, minZ: z - 0.36, maxZ: z + 0.36, pen: 0 });
+    if (solids) solids.push({ minX: px - 0.3, maxX: px + 0.3, minY: 0, maxY: 5.0, minZ: z - 0.36, maxZ: z + 0.36, pen: 0, mat: 'stone' });
     const pil = addBox(worldGroup, matA, 0.56, 4.6, 0.65, px, 2.3, z);
     pil.castShadow = true; pil.receiveShadow = true;
     // stone base with chamfer + capital
@@ -615,7 +729,7 @@ function addCratePair(p, solids) {
     maxY = 3.35;
   }
   const soft = p.type === 'stackWood' || p.type === 'stackArmy';
-  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY, minZ: cz - d / 2, maxZ: cz + d / 2, pen: soft ? 1 : 0, penCost: 0.8 });
+  solids.push({ minX: cx - w / 2, maxX: cx + w / 2, minY: 0, maxY, minZ: cz - d / 2, maxZ: cz + d / 2, pen: soft ? 1 : 0, penCost: 0.8, mat: soft ? 'wood' : 'metal' });
 }
 
 function addCrateSingle(c, r, idx, solids) {
@@ -642,7 +756,7 @@ function addCrateSingle(c, r, idx, solids) {
     const t = addBox(worldGroup, MAT.wood, 1.0, 0.55, 1.0, cx - 0.15, 2.09, cz + 0.1, 0, 0.35, 0); t.castShadow = true;
     maxY = 2.38;
   }
-  solids.push({ minX: cx - 0.95, maxX: cx + 0.95, minY: 0, maxY, minZ: cz - 0.95, maxZ: cz + 0.95, pen: 1, penCost: 0.8 });
+  solids.push({ minX: cx - 0.95, maxX: cx + 0.95, minY: 0, maxY, minZ: cz - 0.95, maxZ: cz + 0.95, pen: 1, penCost: 0.8, mat: 'wood' });
 }
 
 function addGroundDecal(tex, x, z, size, rot = 0, opacity = 0.8) {
@@ -838,7 +952,7 @@ function addProps() {
     stall.position.set(s.x, 0, s.z);
     worldGroup.add(stall);
     const cx = s.x, cz = s.z, hw = s.alongZ ? 0.95 : 1.9, hd = s.alongZ ? 1.9 : 0.95;
-    staticWorld.solids.push({ minX: cx - hw, maxX: cx + hw, minY: 0, maxY: 1.55, minZ: cz - hd, maxZ: cz + hd, pen: 1, penCost: 0.8 });
+    staticWorld.solids.push({ minX: cx - hw, maxX: cx + hw, minY: 0, maxY: 1.55, minZ: cz - hd, maxZ: cz + hd, pen: 1, penCost: 0.8, mat: 'wood' });
   }
 
   // awnings, poles, valances
@@ -981,6 +1095,12 @@ function buildWorld() {
   reserved.add(key(39, 4));
   addWallPlane(TEX.rugB, tileEdgeX(46) - 0.045, 2.75, tileCenter(0, 10).z, 1.25, 2.4, -Math.PI / 2);
   reserved.add(key(46, 10));
+  // central mid divider (blocks the spawn-to-spawn sightline): hang rugs on both faces
+  addWallPlane(TEX.rugA, -5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, 5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, -5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
+  addWallPlane(TEX.rugA, 5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
+  reserved.add(key(23, 19)); reserved.add(key(24, 19)); reserved.add(key(23, 18)); reserved.add(key(24, 18));
 
   // windows
   const winMats = [

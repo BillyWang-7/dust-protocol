@@ -13,6 +13,9 @@ const CT = 'CT';
 const TT = 'T';
 const TARGET_SCORE = 9;
 const HALF_ROUNDS = 8;
+const OT_HALF_ROUNDS = 3;   // overtime (MR3): rounds per half
+const OT_WIN = 4;           // overtime round wins needed to take the match
+const OT_MONEY = 10000;     // starting money for every overtime
 const BUY_DURATION = 12;
 const LIVE_DURATION = 115;
 const BOMB_TIMER = 40;
@@ -60,6 +63,54 @@ function fmtWeaponShort(id) {
   if (w) return w.short || w.name;
   if (typeof NADES !== 'undefined' && NADES[id]) return NADES[id].short;
   return id;
+}
+// weapon id → buy-menu SVG icon key (also used by the killfeed)
+const WEAPON_ICON = {
+  usp: 'pistol', glock: 'pistol', p250: 'pistol', fiveseven: 'pistolFive', deagle: 'pistolBig',
+  ump45: 'smg', mp9: 'smg', mp5sd: 'smgSilenced', p90: 'smgBullpup', mac10: 'smgCompact',
+  famas: 'rifle', galil: 'rifle', ak47: 'rifle', m4a4: 'rifle', m4a1s: 'rifleSilenced',
+  aug: 'rifleScope', sg553: 'rifleScope', ssg08: 'sniperLight', awp: 'sniper', mag7: 'shotgun',
+  he: 'he', flash: 'flash', smoke: 'smoke'
+};
+function weaponIconSvg(id) {
+  const key = WEAPON_ICON[id];
+  return key && typeof ICONS !== 'undefined' && ICONS[key] ? ICONS[key] : '';
+}
+// how many crate layers a bullet can pierce (each layer costs 0.8 penetration)
+function penLayers(pen) {
+  if (!pen) return 0;
+  return Math.max(0, Math.floor((pen + 1e-6) / 0.8));
+}
+
+/* ---------------- persistent settings ---------------- */
+const SETTINGS_KEY = 'dust_protocol_settings_v1';
+const CROSS_COLORS = ['#d5ffe1', '#7fe7ff', '#ff6fd8', '#ffe066', '#ffffff'];
+const CROSS_DEFAULT = { color: '#d5ffe1', gap: 5, len: 7, dot: true, hideScoped: true };
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.sensitivity === 'number' && isFinite(s.sensitivity)) G.sensitivity = clamp(s.sensitivity, 0.4, 2.6);
+    if (typeof s.volume === 'number' && isFinite(s.volume)) G.volume = clamp(s.volume, 0, 1);
+    if (s.difficulty && typeof DIFFICULTY !== 'undefined' && DIFFICULTY[s.difficulty]) G.difficulty = s.difficulty;
+    if (typeof s.traj === 'boolean') G.traj = s.traj;
+    if (s.cross && typeof s.cross === 'object') {
+      const c = s.cross;
+      if (typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)) G.cross.color = c.color;
+      if (typeof c.gap === 'number' && isFinite(c.gap)) G.cross.gap = clamp(Math.round(c.gap), 2, 14);
+      if (typeof c.len === 'number' && isFinite(c.len)) G.cross.len = clamp(Math.round(c.len), 3, 12);
+      if (typeof c.dot === 'boolean') G.cross.dot = c.dot;
+      if (typeof c.hideScoped === 'boolean') G.cross.hideScoped = c.hideScoped;
+    }
+  } catch (e) { /* storage unavailable — use defaults */ }
+}
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross
+    }));
+  } catch (e) { /* ignore */ }
 }
 
 /* ---------------- Weapons ---------------- */
@@ -242,7 +293,7 @@ const BUY_SECTIONS_CT = [
     title: '投掷物', items: [
       { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 11 秒烟雾 · 阻挡视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
     ]
   }
 ];
@@ -291,7 +342,7 @@ const BUY_SECTIONS_T = [
     title: '投掷物', items: [
       { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 11 秒烟雾 · 阻挡视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
     ]
   }
 ];
@@ -400,6 +451,9 @@ const G = {
   ctRotateSite: null,
   ctRotateT: 0,
   half: 1, roundInHalf: 0, justSwapped: false,
+  ot: 0, otScore: { CT: 0, T: 0 }, otHalf: 1, otRoundInHalf: 0,
+  cross: { color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
+  traj: true,
   stats: { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 },
   bestStreak: 0,
   currentStreak: 0

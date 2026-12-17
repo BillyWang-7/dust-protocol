@@ -4,7 +4,7 @@
 const keys = {};
 const input = { fireHeld: false, firePressed: false, jumpQueued: false, wheelAcc: 0 };
 const timers = [];
-const view = { id: null, model: null };
+const view = { id: null, model: null, smPos: null, smRot: null, smValid: false };
 
 function later(delay, fn) { timers.push({ t: G.time + delay, fn }); }
 function processTimers() {
@@ -88,7 +88,7 @@ function initPlayer() {
     recoilP: 0, recoilY: 0,
     stepDist: 0, bobT: 0, landDip: 0, nadeCooldown: 0, throwAnim: 0, knifeAnim: 0,
     vmKick: 0, swayX: 0, swayY: 0, muzzleT: 0,
-    defusing: false, nearBomb: false, planting: false, nearPlant: false, nearBombDrop: false, nearPickup: null, wasDead: false,
+    defusing: false, nearBomb: false, planting: false, nearPlant: false, nearBombDrop: false, nearPickup: null, nearPickups: [], nearPickupIdx: 0, wasDead: false,
     flashTimer: 0, lookSens: 1, scopeFov: 22,
     hitFlash: 0, lastHurtT: -10, lastAttacker: null,
     speedNow: 0
@@ -151,12 +151,19 @@ function buyItem(itemId) {
 }
 
 /* ---------------- weapon slots / viewmodel ---------------- */
+function clearScope() {
+  if (!player) return;
+  player.scoped = false;
+  const so = $('scopeOverlay'); if (so) so.classList.remove('on');
+  const ch = $('crosshair'); if (ch) { ch.classList.remove('scoped'); ch.classList.remove('keep'); }
+}
 function setViewSlot(slot, silent = false) {
   const id = modelIdForSlot(slot);
   if (!id) return;
   if (view.model) view.model.outer.visible = false;
   view.id = id;
   view.model = VM_MODELS[id];
+  view.smValid = false;
   if (view.model) {
     view.model.outer.visible = true;
     view.model.outer.position.copy(view.model.base);
@@ -174,7 +181,7 @@ function switchSlot(slot, silent = false) {
     return false;
   }
   if (slot === player.slot && view.id === modelIdForSlot(slot)) return false;
-  if (player.scoped) { player.scoped = false; $('scopeOverlay').classList.remove('on'); $('crosshair').classList.remove('scoped'); }
+  if (player.scoped) clearScope();
   player.reloading = false; player.reloadT = 0; player.autoReloadAt = 0;
   player.throwAnim = 0; player.knifeAnim = 0;
   player.bloom = 0; player.sprayCount = 0;
@@ -193,18 +200,21 @@ function cycleSlot(dir) {
 }
 function setScoped(on) {
   if (!player || !player.alive) return;
+  if (player.scoped === on) return;
   const d = curGunDef();
   if (!d || !d.scope) return;
   if (on) {
-    if (player.reloading || player.drawT > 0) return;
+    // cannot raise the scope mid-reload, while the gun is still coming up, or while planting
+    if (player.reloading || player.planting || player.drawT > 0.05 || G.phase === 'buy' || G.phase === 'roundEnd') return;
   }
-  if (player.scoped === on) return;
   player.scoped = on;
   if (on) player.scopeFov = d.scopeFov || 22;
   const so = $('scopeOverlay');
   so.classList.toggle('on', on);
-  so.dataset.scope = d.id;
-  $('crosshair').classList.toggle('scoped', on);
+  if (on) so.dataset.scope = d.id;
+  const ch = $('crosshair');
+  ch.classList.toggle('scoped', on);
+  ch.classList.toggle('keep', on && !(G.cross && G.cross.hideScoped));
   Sound.scope(on);
 }
 function startReload() {
@@ -356,6 +366,13 @@ function fireGun() {
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id);
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
+        if (bHit.bot.armor > 0 && bHit.zone !== 'legs' && res.dmg > 0) {
+          // metallic sparks when rounds glance off kevlar
+          for (let si = 0; si < 3; si++) {
+            spawnParticle(hitPoint, new THREE.Vector3(rand(-1.8, 1.8), rand(0.3, 1.7), rand(-1.8, 1.8)), { glow: true, additive: true, color: 0xffd27a, size: rand(0.05, 0.095), grow: 0.5, opacity: 0.95, life: rand(0.1, 0.2), grav: 4.5 });
+          }
+          if (pi === 0) Sound._click(2300, 0.03, 0.05);
+        }
         if (pi === 0) alertBotsNear(hitPoint, player.team, 14);
         break;
       }
@@ -368,11 +385,14 @@ function fireGun() {
       traveled += wHit.t;
       const wallPen = wHit.pen || 0;
       const penCost = wHit.penCost || 0.8;
+      const mat = wHit.isGround ? 'sand' : (wHit.solid && wHit.solid.mat) || (wallPen > 0 ? 'wood' : 'stone');
+      const fxCol = mat === 'wood' ? 0xb98a52 : (mat === 'metal' ? 0xd7d9dc : (mat === 'sand' ? 0xd8bd92 : 0xdcc49c));
+      const fxDecal = mat === 'wood' ? 0x4a3826 : (mat === 'metal' ? 0x8f979e : 0x3a3229);
       if (wallPen > 0 && penPower >= penCost && pens < 3 && !wHit.isGround) {
         // penetrate this obstacle, lose damage and keep flying
-        spawnDustPuff(hp, dir.clone().negate(), 2, 0xcbb28d, 0.7);
-        spawnDustPuff(o.clone().addScaledVector(dir, wHit.tmax), wHit.normal, 2, 0xcbb28d, 0.6);
-        spawnDecal(hp, wHit.normal, 0.1, 0.45, 0x6b5a45);
+        spawnDustPuff(hp, dir.clone().negate(), 2, fxCol, 0.7);
+        spawnDustPuff(o.clone().addScaledVector(dir, wHit.tmax), wHit.normal, 2, fxCol, 0.6);
+        spawnDecal(hp, wHit.normal, 0.1, 0.45, fxDecal);
         dmgMult *= 0.62;
         penPower -= penCost;
         pens++;
@@ -384,8 +404,18 @@ function fireGun() {
       }
       // blocked
       endPoint = hp;
-      spawnDecal(hp, wHit.normal, pellets > 1 ? 0.1 : 0.15);
-      spawnDustPuff(hp, wHit.normal, pellets > 1 ? 2 : 3, 0xd9bf94, 0.8);
+      spawnDecal(hp, wHit.normal, pellets > 1 ? 0.1 : 0.15, 0.92, fxDecal);
+      spawnDustPuff(hp, wHit.normal, pellets > 1 ? 2 : 3, fxCol, 0.8);
+      if (mat === 'metal' || mat === 'wood') {
+        // splinters / metallic sparks fly back out of the impact point
+        const n = pellets > 1 ? 1 : 3;
+        for (let si = 0; si < n; si++) {
+          spawnParticle(hp, new THREE.Vector3(wHit.normal.x * rand(0.5, 1.8) + rand(-0.8, 0.8), rand(0.3, 1.6), wHit.normal.z * rand(0.5, 1.8) + rand(-0.8, 0.8)), {
+            glow: mat === 'metal', additive: mat === 'metal', color: mat === 'metal' ? 0xffd27a : 0xa87a48,
+            size: mat === 'metal' ? rand(0.045, 0.08) : rand(0.05, 0.1), grow: 0.7, opacity: 0.9, life: rand(0.18, 0.36), grav: 5.5
+          });
+        }
+      }
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
@@ -464,24 +494,89 @@ function launchGrenade(owner, type, pos, vel) {
   projectiles.push({ type, pos: pos.clone(), vel: vel.clone(), t: 0, fuse: type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : 1.6), mesh, owner, spin: rand(4, 10), bounced: 0 });
 }
 
-function throwNade() {
-  const type = player.slot;
-  if (!['he', 'flash', 'smoke'].includes(type)) return;
-  if (player.inv.nades[type] <= 0) return;
-  if (player.defusing) return;
-  player.inv.nades[type]--;
-  player.nextFire = G.time + 0.85;
-  player.throwAnim = 0.36;
-  player.vmKick = 0.6;
-  Sound.pinPull(); Sound.whoosh();
+// Launch origin & velocity of a player grenade — shared by throwNade() and the trajectory preview.
+function throwParamsFromCamera() {
   const e = new THREE.Euler(clamp(player.pitch, -1.4, 1.4), player.yaw, 0, 'YXZ');
   const q = new THREE.Quaternion().setFromEuler(e);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
   const up = new THREE.Vector3(0, 1, 0);
-  const pos = camera.position.clone().addScaledVector(fwd, 0.45).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  let pos = camera.position.clone().addScaledVector(fwd, 0.45).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  // hugging a wall? pull the release point back toward the eye so the grenade never spawns inside geometry
+  for (let k = 0; k < 5 && physicalBlockedAt(pos.x, pos.z, 0.06, pos.y); k++) {
+    pos = camera.position.clone().addScaledVector(fwd, 0.42 - 0.09 * (k + 1)).addScaledVector(right, 0.18).addScaledVector(up, -0.08);
+  }
   const vel = fwd.clone().multiplyScalar(15.2 + Math.max(0, player.pitch) * 2.5).addScaledVector(up, 3.4).addScaledVector(player.vel, 0.35);
-  launchGrenade(player, type, pos, vel);
+  return { pos, vel };
+}
+
+/* ---------------- grenade trajectory preview ---------------- */
+const trajDots = [];
+let trajReady = false;
+function initTrajPreview() {
+  if (trajReady) return;
+  trajReady = true;
+  const geo = new THREE.SphereGeometry(0.05, 8, 6);
+  for (let i = 0; i < 26; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd684, transparent: true, opacity: 0.78, depthWrite: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.visible = false; m.frustumCulled = false;
+    scene.add(m);
+    trajDots.push({ mesh: m, mat });
+  }
+}
+function hideTrajPreview() {
+  for (const d of trajDots) if (d.mesh.visible) d.mesh.visible = false;
+}
+function updateTrajPreview() {
+  if (!trajReady) initTrajPreview();
+  const slot = player.slot;
+  const show = !!G.traj && player.alive && G.state === 'playing' && !G.paused && !G.buyOpen &&
+    (G.phase === 'live' || G.phase === 'planted') && (slot === 'he' || slot === 'flash' || slot === 'smoke') &&
+    player.inv.nades[slot] > 0 && player.drawT <= 0.05 && !player.scoped;
+  if (!show) { hideTrajPreview(); return; }
+  const tp = throwParamsFromCamera();
+  let x = tp.pos.x, y = tp.pos.y, z = tp.pos.z, vx = tp.vel.x, vy = tp.vel.y, vz = tp.vel.z;
+  const dt = 0.028, g = 13.5;
+  let dot = 0;
+  const color = slot === 'he' ? 0xffb066 : (slot === 'flash' ? 0xd8ecff : 0xd7dde3);
+  for (let i = 0; i < 90 && dot < trajDots.length; i++) {
+    vy -= g * dt; x += vx * dt; y += vy * dt; z += vz * dt;
+    const surface = groundHeightAt(x, z) + 0.1;
+    if (y <= surface) {
+      // lands on the floor, or on top of a crate / stall
+      const d = trajDots[dot++]; d.mesh.position.set(x, surface + 0.04, z); d.mesh.visible = true; d.mat.color.setHex(color); d.mat.opacity = 0.9;
+      break;
+    }
+    if (i > 2 && physicalBlockedAt(x, z, 0.07, y)) {
+      // hits the side of a wall / obstacle below its top
+      const d = trajDots[dot++]; d.mesh.position.set(x, Math.max(0.14, y), z); d.mesh.visible = true; d.mat.color.setHex(0xff7d5c); d.mat.opacity = 0.95;
+      break;
+    }
+    if (i % 2 === 1) {
+      const d = trajDots[dot++];
+      d.mesh.position.set(x, y, z); d.mesh.visible = true;
+      d.mat.color.setHex(color); d.mat.opacity = 0.82 - 0.5 * (dot / trajDots.length);
+      const sc = 1 - 0.45 * (dot / trajDots.length);
+      d.mesh.scale.setScalar(sc);
+    }
+  }
+  for (; dot < trajDots.length; dot++) trajDots[dot].mesh.visible = false;
+}
+
+function throwNade() {
+  const type = player.slot;
+  if (!['he', 'flash', 'smoke'].includes(type)) return;
+  if (player.inv.nades[type] <= 0) return;
+  if (player.defusing || player.planting) return;
+  player.inv.nades[type]--;
+  player.nextFire = G.time + 0.85;
+  player.throwAnim = 0.36;
+  player.vmKick = 0.6;
+  Sound.pinPull(); Sound.whoosh();
+  const tp = throwParamsFromCamera();
+  launchGrenade(player, type, tp.pos, tp.vel);
+  hideTrajPreview();
   later(0.3, () => {
     if (player.alive && (player.slot === 'he' || player.slot === 'flash' || player.slot === 'smoke') && player.inv.nades[player.slot] <= 0) {
       switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true);
@@ -495,17 +590,18 @@ function updateProjectiles(dt) {
     p.t += dt;
     p.vel.y -= 13.5 * dt;
     const nx = p.pos.x + p.vel.x * dt, ny = p.pos.y + p.vel.y * dt, nz = p.pos.z + p.vel.z * dt;
-    // ground bounce
-    if (ny < 0.09) {
+    // bounce / rest on whatever surface is below: floor, crate top, stall roof or fountain rim
+    const support = groundHeightAt(nx, nz) + 0.09;
+    if (ny < support) {
       if (p.vel.y < -1.6) {
         Sound.grenadeBounce(clamp(1 / (1 + p.pos.distanceTo(camera.position) * 0.12), 0.1, 1));
         p.vel.y *= -0.42; p.vel.x *= 0.72; p.vel.z *= 0.72; p.bounced++;
       } else { p.vel.y = 0; p.vel.x *= 0.9; p.vel.z *= 0.9; }
-      p.pos.y = 0.09;
+      p.pos.y = support;
     } else p.pos.y = ny;
-    // wall bounce (axis separated)
-    if (physicalBlockedAt(nx, p.pos.z, 0.07)) { p.vel.x *= -0.45; } else p.pos.x = nx;
-    if (physicalBlockedAt(p.pos.x, nz, 0.07)) { p.vel.z *= -0.45; } else p.pos.z = nz;
+    // wall / obstacle side bounce (axis separated) — height-aware: nothing bounces off an obstacle the grenade is flying over
+    if (physicalBlockedAt(nx, p.pos.z, 0.07, p.pos.y)) { p.vel.x *= -0.45; } else p.pos.x = nx;
+    if (physicalBlockedAt(p.pos.x, nz, 0.07, p.pos.y)) { p.vel.z *= -0.45; } else p.pos.z = nz;
     // clamp inside map bounds
     const gl = GW * TILE / 2 - 1;
     p.pos.x = clamp(p.pos.x, -gl, gl); p.pos.z = clamp(p.pos.z, -gl, gl);
@@ -580,16 +676,30 @@ function detonateNade(p) {
 
 function spawnSmoke(pos) {
   const center = new THREE.Vector3(pos.x, 0.1, pos.z);
-  const s = { pos: center, t: 0, dur: 11, radius: 2.8, sprites: [] };
-  for (let i = 0; i < 18; i++) {
-    const mat = new THREE.SpriteMaterial({ map: TEX.smoke, transparent: true, opacity: 0, depthWrite: false, color: 0xd9d5cc });
+  const s = { pos: center, t: 0, dur: 12, radius: 3.0, sprites: [] };
+  const addPuff = (bx, bz, by, size, op, color) => {
+    const mat = new THREE.SpriteMaterial({ map: TEX.smoke, transparent: true, opacity: 0, depthWrite: false, color });
     const spr = new THREE.Sprite(mat);
-    const a = rand(0, Math.PI * 2), r = rand(0, 1.9);
-    spr.userData = { bx: Math.cos(a) * r, bz: Math.sin(a) * r, by: rand(0.3, 2.7), ph: rand(0, 6.28), size: rand(2.4, 3.8), rotSpd: rand(-0.25, 0.25) };
-    spr.position.set(center.x + spr.userData.bx, spr.userData.by, center.z + spr.userData.bz);
+    spr.userData = { bx, bz, by, ph: rand(0, 6.28), size, op, rotSpd: rand(-0.22, 0.22) };
+    spr.position.set(center.x + bx, by, center.z + bz);
     spr.scale.setScalar(1);
     scene.add(spr);
     s.sprites.push(spr);
+  };
+  // dense core: layered puffs add up to an opaque wall of smoke
+  for (let i = 0; i < 13; i++) {
+    const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 1.1;
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.9, 2.3), rand(4.6, 5.6), 0.85, i % 3 === 0 ? 0xe9e5dd : 0xdad6ce);
+  }
+  // mid body
+  for (let i = 0; i < 18; i++) {
+    const a = rand(0, Math.PI * 2), r = rand(0.7, 2.3);
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.6, 3.0), rand(2.8, 3.9), 0.8, i % 4 === 0 ? 0xcfcbc3 : 0xdfdbd3);
+  }
+  // low skirt around the rim so the cloud sits on the ground with a clear silhouette
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + rand(-0.2, 0.2), r = rand(2.0, 2.75);
+    addPuff(Math.cos(a) * r, Math.sin(a) * r, rand(0.45, 1.15), rand(2.4, 3.2), 0.72, 0xc8c4bc);
   }
   smokes.push(s);
 }
@@ -598,22 +708,46 @@ function updateSmokes(dt) {
   for (let i = smokes.length - 1; i >= 0; i--) {
     const s = smokes[i];
     s.t += dt;
-    let k = s.t / s.dur;
     let alpha;
-    if (s.t < 0.6) alpha = s.t / 0.6;
-    else if (s.t > s.dur - 1.2) alpha = Math.max(0, (s.dur - s.t) / 1.2);
+    if (s.t < 0.55) alpha = s.t / 0.55;
+    else if (s.t > s.dur - 1.4) alpha = Math.max(0, (s.dur - s.t) / 1.4);
     else alpha = 1;
+    const grow = 0.45 + 0.55 * Math.min(1, s.t / 1.0);
+    const expand = 0.72 + 0.28 * Math.min(1, s.t / 1.1);
     for (const spr of s.sprites) {
       const u = spr.userData;
-      const drift = Math.sin(G.time * 0.35 + u.ph) * 0.35;
-      spr.position.set(s.pos.x + u.bx * (0.7 + 0.3 * Math.min(1, k * 3)) + drift, u.by + Math.sin(G.time * 0.5 + u.ph) * 0.12, s.pos.z + u.bz * (0.7 + 0.3 * Math.min(1, k * 3)));
-      spr.scale.setScalar(u.size * (0.45 + 0.55 * Math.min(1, s.t / 1.1)));
-      spr.material.opacity = alpha * 0.6;
+      spr.position.set(
+        s.pos.x + u.bx * expand + Math.sin(G.time * 0.35 + u.ph) * 0.2,
+        u.by + Math.sin(G.time * 0.5 + u.ph) * 0.09,
+        s.pos.z + u.bz * expand + Math.cos(G.time * 0.29 + u.ph * 1.6) * 0.2
+      );
+      spr.scale.setScalar(u.size * grow);
+      spr.material.opacity = alpha * u.op;
       spr.material.rotation += u.rotSpd * dt;
     }
     if (s.t >= s.dur) {
       for (const spr of s.sprites) { scene.remove(spr); spr.material.dispose(); }
       smokes.splice(i, 1);
+    }
+  }
+}
+
+// Smoke really blocks the player's view too: any character whose line of sight from the camera crosses an
+// active smoke cloud is hidden until the cloud clears (AI sight uses the same smokeBlocksSeg rule in losClear).
+function updateSmokeOcclusion() {
+  const any = smokes.length > 0;
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const b of bots) {
+    const m = b.mesh;
+    if (!m || !m.tilt) continue;
+    const hidden = any && smokeBlocksSeg(cx, cz, b.pos.x, b.pos.z);
+    if (m.tilt.visible === !hidden) continue;
+    m.tilt.visible = !hidden;
+    if (hidden) {
+      if (m.pack) m.pack.visible = false;
+      if (m.flash) m.flash.visible = false;
+    } else if (m.pack) {
+      m.pack.visible = !!(bomb && bomb.state === 'carried' && bomb.carrier === b);
     }
   }
 }
@@ -666,7 +800,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   }
   const p = {
     id: 'pk' + (pickupSeq++), kind, weaponId: kind === 'weapon' ? id : null, nadeType: kind === 'nade' ? id : null,
-    count: opt.count || 1, ammo: opt.ammo || null, group: g, ringMat, glowMat, itemMesh,
+    count: opt.count || 1, ammo: opt.ammo || null, group: g, ring, ringMat, glowMat, itemMesh,
     x: fx, z: fz, readyAt: G.time + (opt.delay !== undefined ? opt.delay : 0.4), t: rand(0, 6.28)
   };
   scene.add(g);
@@ -680,33 +814,102 @@ function pickupDisplayName(p) {
   const n = NADES[p.nadeType]; return n ? n.name + (p.count > 1 ? ' ×' + p.count : '') : '投掷物';
 }
 
+function safeDropPoint(fx, fz) {
+  for (let d = 1.15; d >= 0.35; d -= 0.2) {
+    const x = player.pos.x + fx * d, z = player.pos.z + fz * d;
+    if (!isBlockedAt(x, z) && !circleBlocked(x, z, 0.35)) return { x, z };
+  }
+  return { x: player.pos.x, z: player.pos.z };
+}
+
 function updatePickups(dt) {
   player.nearBombDrop = false;
-  if (player.nearBomb && bomb && bomb.state === 'planted') player.nearPickup = null;
-  else {
-    let best = null, bd = 1.9;
-    if (player.alive && G.state === 'playing' && G.phase !== 'roundEnd' && G.phase !== 'buy') {
+  if (!player.nearPickups) player.nearPickups = [];
+  const list = player.nearPickups;
+  list.length = 0;
+  if (player.nearBomb && bomb && bomb.state === 'planted') {
+    player.nearPickup = null;
+  } else {
+    if (player.alive && G.state === 'playing' && G.phase !== 'buy') {
       for (const p of pickups) {
         if (G.time < p.readyAt) continue;
         const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
-        if (d < bd) { bd = d; best = p; }
+        if (d < 2.1) { p._dist = d; list.push(p); }
       }
+      list.sort((a, b) => a._dist - b._dist);
       // dropped C4 can be recovered by a T-side player
       if (player.team === TT && bomb && bomb.state === 'dropped' && G.phase === 'live') {
         if (Math.hypot(bomb.pos.x - player.pos.x, bomb.pos.z - player.pos.z) < 2.2) player.nearBombDrop = true;
       }
     }
-    player.nearPickup = best;
+    const n = list.length;
+    if (player.nearPickupIdx >= n) player.nearPickupIdx = 0;
+    const prev = player.nearPickup;
+    if (n && prev && prev !== list[player.nearPickupIdx]) {
+      const k = list.indexOf(prev);
+      if (k >= 0) player.nearPickupIdx = k;
+    }
+    player.nearPickup = n ? list[player.nearPickupIdx] : null;
   }
   for (const p of pickups) {
     p.t += dt;
-    const s = 1 + Math.sin(p.t * 3.4) * 0.08;
-    p.ringMat.opacity = 0.45 + 0.2 * Math.sin(p.t * 3.4);
-    p.glowMat.opacity = 0.28 + 0.12 * Math.sin(p.t * 3.4 + 1);
-    if (p.itemMesh) p.itemMesh.position.y = (p.kind === 'weapon' ? 0.17 : 0.2) + Math.sin(p.t * 2.4) * 0.025;
-    if (p === player.nearPickup) { p.group.scale.setScalar(1.0); }
-    else p.group.scale.setScalar(1.0);
+    const sel = p === player.nearPickup;
+    const beat = p.t * 3.4;
+    p.ringMat.opacity = sel ? 0.86 + 0.12 * Math.sin(beat * 1.7) : 0.42 + 0.18 * Math.sin(beat);
+    p.glowMat.opacity = sel ? 0.5 + 0.14 * Math.sin(beat * 1.7 + 1) : 0.26 + 0.1 * Math.sin(beat + 1);
+    if (p.ring) p.ring.rotation.z += dt * (sel ? 1.8 : 0.45);
+    if (p.itemMesh) p.itemMesh.position.y = (p.kind === 'weapon' ? 0.17 : 0.2) + Math.sin(p.t * 2.4) * 0.025 + (sel ? 0.035 : 0);
+    p.group.scale.setScalar(sel ? 1.1 + 0.035 * Math.sin(beat * 1.7) : 1);
   }
+}
+
+// X key: switch the highlighted loot target when several items lie close together
+function cyclePickupTarget() {
+  const n = player.nearPickups ? player.nearPickups.length : 0;
+  if (n < 2) return false;
+  player.nearPickupIdx = (player.nearPickupIdx + 1) % n;
+  player.nearPickup = player.nearPickups[player.nearPickupIdx];
+  Sound._click(1500, 0.04, 0.035);
+  updateHUD(true);
+  return true;
+}
+
+// G key: drop the weapon / grenade in hand onto the ground (becomes loot for anyone)
+function dropCurrentWeapon() {
+  if (!player || !player.alive) return false;
+  if (G.state !== 'playing' || G.paused || G.buyOpen || G.phase === 'buy' || G.phase === 'roundEnd') return false;
+  const slot = player.slot;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  if (slot === 'primary' || slot === 'secondary') {
+    const id = slot === 'primary' ? player.inv.primary : player.inv.secondary;
+    if (!id) return false;
+    const d = WEAPONS[id];
+    const a = player.ammo[id] || { mag: d.mag, reserve: d.reserve };
+    spawnPickup('weapon', id, safeDropPoint(fx, fz), { ammo: { mag: a.mag, reserve: a.reserve }, delay: 1.0 });
+    if (slot === 'primary') player.inv.primary = null; else player.inv.secondary = null;
+    delete player.ammo[id];
+    clearScope();
+    player.slot = '';
+    switchSlot(slot === 'primary' ? (player.inv.secondary ? 'secondary' : 'knife') : 'knife', true);
+    Sound.switchWeapon();
+    showToast(`已丢弃 ${d.name}`);
+    updateHUD(true);
+    return true;
+  }
+  if (slot === 'he' || slot === 'flash' || slot === 'smoke') {
+    if ((player.inv.nades[slot] | 0) <= 0) return false;
+    player.inv.nades[slot]--;
+    spawnPickup('nade', slot, safeDropPoint(fx, fz), { count: 1, delay: 1.0 });
+    Sound.pinPull();
+    showToast(`已丢弃 ${NADES[slot].name}`);
+    if (player.inv.nades[slot] <= 0) {
+      player.slot = '';
+      switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true);
+    }
+    updateHUD(true);
+    return true;
+  }
+  return false;
 }
 
 function tryPickupNearby() {
@@ -721,7 +924,7 @@ function tryPickupNearby() {
     showToast(`拾取 ${NADES[p.nadeType].name} ×${add}`);
     Sound.buy();
     if (p.count <= 0) { if (p.group.parent) p.group.parent.remove(p.group); pickups.splice(pickups.indexOf(p), 1); }
-    player.nearPickup = null; updateHUD(true);
+    player.nearPickup = null; player.nearPickupIdx = 0; updateHUD(true);
     return true;
   }
   const d = WEAPONS[p.weaponId];
@@ -736,23 +939,25 @@ function tryPickupNearby() {
       cur.reserve = Math.min(Math.round(d.reserve * 1.5), cur.reserve + p.ammo.reserve);
       cur.mag = Math.max(cur.mag, Math.min(d.mag, p.ammo.mag));
     }
+    if (player.slot !== slot) switchSlot(slot, true); // picking up your own gun equips it again
     showToast(`补充弹药 ${d.name}`);
+    showKillPop(`补充弹药 ${d.name}`);
   } else {
     if (oldId) {
       const oldAmmo = player.ammo[oldId] ? { mag: player.ammo[oldId].mag, reserve: player.ammo[oldId].reserve } : { mag: WEAPONS[oldId].mag, reserve: WEAPONS[oldId].reserve };
-      const backX = player.pos.x + Math.sin(player.yaw) * 1.05, backZ = player.pos.z + Math.cos(player.yaw) * 1.05;
-      spawnPickup('weapon', oldId, { x: backX, z: backZ }, { ammo: oldAmmo, delay: 1.8 });
+      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+      spawnPickup('weapon', oldId, safeDropPoint(fx, fz), { ammo: oldAmmo, delay: 1.8 });
     }
     if (slot === 'primary') player.inv.primary = p.weaponId; else player.inv.secondary = p.weaponId;
     player.ammo[p.weaponId] = { mag: p.ammo ? p.ammo.mag : d.mag, reserve: p.ammo ? p.ammo.reserve : d.reserve };
-    switchSlot(slot, true);
-    player.drawT = 0;
+    switchSlot(slot, true); // plays the full raise animation; nextFire is aligned with it
     showToast(`拾取 ${d.name}`);
+    showKillPop(`+ ${d.name}`);
   }
   Sound.switchWeapon();
   if (p.group.parent) p.group.parent.remove(p.group);
   pickups.splice(pickups.indexOf(p), 1);
-  player.nearPickup = null;
+  player.nearPickup = null; player.nearPickupIdx = 0;
   updateHUD(true);
   return true;
 }
@@ -774,12 +979,15 @@ function updatePlayer(dt) {
   if (!player) return;
   // decay flash timer even when dead
   if (G.flashTimer > 0) G.flashTimer = Math.max(0, G.flashTimer - dt);
+  updateTrajPreview();
   if (!player.alive) {
     if (view.model) view.model.outer.visible = false;
     return;
   }
+  // `active`: interactions such as defuse / plant / C4 pickup are disabled after the round ends
   const active = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'roundEnd';
-  const canMove = active && (G.phase === 'live' || G.phase === 'planted');
+  // free movement continues through the 6s post-round looting window (live, planted and roundEnd)
+  const canMove = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'buy';
   const def = slotDef();
   const crouchHeld = !!(keys.ControlLeft || keys.ControlRight || keys.KeyC) && canMove;
   player.crouchK = damp(player.crouchK, crouchHeld ? 1 : 0, 12, dt);
@@ -919,7 +1127,7 @@ function updatePlayer(dt) {
   }
 
   // fallback pointer-look: if the cursor is parked against a window edge, keep turning (no dead stop)
-  if (player.alive && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY) && active) {
+  if (player.alive && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY) && G.phase !== 'buy') {
     const es = 2.1;
     player.yaw -= pointerLook.edgeX * es * dt;
     player.pitch = clamp(player.pitch - pointerLook.edgeY * es * 0.72 * dt, -1.5, 1.5);
@@ -1005,6 +1213,10 @@ function updateViewModel(dt, speedRatio, ix, walking) {
   const def = slotDef();
   const pos = m.base.clone();
   const rot = new THREE.Euler(m.baseRot.x, m.baseRot.y, m.baseRot.z);
+  // idle breathing — the weapon gently rises and settles even while standing still
+  pos.y += Math.sin(G.time * 1.35) * 0.0032;
+  rot.x += Math.sin(G.time * 1.05 + 0.6) * 0.0055;
+  rot.z += Math.sin(G.time * 0.85 + 1.7) * 0.004;
   // walk bob
   const amp = player.onGround ? clamp(speedRatio, 0, 1.2) * (walking ? 0.55 : 1) : 0.25;
   const bobT = player.bobT;
@@ -1051,6 +1263,16 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     pos.x -= s * 0.14; pos.z -= s * 0.12; pos.y += s * 0.04;
     rot.y -= s * 0.95; rot.x -= s * 0.3; rot.z += s * 0.25;
   }
+  // grenades: ready sway + wrist twist to pull the pin before the throw swing
+  if (def && def.kind === 'grenade') {
+    rot.z += Math.sin(G.time * 2.1) * 0.03;
+    pos.y += Math.sin(G.time * 2.1 + 0.9) * 0.004;
+    if (player.throwAnim > 0) {
+      const p = clamp(1 - player.throwAnim / 0.36, 0, 1);
+      const pin = p < 0.32 ? Math.sin((p / 0.32) * Math.PI) : 0;
+      rot.z -= pin * 0.5; rot.y += pin * 0.22;
+    }
+  }
   // nade throw
   if (player.throwAnim > 0) {
     const p = 1 - player.throwAnim / 0.36;
@@ -1058,9 +1280,22 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     pos.z -= s * 0.2; pos.y += s * 0.05;
     rot.x -= s * 0.85;
   }
-  // AWP / scoped slight lowering not needed
-  m.outer.position.copy(pos);
-  m.outer.rotation.copy(rot);
+  // spring smoothing: keeps slot switches, reloads and recoil soft at any frame rate
+  if (!view.smValid || !view.smPos || !view.smRot) {
+    view.smPos = pos.clone();
+    view.smRot = rot.clone();
+    view.smValid = true;
+  } else {
+    const lam = 34;
+    view.smPos.x = damp(view.smPos.x, pos.x, lam, dt);
+    view.smPos.y = damp(view.smPos.y, pos.y, lam, dt);
+    view.smPos.z = damp(view.smPos.z, pos.z, lam, dt);
+    view.smRot.x = damp(view.smRot.x, rot.x, lam, dt);
+    view.smRot.y = damp(view.smRot.y, rot.y, lam, dt);
+    view.smRot.z = damp(view.smRot.z, rot.z, lam, dt);
+  }
+  m.outer.position.copy(view.smPos);
+  m.outer.rotation.copy(view.smRot);
 }
 
 function handleShooting() {
