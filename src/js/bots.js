@@ -18,6 +18,7 @@ function createBot(id, name, team, index) {
     weapon: 'usp', ammoMag: 0, nextFire: 0, reloading: false, reloadT: 0, kills: 0, deaths: 0, assists: 0, damageContrib: {},
     nades: { he: 0, flash: 0, smoke: 0, molotov: 0 }, nadeCooldown: 0, lastShotT: -10, lastNadeRoll: -10, throwT: 0,
     lootTarget: null, lootCooldown: 0, lootCheckT: 0, lootGoal: null, lootStyle: 'any', lootGreed: 0.6, specHide: false, throughSmoke: false,
+    clutchSwapWanted: false, clutchCheckT: 0, holdIdx: 0, money: 800, knownWeaponId: null,
     damage: 0, hitShake: 0,
     waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0,
     holdT: 0, anchorTile: null,
@@ -135,7 +136,7 @@ function startMatch() {
   player.inv = { primary: null, secondary: 'usp', nades: { he: 0, flash: 0, smoke: 0, molotov: 0 } };
   player.ammo = {}; initAmmo('usp'); player.slot = 'secondary'; player.lastGunSlot = 'secondary';
   player.armor = 0; player.helmet = false; player.health = 100; player.alive = true;
-  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; b.damage = 0; b.hitShake = 0; ensureBotMesh(b); }
+  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; b.damage = 0; b.hitShake = 0; b.money = 800; ensureBotMesh(b); }
   startRound(true);
 }
 
@@ -159,6 +160,7 @@ function startRound(first) {
   G.ctRotateSite = ''; G.ctRotateT = 0;
   G.roundStartT = G.time;
   G.tSite = Math.random() < 0.5 ? 'A' : 'B';
+  G.specYaw = null; G.specPitch = 0.22;
   // player
   if (player.wasDead) resetLoadoutAfterDeath();
   refillAllAmmo();
@@ -184,9 +186,19 @@ function startRound(first) {
   $('crosshair').classList.remove('scoped', 'dead', 'flashed');
   $('spectateBar').classList.add('hidden');
   $('bombStrip').classList.add('hidden');
-  // bots
+  // bots — choose a fresh CT defensive setup each round (2-2 / stack / lopsided / geared to the likely hit site)
   const ctSpawns = SPAWN_TILES.CT, tSpawns = SPAWN_TILES.T;
   const spawnSlots = { CT: player.team === CT ? 1 : 0, T: player.team === TT ? 1 : 0 };
+  const setups = ['2-2', '2-2', '2-2', '3A', '3B', '1A3B', 'stack'];
+  G.ctSetup = pick(setups);
+  if (G.ctSetup === 'stack') G.ctSetup = G.tSite === 'A' ? '3A' : '3B';
+  let holdCountA = 0, holdCountB = 0;
+  const pickHome = () => {
+    if (G.ctSetup === '3A') return holdCountA < 3 ? 'A' : 'B';
+    if (G.ctSetup === '3B') return holdCountB < 3 ? 'B' : 'A';
+    if (G.ctSetup === '1A3B') return holdCountA < 1 ? 'A' : 'B';
+    return (holdCountA + holdCountB) % 2 === 0 ? 'A' : 'B';   // 2-2 alternating
+  };
   for (const b of bots) {
     b.alive = true; b.health = 100; b.state = 'idle'; b.target = null; b.path = []; b.pathIdx = 0;
     b.goalTile = null; b.holdTile = null; b.holdYaw = 0; b.holdReached = false;
@@ -201,6 +213,7 @@ function startRound(first) {
     b.waitUntil = 0; b.pushUntil = 0; b.pushTarget = null; b.retreatUntil = 0; b.retreatFrom = null; b.defuseHoldUntil = 0;
     b.holdT = rand(2.5, 6.0); b.anchorTile = null;
     b.lootTarget = null; b.lootCooldown = 0; b.lootCheckT = rand(0.4, 1.6); b.lootGoal = null; b.specHide = false; b.throughSmoke = false;
+    b.clutchSwapWanted = false; b.clutchCheckT = rand(0.8, 2.0); b.knownWeaponId = null;
     ensureBotMesh(b);
     b.teamSlot = spawnSlots[b.team]++;
     const spawnList = b.team === CT ? ctSpawns : tSpawns;
@@ -208,7 +221,10 @@ function startRound(first) {
     const p = tileCenter(t[0], t[1]);
     b.pos.set(p.x, 0, p.z);
     b.yaw = b.team === CT ? Math.PI : 0;
-    if (b.team === CT) b.homeSite = (b.teamSlot & 1) ? 'B' : 'A'; else b.homeSite = 'A';
+    if (b.team === CT) {
+      b.homeSite = pickHome();
+      b.holdIdx = (b.homeSite === 'A' ? holdCountA++ : holdCountB++) % CT_HOLDS[b.homeSite].length;
+    } else { b.homeSite = 'A'; b.holdIdx = b.teamSlot % 2; }
     b.lastPos.copy(b.pos);
     assignBotLoadout(b, G.roundInHalf);
     const m = b.mesh;
@@ -302,7 +318,7 @@ function issueOrders() {
       b.holdT = rand(2.5, 5.5);
     } else {
       const home = b.homeSite;
-      const hi = (slot >> 1) & 1;   // 0 / 1: which of this site's two hold spots
+      const hi = b.holdIdx || 0;
       const hold = CT_HOLDS[home][hi];
       b.holdTile = hold;
       if (home === 'A') b.holdYaw = (hi === 0 ? 2.38 : Math.PI - 0.12) + rand(-0.08, 0.08);
@@ -378,6 +394,7 @@ function endRound(winner, reason, type) {
   else reward = 1400 + Math.min(3, Math.max(0, G.lossStreak[player.team] - 1)) * 500;
   player.money = Math.min(MAX_MONEY, player.money + reward);
   showMoneyDelta(reward);
+  for (const b of bots) b.money = Math.min(MAX_MONEY, (b.money || 800) + (b.team === winner ? 3250 : 1400));
   G.lastReward = reward;
   if (playerWon) Sound.roundWin(); else Sound.roundLose();
   onRoundEndUI(winner, reason, reward, type);
@@ -764,6 +781,13 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   return { killed: false, dmg };
 }
 
+// Enemy loadout is hidden intel: only record the weapon when our side actually sees the bot using it.
+function markWeaponKnown(bot) {
+  if (!bot || !bot.alive || !player.alive || bot.team === player.team) return;
+  if (bot.knownWeaponId) return;
+  const d = Math.hypot(bot.pos.x - player.pos.x, bot.pos.z - player.pos.z);
+  if (d < 46 && losClear(player.pos.x, player.pos.z, bot.pos.x, bot.pos.z, true)) bot.knownWeaponId = bot.weapon;
+}
 function collectAssists(victim, attacker) {
   const out = [];
   const contrib = victim.damageContrib || {};
@@ -890,6 +914,7 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
     showKillPop(`击杀 ${bot.name}${headshot ? ' · 爆头' : ''}${tags.length ? ' · ' + tags.join('/') : ''}${streakTxt}  +$${reward}`);
   } else if (attacker && attacker.isBot) {
     attacker.kills++;
+    attacker.money = Math.min(MAX_MONEY, (attacker.money || 800) + wdefKillReward(weaponId));
     addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: bot.name, victimTeam: bot.team }, kf));
   } else {
     addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: bot.name, victimTeam: bot.team, weaponId: null, headshot: false }, kf));
@@ -939,12 +964,10 @@ function botThink(bot, flashed) {
     const dist = Math.hypot(dx, dz);
     if (dist > 46) return;
     const dot = (dx * fx + dz * fz) / (dist || 1);
-    // close enough to hear: works through smoke and thin cover, all around
-    const sensed = dist < 3.8 && (alert || dot > -0.2);
-    if (!sensed && dist > 3.4 && !alert && dot < 0.2) return;
-    if (!sensed && !losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) return;
+    // Sight only: smoke and solid cover really hide enemies — no "magic feel" through a wall.
+    if (dist > 3.4 && !alert && dot < 0.2) return;
+    if (!losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) return;
     let score = dist * (e.isPlayer ? 0.8 : 1.0);
-    if (sensed && !losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) score *= 0.85;
     if (bot.target === e) score *= 0.72;
     if (score < bestScore) { bestScore = score; best = e; }
   };
@@ -1205,6 +1228,10 @@ function botFire(bot, def, dt) {
   }
   bot.gunKick = 1;
   bot.lastShotT = G.time;
+  if (!bot.knownWeaponId && player.alive && player.team !== bot.team) {
+    const dp = Math.hypot(bot.pos.x - player.pos.x, bot.pos.z - player.pos.z);
+    if (dp < 32 || losClear(player.pos.x, player.pos.z, bot.pos.x, bot.pos.z, true)) bot.knownWeaponId = bot.weapon;
+  }
   bot.flashT = 0.055;
   if (bot.mesh.flash) {
     bot.mesh.flash.visible = true;
@@ -1243,6 +1270,7 @@ function botFire(bot, def, dt) {
     if (target.moving) acc *= 0.8;
   }
   if (bot.moving) acc *= 0.55;
+  if (def && def.scope && countAlive(bot.team) <= 2) acc *= 1.12;   // sniper clutching is dangerous
   if (bot.throughSmoke && !losClear(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z)) acc *= 0.45;   // blind fire through a cloud
   acc *= 0.5 + 0.5 * Math.min(1, bot.aimTime / 0.85);
   if (dist > 28) acc *= 0.82;
@@ -1351,6 +1379,23 @@ function botReposition(bot) {
   bot.holdT = rand(3.5, 8.0);
 }
 
+// Clutch weapon judgement: an AWP can stay lethal on a long angle (one shot, one kill), but with enemies close
+// and a dropped rifle nearby, a bot may swap for faster follow-ups. Personality decides — it is not guaranteed.
+function botConsiderClutchWeapon(bot) {
+  if (!bot || !bot.alive) return;
+  const cur = WEAPONS[bot.weapon];
+  bot.clutchSwapWanted = false;
+  if (!cur || !cur.scope || (G.phase !== 'live' && G.phase !== 'planted')) return;
+  const myAlive = countAlive(bot.team), enemyAlive = countAlive(bot.team === CT ? TT : CT);
+  if (myAlive > 2 && enemyAlive > 2) return;            // not a clutch
+  const threat = bot.target && Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) < 14;
+  const called = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 2.5) &&
+    Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z) < 14;
+  if (!threat && !called) return;                       // long-angle clutch: keep the sniper and take the shot
+  const chance = bot.lootStyle === 'rush' ? 0.72 : (bot.lootStyle === 'awp' ? 0.18 : 0.48);
+  if (Math.random() < chance) bot.clutchSwapWanted = true;
+}
+
 /* ---------------- AI looting: bots pick up upgrades and grenades ---------------- */
 function botWeaponFit(bot, w) {
   // personal taste for this round: AWPers want scoped rifles, rushers like cheap/compact guns, everyone else is flexible
@@ -1388,10 +1433,11 @@ function botFindLoot(bot) {
       if (!w || w.kind !== 'gun') continue;
       if (cur && w.id === cur.id) continue;
       const gain = (w.price || 0) - curPrice;
-      if (gain <= 0) continue;                                                      // never trade down
-      const close = d < 3.5;                                                        // something lying at our feet is worth grabbing
-      if (gain < 350 && !close && !dry && !lowAmmo) continue;                       // not a meaningful upgrade
-      score = (gain + (dry ? 900 : (lowAmmo ? 250 : 0)) + (close ? 120 : 0)) * botWeaponFit(bot, w);
+      const clutchRifle = bot.clutchSwapWanted && cur && cur.scope && !w.scope && w.slot === 'primary' && (w.price || 0) >= 1800;
+      if (gain <= 0 && !clutchRifle) continue;
+      const close = d < 3.5;
+      if (gain < 350 && !clutchRifle && !close && !dry && !lowAmmo) continue;
+      score = ((clutchRifle ? 520 : gain) + (dry ? 900 : (lowAmmo ? 250 : 0)) + (close ? 120 : 0)) * botWeaponFit(bot, w);
     } else if (p.kind === 'nade') {
       const have = (bot.nades && bot.nades[p.nadeType]) | 0;
       const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 1;
@@ -1660,15 +1706,22 @@ function botStateUpdate(bot, dt, def) {
      abort  → let go, step off the bomb and wait for sight / cover before resuming;
      fight  → an enemy is visible: drop the defuse and shoot back.
    A flashed bot is never forced to stop — it just loses sight and has to decide with the clock. */
+function smokeCovers(x, z, r = 3.0) {
+  return smokes.length > 0 && smokes.some(sm => Math.hypot(sm.pos.x - x, sm.pos.z - z) < r);
+}
 function defuseDecision(bot, flashed) {
   const need = Math.max(0, 1 - bomb.defuseProgress) * DEFUSE_TIME + 0.2;
   const slack = bomb.timer - need;                       // spare seconds after a full defuse
   if (slack <= 0.7) return 'commit';                     // 炸弹马上要响：摸黑/顶着交火也得拆
   const underFire = G.time - (bot.lastHitT || -10) < 1.4;
   const lowHp = bot.health <= 35;
-  let enemyNear = 99;
-  if (player.alive && player.team !== bot.team) enemyNear = Math.min(enemyNear, Math.hypot(player.pos.x - bot.pos.x, player.pos.z - bot.pos.z));
-  for (const e of bots) if (e.alive && e.team !== bot.team) enemyNear = Math.min(enemyNear, Math.hypot(e.pos.x - bot.pos.x, e.pos.z - bot.pos.z));
+  // Only credible cues: a visible target, or a recently called-out / shot-at position. No hidden-enemy sixth sense.
+  const cue = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 6) &&
+    Math.hypot(bot.lastSeenPos.x - bomb.pos.x, bot.lastSeenPos.z - bomb.pos.z) < 13;
+  const enemyNear = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z)
+    : (cue ? Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z) : 99);
+  // if the bomb is smoked AND we have fresh info that someone is around, wait for sight instead of blindly defusing
+  if (smokeCovers(bomb.pos.x, bomb.pos.z) && cue && slack > 2.2) return 'abort';
   if (flashed) {
     if (slack <= 1.5) return 'commit';                   // 闪光结束前炸弹就要响：继续拆完
     if (underFire || lowHp || enemyNear < 10) return 'abort'; // 被压制 / 残血 / 敌人贴近：先退开等恢复
@@ -1799,6 +1852,9 @@ function updateBot(bot, dt) {
 
   // no target: decay aim time
   bot.aimTime = damp(bot.aimTime, 0, 5, dt);
+  // clutch weapon judgement (the AWP can stay deadly in a long clutch)
+  bot.clutchCheckT = (bot.clutchCheckT === undefined ? rand(0.8, 2) : bot.clutchCheckT) - dt;
+  if (bot.clutchCheckT <= 0) { bot.clutchCheckT = rand(0.8, 1.6); botConsiderClutchWeapon(bot); }
   // AI looting: grab an upgrade / a needed grenade lying nearby when it is safe to do so
   if (bot.state === 'hold' && !(bomb && bomb.state === 'carried' && bomb.carrier === bot)) {
     bot.lootCheckT = (bot.lootCheckT === undefined ? rand(0.4, 1.4) : bot.lootCheckT) - dt;
@@ -1947,6 +2003,7 @@ function updateBots(dt) {
       continue;
     }
     updateBot(b, dt);
+    if (b.alive && player.alive && b.team !== player.team && !b.knownWeaponId) markWeaponKnown(b);
   }
   if (G.phase === 'live' || G.phase === 'planted') {
     updateCTRotation();
@@ -1991,7 +2048,7 @@ function triggerCTRotation(site) {
   for (const b of bots) {
     if (b.team !== CT || !b.alive || b.homeSite === site) continue;
     if (b.state !== 'hold' && !(b.rotating && b.rotSite !== site)) continue;
-    const tile = CT_REINFORCE[site][(b.teamSlot >> 1) & 1];
+    const tile = CT_REINFORCE[site][b.holdIdx || 0];
     const st = worldToTile(b.pos.x, b.pos.z);
     const path = planPath([[st.c, st.r], tile]);
     if (!path) continue;
@@ -1999,7 +2056,7 @@ function triggerCTRotation(site) {
     b.anchorTile = tile.slice(); b.holdT = rand(2.5, 6.0);
     b.state = 'move'; b.holdReached = false; b.target = null;
     b.rotating = true; b.rotSite = site;
-    b.holdYaw = site === 'A' ? (((b.teamSlot >> 1) & 1) === 0 ? Math.PI + 0.2 : Math.PI - 0.1) : (((b.teamSlot >> 1) & 1) === 0 ? 2.42 : 2.95);
+    b.holdYaw = site === 'A' ? ((b.holdIdx || 0) === 0 ? Math.PI + 0.2 : Math.PI - 0.1) : ((b.holdIdx || 0) === 0 ? 2.42 : 2.95);
   }
 }
 
@@ -2010,14 +2067,14 @@ function updateCTRotation() {
   for (const b of bots) {
     if (b.team !== CT || !b.alive || b.homeSite === G.ctRotateSite) continue;
     if (b.state === 'hold' && !b.rotating) {
-      const tile = CT_REINFORCE[G.ctRotateSite][(b.teamSlot >> 1) & 1];
+      const tile = CT_REINFORCE[G.ctRotateSite][b.holdIdx || 0];
       const st = worldToTile(b.pos.x, b.pos.z);
       const path = planPath([[st.c, st.r], tile]);
       if (path) {
         b.path = path; b.pathIdx = 0; b.goalTile = tile; b.holdTile = tile;
         b.anchorTile = tile.slice(); b.holdT = rand(2.5, 6.0);
         b.state = 'move'; b.holdReached = false; b.rotating = true; b.rotSite = G.ctRotateSite;
-        b.holdYaw = G.ctRotateSite === 'A' ? (((b.teamSlot >> 1) & 1) === 0 ? Math.PI + 0.2 : Math.PI - 0.1) : (((b.teamSlot >> 1) & 1) === 0 ? 2.42 : 2.95);
+        b.holdYaw = G.ctRotateSite === 'A' ? ((b.holdIdx || 0) === 0 ? Math.PI + 0.2 : Math.PI - 0.1) : ((b.holdIdx || 0) === 0 ? 2.42 : 2.95);
       }
     }
   }

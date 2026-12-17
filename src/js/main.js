@@ -168,6 +168,7 @@ function setupDebugApi() {
     dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
     groundHeightAt, launchGrenade, throwParamsFromCamera, botLobPlan, handleShooting, updatePlayer,
     spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, get smokes() { return smokes; },
+    botThink, botConsiderClutchWeapon, smokeCovers, defuseDecision, markWeaponKnown, renderScoreboard, showScoreboard,
     igniteFire, updateFires, clearFires, fireAt, get fires() { return fires; },
     C4_BLAST_LETHAL, C4_BLAST_MAX, C4_BLAST_DAMAGE, removePickupFromWorld, botFindLoot, botTakeLoot, collectAssists, detonateNade,
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
@@ -225,7 +226,7 @@ function setupDebugApi() {
       state() {
         return {
           state: G.state, phase: G.phase, paused: G.paused, buyOpen: G.buyOpen, round: G.round, half: G.half, roundInHalf: G.roundInHalf,
-          ot: G.ot, otScore: G.otScore ? { CT: G.otScore.CT, T: G.otScore.T } : null, otHalf: G.otHalf, otRoundInHalf: G.otRoundInHalf, justSwapped: G.justSwapped,
+          ctSetup: G.ctSetup || null, ot: G.ot, otScore: G.otScore ? { CT: G.otScore.CT, T: G.otScore.T } : null, otHalf: G.otHalf, otRoundInHalf: G.otRoundInHalf, justSwapped: G.justSwapped,
           nearPickupCount: player.nearPickups ? player.nearPickups.length : 0, nearPickupIdx: player.nearPickupIdx,
           playerTeam: player.team, ct: G.ctScore, t: G.tScore, time: +G.time.toFixed(2), phaseTime: +(G.phaseTime || 0).toFixed(1),
           pickups: pickups.length, nearPickup: player.nearPickup ? player.nearPickup.kind + ':' + (player.nearPickup.weaponId || player.nearPickup.nadeType) : null,

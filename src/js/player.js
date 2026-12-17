@@ -1468,14 +1468,19 @@ function updateSpectate(dt) {
       return;
     }
     if (view.model) view.model.outer.visible = false;
-    const desired = new THREE.Vector3(b.pos.x - fx * 3.7 + 0.6, 2.55, b.pos.z - fz * 3.7 + 0.4);
-    // avoid camera going into walls
+    // free-look orbit: mouse controls the angle, the teammate stays the focus
+    if (G.specYaw === null || G.specYaw === undefined) { G.specYaw = b.yaw; G.specPitch = 0.22; }
+    const cp = Math.cos(G.specPitch), sp2 = Math.sin(G.specPitch);
+    const cfx = -Math.sin(G.specYaw), cfz = -Math.cos(G.specYaw);
+    const orbit = 4.1 * cp;
+    const desired = new THREE.Vector3(b.pos.x - cfx * orbit, 1.25 + 2.6 * sp2, b.pos.z - cfz * orbit);
+    // avoid camera going into walls — pull it toward the teammate
     if (isBlockedAt(desired.x, desired.z)) {
-      desired.set(b.pos.x - fx * 1.6, 2.2, b.pos.z - fz * 1.6);
+      const half = new THREE.Vector3(b.pos.x - cfx * orbit * 0.55, 1.8 + 1.4 * sp2, b.pos.z - cfz * orbit * 0.55);
+      desired.copy(half);
     }
-    camera.position.lerp(desired, 1 - Math.exp(-5 * dt));
-    const look = new THREE.Vector3(b.pos.x + fx * 5.5, 1.25, b.pos.z + fz * 5.5);
-    camera.lookAt(look);
+    camera.position.lerp(desired, 1 - Math.exp(-9 * dt));
+    camera.lookAt(b.pos.x, b.pos.y + 1.25, b.pos.z);
   } else {
     if (view.model) view.model.outer.visible = false;
     const target = (bomb && (bomb.state === 'planted' || bomb.state === 'defused' || bomb.state === 'exploded')) ? bomb.pos : new THREE.Vector3(0, 0, 0);

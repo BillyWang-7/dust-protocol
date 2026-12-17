@@ -456,6 +456,8 @@ const G = {
   hint: '',
   spectateIdx: 0,
   spectateFP: false,       // spectate teammates in first person (V toggles)
+  specYaw: null,           // free-look orbit camera while spectating in third person
+  specPitch: 0.22,
   exploding: false,        // set while the C4 blast is dealing damage (round-end checks are suppressed)
   debugFast: false,
   ctRotateSite: null,

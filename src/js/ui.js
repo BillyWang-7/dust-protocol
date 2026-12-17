@@ -276,14 +276,18 @@ function renderScoreboard() {
     if (team === CT) list.push(player);
     for (const b of bots) if (b.team === team) list.push(b);
     let h = `<div class="sb-team"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
-      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>资金 / 武器</span></div>`;
+      <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>武器</span><span>资金</span></div>`;
     for (const m of list) {
       const dotCls = m.alive ? (team === CT ? 'ct' : 't') : '';
-      const right = m.isPlayer ? fmtMoney(player.money) : fmtWeaponShort(m.weapon);
+      const enemy = !m.isPlayer && team !== player.team;
+      const sd = slotDef();
+      const weapon = m.isPlayer ? fmtWeaponShort(sd ? sd.id : (player.inv.primary || player.inv.secondary))
+        : (enemy ? (m.knownWeaponId ? fmtWeaponShort(m.knownWeaponId) : '未知') : fmtWeaponShort(m.weapon));
+      const right = fmtMoney(m.isPlayer ? player.money : (m.money || 0));
       const dmg = Math.round(m.isPlayer ? (G.stats.damage || 0) : (m.damage || 0));
       h += `<div class="sb-row ${m.alive ? '' : 'dead'} ${m.isPlayer ? 'me' : ''}">
         <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${m.isPlayer ? '你' : m.name}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
-        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-num sb-dmg">${dmg}</span><span class="sb-money">${right}</span></div>`;
+        <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-num sb-dmg">${dmg}</span><span class="sb-weapon ${enemy && !m.knownWeaponId ? 'unknown' : ''}">${weapon}</span><span class="sb-money">${right}</span></div>`;
     }
     h += '</div>';
     return h;
@@ -683,7 +687,7 @@ function updateHUD(force) {
       else if (b.target) act = '交火中';
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
-      txt = `<div class="spec-top">已阵亡 · 观战 <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · <kbd>空格</kbd> 切换队友 · <kbd>V</kbd> 切换视角</div>` +
+      txt = `<div class="spec-top">已阵亡 · 观战 <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · <kbd>空格</kbd> 切换队友 · <kbd>V</kbd> 切换视角 · 鼠标自由观察</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
     } else txt = '已阵亡 · 观战中 · 等待回合结束';
@@ -972,7 +976,7 @@ function bindEvents() {
   });
 
   document.addEventListener('mousemove', (e) => {
-    if (G.state !== 'playing' || G.paused || G.buyOpen || !player || !player.alive) return;
+    if (G.state !== 'playing' || G.paused || G.buyOpen || !player) return;
     if (!G.locked && !G.fallbackLock) return;
     let dx = e.movementX || 0, dy = e.movementY || 0;
     if (!isFinite(dx)) dx = 0;
@@ -980,8 +984,19 @@ function bindEvents() {
     // Chromium can report one absurd delta right after pointer lock engages — drop those spikes
     if (Math.abs(dx) > 1500 || Math.abs(dy) > 1500) { dx = 0; dy = 0; }
     dx = clamp(dx, -700, 700); dy = clamp(dy, -700, 700);
-    const zoomScale = player.scoped ? clamp(camera.fov / 75, 0.28, 1) : 1;
+    const zoomScale = player.alive && player.scoped ? clamp(camera.fov / 75, 0.28, 1) : 1;
     const sens = 0.00215 * G.sensitivity * zoomScale;
+    if (!player.alive) {
+      // spectating third person: free-look orbit camera (first person shows the teammate's own view)
+      if (!G.spectateFP) {
+        let sy = (G.specYaw === null || G.specYaw === undefined) ? ((G.spectateBot ? G.spectateBot.yaw : player.yaw)) : G.specYaw;
+        sy -= dx * sens;
+        if (sy > Math.PI) sy -= Math.PI * 2; else if (sy < -Math.PI) sy += Math.PI * 2;
+        G.specYaw = sy;
+        G.specPitch = clamp(((G.specPitch === null || G.specPitch === undefined) ? 0.22 : G.specPitch) - dy * sens, -0.5, 1.2);
+      }
+      return;
+    }
     let yaw = player.yaw - dx * sens;
     // keep yaw wrapped to [-π, π] so long sessions never build up floating point error
     if (yaw > Math.PI) yaw -= Math.PI * 2; else if (yaw < -Math.PI) yaw += Math.PI * 2;
@@ -1008,7 +1023,7 @@ function bindEvents() {
     if (!G.locked && !G.fallbackLock) return;
     if (!G.locked) tryRelock();
     if (!player || !player.alive) {
-      if (e.button === 0) G.spectateIdx++;
+      if (e.button === 0) { G.spectateIdx++; G.specYaw = null; }
       return;
     }
     if (e.button === 0) {
@@ -1067,7 +1082,7 @@ function bindEvents() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
     if (e.repeat) return;
     if (!player.alive) {
-      if (code === 'Space') { G.spectateIdx++; }
+      if (code === 'Space') { G.spectateIdx++; G.specYaw = null; }
       else if (code === 'KeyV') { G.spectateFP = !G.spectateFP; }
       return;
     }
