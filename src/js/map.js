@@ -99,6 +99,56 @@ const T_ROUTES = {
   ]
 };
 
+/* ---------------- 56×56 expansion (V0.0.2.0) ----------------
+   The classic 48×48 layout above is kept verbatim and shifted (+4,+4) tiles into the bigger grid, so every
+   existing world coordinate (props, signage, gateways, fountain, stalls) stays valid. New districts are then
+   carved around it with absolute tiles in the 56×56 grid. */
+const MAP_PAD = 4;
+(function expandLayoutTo56() {
+  const sh = (t) => [t[0] + MAP_PAD, t[1] + MAP_PAD];
+  for (let i = 0; i < FLOOR_RECTS.length; i++) { const r = FLOOR_RECTS[i]; FLOOR_RECTS[i] = [r[0] + MAP_PAD, r[1] + MAP_PAD, r[2] + MAP_PAD, r[3] + MAP_PAD]; }
+  for (const p of CRATE_PAIRS) p.tiles = p.tiles.map(sh);
+  for (let i = 0; i < CRATE_SINGLES.length; i++) CRATE_SINGLES[i] = sh(CRATE_SINGLES[i]);
+  FOUNTAIN.tiles = FOUNTAIN.tiles.map(sh);
+  for (const st of STALLS) st.tiles = st.tiles.map(sh);
+  for (const k of ['A', 'B']) {
+    PLANT_TILES[k] = sh(PLANT_TILES[k]);
+    SITE_TILES[k] = SITE_TILES[k].map(sh);
+    CT_HOLDS[k] = CT_HOLDS[k].map(sh);
+    CT_REINFORCE[k] = CT_REINFORCE[k].map(sh);
+    T_HOLDS[k] = T_HOLDS[k].map(sh);
+    T_ROUTES[k] = T_ROUTES[k].map(route => route.map(sh));
+  }
+  SPAWN_TILES.CT = SPAWN_TILES.CT.map(sh);
+  SPAWN_TILES.T = SPAWN_TILES.T.map(sh);
+})();
+
+// New districts — absolute coordinates in the 56×56 grid (112m × 112m playable city)
+FLOOR_RECTS.push(
+  [21, 1, 42, 6],    // CT 北庭院: northern rotation lane tying CT spawn, CT→A and CT→B together
+  [50, 28, 55, 45],  // A 侧庭院: eastern flank loop between A long and the long corner
+  [11, 50, 43, 54],  // T 南巷: southern plaza behind T spawn
+  [2, 30, 5, 47],    // B 后巷: western flank route
+  [2, 33, 9, 35],    // B 后巷 ↔ B tunnel bend
+  [2, 44, 9, 47]     // B 后巷 ↔ bottom-left corridor
+);
+CRATE_PAIRS.push(
+  { id: 'NC1', tiles: [[28, 3], [29, 3]], dir: 'h', type: 'stackArmy' },
+  { id: 'AC1', tiles: [[52, 33], [53, 33]], dir: 'h', type: 'stackWood' },
+  { id: 'SL1', tiles: [[29, 52], [30, 52]], dir: 'h', type: 'containerOlive' }
+);
+CRATE_SINGLES.push(
+  [24, 4], [34, 2], [39, 4],                        // CT 北庭院
+  [51, 38], [54, 43], [53, 29],                     // A 侧庭院
+  [15, 51], [23, 53], [37, 51], [41, 53], [19, 52], // T 南巷
+  [5, 32], [3, 38], [4, 45]                         // B 后巷
+);
+STALLS.push({ tiles: [[33, 52], [33, 53]], x: 11, z: 50, alongZ: true, variant: 0 });
+
+// Third flanking routes: A via long corner → A courtyard → A long; B via bottom-left → B back alley → tunnels
+T_ROUTES.A.push([[27, 47], [38, 48], [41, 46], [52, 44], [52, 32], [46, 28], [46, 22], [48, 16]]);
+T_ROUTES.B.push([[27, 47], [20, 48], [10, 47], [5, 46], [4, 40], [3, 34], [11, 34], [10, 26], [12, 22], [12, 15]]);
+
 let minimapBase = null;
 let dustPoints = null;
 
@@ -262,7 +312,7 @@ function nearestFloorTile(c, r) {
       if (!isBlocked(nc, nr)) return { c: nc, r: nr };
     }
   }
-  return { c: 24, r: 24 };
+  return { c: GW >> 1, r: GH >> 1 };
 }
 
 /* ---------------- collision ---------------- */
@@ -539,6 +589,12 @@ function rayWorld(origin, dir, maxDist = 240) {
 /* ---------------- zone names ---------------- */
 function inRect(c, r, c0, r0, c1, r1) { return c >= c0 && c <= c1 && r >= r0 && r <= r1; }
 function getZoneName(c, r) {
+  // new districts of the 56×56 city (absolute coordinates)
+  if (inRect(c, r, 21, 1, 42, 6)) return 'CT 北庭院';
+  if (inRect(c, r, 50, 28, 55, 45)) return 'A 侧庭院';
+  if (inRect(c, r, 11, 50, 43, 54)) return 'T 南巷';
+  if (inRect(c, r, 2, 30, 9, 47)) return 'B 后巷';
+  c -= MAP_PAD; r -= MAP_PAD;   // legacy zone tables are in the original 48×48 frame
   if (inRect(c, r, 35, 5, 45, 15)) return 'A 爆破点';
   if (inRect(c, r, 3, 5, 14, 16)) return 'B 爆破点';
   if (inRect(c, r, 20, 2, 27, 8)) return 'CT 出生点';
@@ -847,8 +903,8 @@ function addSkyAndLights() {
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -62; sun.shadow.camera.right = 62;
-  sun.shadow.camera.top = 62; sun.shadow.camera.bottom = -62;
+  sun.shadow.camera.left = -78; sun.shadow.camera.right = 78;
+  sun.shadow.camera.top = 78; sun.shadow.camera.bottom = -78;
   sun.shadow.camera.near = 12; sun.shadow.camera.far = 240;
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.045;
@@ -884,8 +940,8 @@ function updateDust(dt, camPos) {
   for (let i = 0; i < seeds.length; i++) {
     const s = seeds[i];
     s.x += dt * s.sp * 0.5; s.y += Math.sin(G.time * 0.4 + s.ph) * dt * 0.12;
-    let dx = ((s.x - camPos.x + 24) % 48 + 48) % 48 - 24;
-    let dz = ((s.z - camPos.z + 24) % 48 + 48) % 48 - 24;
+    let dx = ((s.x - camPos.x + 32) % 64 + 64) % 64 - 32;
+    let dz = ((s.z - camPos.z + 32) % 64 + 64) % 64 - 32;
     let yy = ((s.y - 0.3) % 7.7 + 7.7) % 7.7 + 0.3;
     arr[i * 3] = camPos.x + dx;
     arr[i * 3 + 1] = yy;
@@ -901,7 +957,7 @@ function addSkyline() {
   const plain = MAT.skylinePlain;
   for (let i = 0; i < 76; i++) {
     const ang = (i / 76) * Math.PI * 2 + rng() * 0.07;
-    const rad = 80 + rng() * 56;
+    const rad = 104 + rng() * 58;
     const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
     const w = 9 + rng() * 10, d = 9 + rng() * 10;
     let h = 5.5 + rng() * 8;
@@ -987,6 +1043,12 @@ function addProps() {
   worldGroup.add(createLanternString(-11.9, 44.2, 11.9, 44.2, 4.75, 11, 0.65));
   worldGroup.add(createLanternString(-11.9, -41.2, 11.9, -41.2, 4.65, 11, 0.65));
   worldGroup.add(createLanternString(38.0, 17.0, 38.0, 29.0, 4.85, 7, 0.55));
+  // V0.0.2.0 new districts: awnings, lantern strings, barrels & pottery
+  addAwning(10.85, 3.48, 50.0, 2.4, 6.0, MAT.awningRed, -0.11, 0);
+  worldGroup.add(createLanternString(-9, -50.4, 21, -50.4, 4.85, 11, 0.7));
+  worldGroup.add(createLanternString(45.3, 13.0, 45.3, 34.0, 4.9, 8, 0.6));
+  worldGroup.add(createLanternString(-15, 51.2, 14, 51.2, 4.8, 10, 0.65));
+  worldGroup.add(createLanternString(-51.4, 17.0, -51.4, 32.0, 4.7, 6, 0.6));
 
   // barrels & pots
   addBarrels(-40.6, -36.7, [0x3d5068, 0x7a3b2a, 0x45573f]);
@@ -1003,6 +1065,13 @@ function addProps() {
   addPotCluster(-12.3, 12.2, 2, 18);
   addPotCluster(10.8, 12.9, 2, 19);
   addPotCluster(43.0, 32.9, 3, 20);
+  // new districts
+  addBarrels(8.6, -52.2, [0x3d5068, 0x7a3b2a, 0x45573f]);
+  addBarrels(52.0, 37.4, [0x7a3b2a, 0x45573f]);
+  addPotCluster(-12.4, -43.4, 3, 31);
+  addPotCluster(54.2, 35.4, 3, 32);
+  addPotCluster(31.0, 53.2, 2, 33);
+  addPotCluster(-51.4, 39.4, 2, 34);
 }
 
 function buildWorld() {
@@ -1077,30 +1146,39 @@ function buildWorld() {
   // wall signs, banners, rugs, windows
   const reserved = new Set();
   const key = (c, r) => c + ',' + r;
-  addWallPlane(TEX.signA, tileEdgeX(35) + 0.045, 3.05, tileCenter(0, 9).z, 2.8, 2.8, Math.PI / 2);
-  reserved.add(key(34, 9));
-  addWallPlane(TEX.signB, tileEdgeX(15) - 0.045, 3.05, tileCenter(0, 9).z, 2.8, 2.8, -Math.PI / 2);
-  reserved.add(key(15, 9));
-  addWallPlane(TEX.bannerCT, 0, 3.15, tileEdgeZ(2) + 0.045, 2.2, 3.5, 0);
-  reserved.add(key(23, 1)); reserved.add(key(24, 1));
-  addWallPlane(TEX.bannerT, 0, 3.15, tileEdgeZ(47) - 0.045, 2.2, 3.5, Math.PI);
-  reserved.add(key(23, 47)); reserved.add(key(24, 47));
-  addWallPlane(TEX.rugA, tileEdgeX(3) + 0.045, 2.8, tileCenter(0, 10).z, 1.3, 2.5, Math.PI / 2);
-  reserved.add(key(2, 10));
-  addWallPlane(TEX.rugB, tileEdgeX(17) + 0.045, 2.75, tileCenter(0, 26).z, 1.3, 2.5, Math.PI / 2);
-  reserved.add(key(16, 26));
-  addWallPlane(TEX.rugA, tileCenter(31, 0).x, 2.85, tileEdgeZ(3) + 0.045, 1.3, 2.5, 0);
-  reserved.add(key(31, 2));
-  addWallPlane(TEX.rugB, tileCenter(39, 0).x, 2.95, tileEdgeZ(5) + 0.045, 1.35, 2.6, 0);
-  reserved.add(key(39, 4));
-  addWallPlane(TEX.rugB, tileEdgeX(46) - 0.045, 2.75, tileCenter(0, 10).z, 1.25, 2.4, -Math.PI / 2);
-  reserved.add(key(46, 10));
+  addWallPlane(TEX.signA, tileEdgeX(39) + 0.045, 3.05, tileCenter(0, 13).z, 2.8, 2.8, Math.PI / 2);
+  reserved.add(key(38, 13));
+  addWallPlane(TEX.signB, tileEdgeX(19) - 0.045, 3.05, tileCenter(0, 13).z, 2.8, 2.8, -Math.PI / 2);
+  reserved.add(key(19, 13));
+  addWallPlane(TEX.bannerCT, 0, 3.15, tileEdgeZ(6) + 0.045, 2.2, 3.5, 0);
+  reserved.add(key(27, 5)); reserved.add(key(28, 5));
+  addWallPlane(TEX.bannerT, 0, 3.15, tileEdgeZ(51) - 0.045, 2.2, 3.5, Math.PI);
+  reserved.add(key(27, 51)); reserved.add(key(28, 51));
+  addWallPlane(TEX.rugA, tileEdgeX(7) + 0.045, 2.8, tileCenter(0, 14).z, 1.3, 2.5, Math.PI / 2);
+  reserved.add(key(6, 14));
+  addWallPlane(TEX.rugB, tileEdgeX(21) + 0.045, 2.75, tileCenter(0, 30).z, 1.3, 2.5, Math.PI / 2);
+  reserved.add(key(20, 30));
+  addWallPlane(TEX.rugA, tileCenter(35, 0).x, 2.85, tileEdgeZ(7) + 0.045, 1.3, 2.5, 0);
+  reserved.add(key(35, 6));
+  addWallPlane(TEX.rugB, tileCenter(43, 0).x, 2.95, tileEdgeZ(9) + 0.045, 1.35, 2.6, 0);
+  reserved.add(key(43, 8));
+  addWallPlane(TEX.rugB, tileEdgeX(50) - 0.045, 2.75, tileCenter(0, 14).z, 1.25, 2.4, -Math.PI / 2);
+  reserved.add(key(50, 14));
   // central mid divider (blocks the spawn-to-spawn sightline): hang rugs on both faces
-  addWallPlane(TEX.rugA, -5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
-  addWallPlane(TEX.rugB, 5.0, 2.7, tileEdgeZ(20) + 0.045, 1.6, 2.8, 0);
-  addWallPlane(TEX.rugB, -5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
-  addWallPlane(TEX.rugA, 5.0, 2.7, tileEdgeZ(18) - 0.045, 1.6, 2.8, Math.PI);
-  reserved.add(key(23, 19)); reserved.add(key(24, 19)); reserved.add(key(23, 18)); reserved.add(key(24, 18));
+  addWallPlane(TEX.rugA, -5.0, 2.7, tileEdgeZ(24) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, 5.0, 2.7, tileEdgeZ(24) + 0.045, 1.6, 2.8, 0);
+  addWallPlane(TEX.rugB, -5.0, 2.7, tileEdgeZ(22) - 0.045, 1.6, 2.8, Math.PI);
+  addWallPlane(TEX.rugA, 5.0, 2.7, tileEdgeZ(22) - 0.045, 1.6, 2.8, Math.PI);
+  reserved.add(key(27, 23)); reserved.add(key(28, 23)); reserved.add(key(27, 22)); reserved.add(key(28, 22));
+  // ---- V0.0.2.0 new districts: banners & rugs ----
+  addWallPlane(TEX.bannerCT, 0, 3.2, tileEdgeZ(1) + 0.045, 2.6, 3.8, 0);              // CT 北庭院入口
+  reserved.add(key(27, 0)); reserved.add(key(28, 0));
+  addWallPlane(TEX.rugB, tileCenter(52, 0).x, 2.8, tileEdgeZ(46) - 0.045, 1.6, 2.8, Math.PI);   // A 侧庭院南墙
+  reserved.add(key(52, 46));
+  addWallPlane(TEX.rugA, tileCenter(27, 0).x, 2.9, tileEdgeZ(55) - 0.045, 2.2, 3.0, Math.PI);   // T 南巷南墙
+  reserved.add(key(27, 55)); reserved.add(key(28, 55));
+  addWallPlane(TEX.rugB, tileEdgeX(2) + 0.045, 2.7, tileCenter(0, 39).z, 1.5, 2.7, Math.PI / 2); // B 后巷西墙
+  reserved.add(key(1, 39));
 
   // windows
   const winMats = [
@@ -1146,6 +1224,11 @@ function buildWorld() {
   addPalm(-60, -4, 13.2, 1.4);
   addPalm(60, 6, 14.2, 1.5);
   addPalm(-8, -58, 14.0, 1.45);
+  addPalm(63, 44, 15.2, 1.5);
+  addPalm(-63, -46, 14.6, 1.48);
+  addPalm(44, 62, 15.5, 1.52);
+  addPalm(-46, 62, 14.2, 1.45);
+  addPalm(63, -50, 14.8, 1.5);
 
   addSkyline();
   addSkyAndLights();
@@ -1199,13 +1282,20 @@ function buildMinimapBase() {
   }
   ctx.font = `700 ${Math.floor(cell * 0.86)}px Consolas, monospace`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(110,210,255,.82)'; ctx.fillText('CT SPAWN', (23.5) * cell, 5.6 * cell);
-  ctx.fillStyle = 'rgba(255,154,92,.82)'; ctx.fillText('T SPAWN', (23.5) * cell, 44.4 * cell);
+  ctx.fillStyle = 'rgba(110,210,255,.82)'; ctx.fillText('CT SPAWN', (27.5) * cell, 9.6 * cell);
+  ctx.fillStyle = 'rgba(255,154,92,.82)'; ctx.fillText('T SPAWN', (27.5) * cell, 48.4 * cell);
   ctx.fillStyle = 'rgba(255,255,255,.4)';
   ctx.font = `700 ${Math.floor(cell * 0.62)}px Consolas, monospace`;
-  ctx.fillText('MARKET', 24 * cell, 25.3 * cell);
-  ctx.save(); ctx.translate(37.2 * cell, 27.0 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('A LONG', 0, 0); ctx.restore();
-  ctx.save(); ctx.translate(5.4 * cell, 32.0 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('B TUNNELS', 0, 0); ctx.restore();
+  ctx.fillText('MARKET', 28 * cell, 29.3 * cell);
+  ctx.save(); ctx.translate(41.3 * cell, 31.0 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('A LONG', 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(9.5 * cell, 36.0 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('B TUNNELS', 0, 0); ctx.restore();
+  // V0.0.2.0 new districts
+  ctx.fillStyle = 'rgba(110,210,255,.5)';
+  ctx.fillText('CT YARD', 31.5 * cell, 3.4 * cell);
+  ctx.fillStyle = 'rgba(255,255,255,.36)';
+  ctx.fillText('S LANE', 27 * cell, 52.3 * cell);
+  ctx.save(); ctx.translate(52.8 * cell, 36.5 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('A YARD', 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(3.6 * cell, 38.5 * cell); ctx.rotate(-Math.PI / 2); ctx.fillText('B ALLEY', 0, 0); ctx.restore();
   ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, S - 2, S - 2);
   minimapBase = cvs;
 }

@@ -4,8 +4,8 @@
 'use strict';
 
 const TILE = 2;
-const GW = 48;
-const GH = 48;
+const GW = 56;
+const GH = 56;
 const HALF_W = GW / 2;
 const HALF_H = GH / 2;
 const WALL_H = 5.4;
@@ -19,6 +19,9 @@ const OT_MONEY = 10000;     // starting money for every overtime
 const BUY_DURATION = 12;
 const LIVE_DURATION = 115;
 const BOMB_TIMER = 40;
+const C4_BLAST_LETHAL = 11;     // metres: everyone inside this radius dies when the C4 goes off
+const C4_BLAST_MAX = 30;        // metres: outer limit of the falloff zone
+const C4_BLAST_DAMAGE = 140;    // damage at the edge of the lethal radius (falls off toward C4_BLAST_MAX)
 const DEFUSE_TIME = 5.0;
 const PLANT_TIME = 3.2;
 const MAX_MONEY = 16000;
@@ -70,7 +73,7 @@ const WEAPON_ICON = {
   ump45: 'smg', mp9: 'smg', mp5sd: 'smgSilenced', p90: 'smgBullpup', mac10: 'smgCompact',
   famas: 'rifle', galil: 'rifle', ak47: 'rifle', m4a4: 'rifle', m4a1s: 'rifleSilenced',
   aug: 'rifleScope', sg553: 'rifleScope', ssg08: 'sniperLight', awp: 'sniper', mag7: 'shotgun',
-  he: 'he', flash: 'flash', smoke: 'smoke'
+  he: 'he', flash: 'flash', smoke: 'smoke', molotov: 'molotov'
 };
 function weaponIconSvg(id) {
   const key = WEAPON_ICON[id];
@@ -291,9 +294,10 @@ const BUY_SECTIONS_CT = [
   },
   {
     title: '投掷物', items: [
-      { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
+      { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '大范围爆炸 · 4 米内致命 · 10 米衰减' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' },
+      { id: 'molotov', name: '燃烧瓶', en: 'MOLOTOV', price: 400, type: 'nade', icon: 'molotov', desc: '落地碎裂燃起 7 秒火焰 · 封锁区域 / 逼拆' }
     ]
   }
 ];
@@ -340,9 +344,10 @@ const BUY_SECTIONS_T = [
   },
   {
     title: '投掷物', items: [
-      { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '范围爆炸伤害 · 适合清理死角' },
+      { id: 'he', name: '高爆手雷', en: 'HE GRENADE', price: 300, type: 'nade', icon: 'he', desc: '大范围爆炸 · 4 米内致命 · 10 米衰减' },
       { id: 'flash', name: '闪光弹', en: 'FLASHBANG', price: 200, type: 'nade', icon: 'flash', desc: '致盲视野内的敌人 · 持续数秒' },
-      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' }
+      { id: 'smoke', name: '烟雾弹', en: 'SMOKE GRENADE', price: 300, type: 'nade', icon: 'smoke', desc: '制造 12 秒浓烟 · 完全阻挡玩家与 AI 视线' },
+      { id: 'molotov', name: '燃烧瓶', en: 'MOLOTOV', price: 400, type: 'nade', icon: 'molotov', desc: '落地碎裂燃起 7 秒火焰 · 封锁区域 / 逼拆' }
     ]
   }
 ];
@@ -351,8 +356,10 @@ const SIDE_BUY_SECTIONS = { CT: BUY_SECTIONS_CT, T: BUY_SECTIONS_T };
 const BUY_SECTIONS = BUY_SECTIONS_CT;
 function getBuySections(team) { return SIDE_BUY_SECTIONS[team] || BUY_SECTIONS_CT; }
 
+const NADE_CAPS = { he: 1, flash: 2, smoke: 1, molotov: 1 };   // max carried per type (buy / pickup / AI looting)
 const NADES = {
-  he: { id: 'he', name: '高爆手雷', short: '高爆', key: '4', slot: 'he', kind: 'grenade', speed: 1.04, desc: '投掷物 · 左键投掷 · 范围爆炸' },
+  he: { id: 'he', name: '高爆手雷', short: '高爆', key: '4', slot: 'he', kind: 'grenade', speed: 1.04, desc: '投掷物 · 左键投掷 · 4 米内致命 · 10 米范围衰减' },
+  molotov: { id: 'molotov', name: '燃烧瓶', short: '燃烧', key: '7', slot: 'molotov', kind: 'grenade', speed: 1.03, desc: '投掷物 · 左键投掷 · 落地燃起 7 秒火墙封锁区域' },
   flash: { id: 'flash', name: '闪光弹', short: '闪光', key: '5', slot: 'flash', kind: 'grenade', speed: 1.06, desc: '投掷物 · 左键投掷 · 致盲敌人' },
   smoke: { id: 'smoke', name: '烟雾弹', short: '烟雾', key: '6', slot: 'smoke', kind: 'grenade', speed: 1.04, desc: '投掷物 · 左键投掷 · 遮蔽视线' }
 };
@@ -408,7 +415,8 @@ const ICONS = {
   shotgun: '<svg viewBox="0 0 120 40"><rect x="28" y="12" width="42" height="10" rx="1"/><rect x="70" y="13" width="42" height="5" rx="2"/><rect x="78" y="19" width="34" height="4" rx="2"/><rect x="78" y="23" width="22" height="5" rx="2"/><rect x="8" y="12" width="22" height="12" rx="2"/><path d="M36 22h9l7 14H41z"/><rect x="52" y="15" width="10" height="3" opacity=".5"/><rect x="37" y="9" width="3" height="3"/></svg>',
   he: '<svg viewBox="0 0 120 40"><rect x="44" y="11" width="32" height="25" rx="11"/><rect x="52" y="5" width="16" height="8" rx="1"/><rect x="56" y="2" width="8" height="4" rx="1"/><path d="M67 6c7 0 10 4 12 9l-3 1c-2-4-4-6-9-6z" opacity=".75"/><rect x="46" y="19" width="28" height="3" opacity=".35"/></svg>',
   flash: '<svg viewBox="0 0 120 40"><rect x="45" y="9" width="30" height="27" rx="3"/><rect x="52" y="4" width="16" height="6" rx="1"/><rect x="48" y="14" width="24" height="4" opacity=".4"/><rect x="48" y="26" width="24" height="4" opacity=".4"/><circle cx="60" cy="22" r="3" opacity=".5"/></svg>',
-  smoke: '<svg viewBox="0 0 120 40"><rect x="43" y="10" width="34" height="26" rx="3"/><rect x="51" y="5" width="18" height="6" rx="1"/><rect x="47" y="15" width="26" height="5" opacity=".45"/><rect x="47" y="25" width="26" height="3" opacity=".3"/><path d="M80 12c5 0 8 3 8 7s-3 7-8 7v-3c3 0 5-1.5 5-4s-2-4-5-4z" opacity=".5"/></svg>'
+  smoke: '<svg viewBox="0 0 120 40"><rect x="43" y="10" width="34" height="26" rx="3"/><rect x="51" y="5" width="18" height="6" rx="1"/><rect x="47" y="15" width="26" height="5" opacity=".45"/><rect x="47" y="25" width="26" height="3" opacity=".3"/><path d="M80 12c5 0 8 3 8 7s-3 7-8 7v-3c3 0 5-1.5 5-4s-2-4-5-4z" opacity=".5"/></svg>',
+  molotov: '<svg viewBox="0 0 120 40"><path d="M58 16h22c2 0 3 2 3 4v15c0 4-3 6-7 6H62c-4 0-7-2-7-6V20c0-2 1-4 3-4z"/><rect x="62" y="10" width="14" height="6" rx="1"/><path d="M65 11c0-4 3-7 8-8 3 0 4 2 5 4-3 0-5 1-6 4z" opacity=".85"/><rect x="58" y="23" width="22" height="3" opacity=".35"/><path d="M83 22c3 2 4 5 3 9-3-1-5-3-5-6 0 0 1-2 2-3z" opacity=".6"/></svg>'
 };
 
 /* ---------------- Game global state ---------------- */
@@ -447,6 +455,8 @@ const G = {
   roundIntroT: 0,
   hint: '',
   spectateIdx: 0,
+  spectateFP: false,       // spectate teammates in first person (V toggles)
+  exploding: false,        // set while the C4 blast is dealing damage (round-end checks are suppressed)
   debugFast: false,
   ctRotateSite: null,
   ctRotateT: 0,

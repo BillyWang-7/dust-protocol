@@ -99,8 +99,8 @@
           <svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>
         </div>
         <div class="vital-main">
-          <div class="vital-head"><span class="vital-label">生命</span><span class="vital-num" id="hpVal">100</span></div>
-          <div class="vital-bar"><i id="hpFill"></i></div>
+          <div class="vital-head"><span class="vital-label">生命</span><span class="hp-delta" id="hpDelta"></span><span class="vital-num" id="hpVal">100</span></div>
+          <div class="vital-bar"><i id="hpGhost"></i><i id="hpFill"></i></div>
         </div>
         <div class="vital-sep"></div>
         <div class="vital-icon armor">
@@ -175,12 +175,12 @@
         <div class="eyebrow"><i></i> TACTICAL 5V5 · BOMB DEFUSAL</div>
         <h1 class="title"><span class="title-dust">DUST</span><span class="title-proto">PROTOCOL</span></h1>
         <div class="cn-title">沙城协议 <span>爆破行动</span></div>
-        <p class="menu-desc">黄沙掩埋了旧城，也掩埋了秘密。你将以反恐精英身份加入 5v5 爆破行动，在 96 米见方的沙城战区中阻止 C4 在 A / B 点引爆；上半场 8 回合结束后自动换边，改打恐怖分子，携带 C4 攻入爆破点并守住 40 秒。先取 9 分者获胜。</p>
+        <p class="menu-desc">黄沙掩埋了旧城，也掩埋了秘密。你将以反恐精英身份加入 5v5 爆破行动，在 112 米见方的沙城战区（56×56 格 · 四大新街区）中阻止 C4 在 A / B 点引爆；上半场 8 回合结束后自动换边，改打恐怖分子，携带 C4 攻入爆破点并守住 40 秒。先取 9 分者获胜。</p>
         <div class="menu-stats">
           <div><b>5 v 5</b><span>战术爆破 · CT / T 双阵营</span></div>
           <div><b>先胜 9 回合</b><span>MR17 · 8 回合换边</span></div>
           <div><b>20 种枪械</b><span>+ 3 种投掷物 · 护甲</span></div>
-          <div><b>A / B 双爆破点</b><span>96m 沙城 · 集市广场</span></div>
+          <div><b>A / B 双爆破点</b><span>112m 沙城 · 四个新街区</span></div>
         </div>
         <div class="menu-actions">
           <button id="btnStart" class="btn-primary"><span>开始行动</span><i>›</i></button>
@@ -211,7 +211,7 @@
           <div><kbd>B</kbd><span>购买装备</span></div>
           <div><kbd>E</kbd><span>拆弹 / 安放 / 拾取</span></div>
           <div><kbd>G</kbd><span>丢枪</span><kbd>X</kbd><span>切换拾取物</span></div>
-          <div><kbd>1</kbd>–<kbd>6</kbd><span>切换武器 / 投掷物</span></div>
+          <div><kbd>1</kbd>–<kbd>7</kbd><span>切换武器 / 投掷物</span></div>
           <div><kbd>Shift</kbd><span>静步</span><kbd>Ctrl</kbd><span>下蹲</span></div>
           <div><kbd>Space</kbd><span>跳跃</span><kbd>Tab</kbd><span>战绩</span><kbd>Esc</kbd><span>暂停</span></div>
         </div>
@@ -222,7 +222,7 @@
           <div class="brief-radar"><canvas id="menuRadar" width="520" height="520"></canvas><span class="radar-n">N</span></div>
           <div class="brief-objective">
             <div class="obj-title">CT 守点 · T 攻坚 · 半场换边</div>
-            <p>上半夜你担任 <b class="amber">反恐精英</b>：守住 A / B 点，拆除 C4。8 回合后换边为 <b class="amber">恐怖分子</b>：在 A / B 点安放 C4 并守到引爆。阵亡敌人的武器与投掷物可以按 <b class="amber">E</b> 拾取。</p>
+            <p>上半场你担任 <b class="amber">反恐精英</b>：守住 A / B 点，拆除 C4。8 回合后换边为 <b class="amber">恐怖分子</b>：在 A / B 点安放 C4 并守到引爆；8:8 进入 <b class="amber">MR3 加时赛</b>。阵亡敌人的武器与投掷物可按 <b class="amber">E</b> 拾取。</p>
           </div>
           <div class="brief-tips">
             <span><i class="dot ct"></i> 同色点：队友</span>

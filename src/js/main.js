@@ -20,7 +20,7 @@ function initRenderer() {
   renderer.setClearColor(0x0a0c0f, 1);
 
   scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xe6c79d, 0.0058);
+  scene.fog = new THREE.FogExp2(0xe6c79d, 0.0047);
   camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.05, 760);
   camera.position.set(30, 17.5, 36);
 
@@ -41,11 +41,11 @@ function initRenderer() {
 }
 
 function updateMenuCamera() {
-  const t = G.menuT * 0.032 + 0.95;
-  const rad = 45;
+  const t = G.menuT * 0.030 + 0.95;
+  const rad = 57;
   const cx = 2 + Math.cos(t) * rad;
   const cz = 2 + Math.sin(t) * rad;
-  const cy = 17.2 + Math.sin(G.menuT * 0.09) * 1.7;
+  const cy = 22.5 + Math.sin(G.menuT * 0.09) * 2.0;
   camera.position.set(cx, cy, cz);
   camera.lookAt(1.5, 1.2, -2.5);
   if (Math.abs(camera.fov - 52) > 0.01) { camera.fov = 52; camera.updateProjectionMatrix(); }
@@ -58,14 +58,17 @@ function stepSim(dt) {
   if (G.state !== 'playing') return;
   if (G.phase === 'roundEnd') {
     updatePlayer(dt);
+    if (player.alive) handleShooting();
     updateProjectiles(dt);
     updateSmokes(dt);
+    updateFires(dt);
     updateBots(dt);
     updateSpotted();
     updateFx(dt);
     updateDust(dt, camera.position);
     G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
     updateSmokeOcclusion();
+    input.firePressed = false;
     return;
   }
   if (player.alive) {
@@ -77,6 +80,7 @@ function stepSim(dt) {
   }
   updateProjectiles(dt);
   updateSmokes(dt);
+  updateFires(dt);
   updateBots(dt);
   updateSpotted();
   updateFx(dt);
@@ -90,7 +94,8 @@ function renderScene() {
   if (!renderer) return;
   renderer.clear();
   renderer.render(scene, camera);
-  if (G.state === 'playing' && !G.paused && !G.buyOpen && player && player.alive && !player.scoped) {
+  if (G.state === 'playing' && !G.paused && !G.buyOpen && player &&
+      ((player.alive && !player.scoped) || (!player.alive && G.spectateFP))) {
     renderer.clearDepth();
     renderer.render(vmScene, vmCamera);
   }
@@ -163,6 +168,8 @@ function setupDebugApi() {
     dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
     groundHeightAt, launchGrenade, throwParamsFromCamera, botLobPlan, handleShooting, updatePlayer,
     spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, get smokes() { return smokes; },
+    igniteFire, updateFires, clearFires, fireAt, get fires() { return fires; },
+    C4_BLAST_LETHAL, C4_BLAST_MAX, C4_BLAST_DAMAGE, removePickupFromWorld, botFindLoot, botTakeLoot, collectAssists, detonateNade,
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
@@ -197,7 +204,7 @@ function setupDebugApi() {
           switchSlot(wd.slot, true);
         }
         if (armor) { player.armor = 100; player.helmet = !!helmet; }
-        player.inv.nades = { he: nades[0], flash: nades[1], smoke: nades[2] };
+        player.inv.nades = { he: nades[0], flash: nades[1], smoke: nades[2], molotov: nades[3] || 0 };
       },
       forcePlant(site = 'A') {
         G.tSite = site;

@@ -34,7 +34,7 @@ function resetLoadoutAfterDeath() {
   const pistol = defaultPistol(player.team);
   player.inv.primary = null;
   player.inv.secondary = pistol;
-  player.inv.nades = { he: 0, flash: 0, smoke: 0 };
+  player.inv.nades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
   player.armor = 0; player.helmet = false;
   player.ammo = {};
   initAmmo(pistol);
@@ -47,7 +47,7 @@ function slotValid(slot) {
     case 'primary': return !!player.inv.primary;
     case 'secondary': return !!player.inv.secondary;
     case 'knife': return true;
-    case 'he': case 'flash': case 'smoke': return player.inv.nades[slot] > 0;
+    case 'he': case 'flash': case 'smoke': case 'molotov': return player.inv.nades[slot] > 0;
   }
   return false;
 }
@@ -56,7 +56,7 @@ function slotDef(slot = player.slot) {
     case 'primary': return player.inv.primary ? WEAPONS[player.inv.primary] : null;
     case 'secondary': return player.inv.secondary ? WEAPONS[player.inv.secondary] : null;
     case 'knife': return WEAPONS.knife;
-    case 'he': case 'flash': case 'smoke': return NADES[slot];
+    case 'he': case 'flash': case 'smoke': case 'molotov': return NADES[slot];
   }
   return null;
 }
@@ -80,7 +80,7 @@ function initPlayer() {
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0,
     onGround: true, crouchK: 0, eye: EYE_STAND,
     health: 100, armor: 0, helmet: false, alive: true, money: 800, kills: 0, deaths: 0, assists: 0, teamKills: 0,
-    inv: { primary: null, secondary: 'usp', nades: { he: 0, flash: 0, smoke: 0 } },
+    inv: { primary: null, secondary: 'usp', nades: { he: 0, flash: 0, smoke: 0, molotov: 0 } },
     ammo: {}, slot: 'secondary', lastGunSlot: 'secondary',
     nextFire: 0, reloading: false, reloadT: 0, reloadDur: 0, reloadStage: 0, autoReloadAt: 0,
     drawT: 0, drawDur: 0, scoped: false,
@@ -205,7 +205,7 @@ function setScoped(on) {
   if (!d || !d.scope) return;
   if (on) {
     // cannot raise the scope mid-reload, while the gun is still coming up, or while planting
-    if (player.reloading || player.planting || player.drawT > 0.05 || G.phase === 'buy' || G.phase === 'roundEnd') return;
+    if (player.reloading || player.planting || player.drawT > 0.05 || G.phase === 'buy') return;
   }
   player.scoped = on;
   if (on) player.scopeFov = d.scopeFov || 22;
@@ -363,7 +363,13 @@ function fireGun() {
         endPoint = hitPoint;
         traveled += bHit.t;
         const falloff = traveled <= def.falloffStart ? 1 : clamp(1 - (traveled - def.falloffStart) / (def.falloffEnd - def.falloffStart) * (1 - fmin), fmin, 1);
-        const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id);
+        const flags = {
+          wallbang: pens > 0,
+          smokeKill: smokes.length > 0 && smokeBlocksSeg(origin.x, origin.z, bHit.bot.pos.x, bHit.bot.pos.z),
+          blindKill: G.time < (bHit.bot.flashUntil || 0),
+          blindShooter: G.flashTimer > 0.35
+        };
+        const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
         if (bHit.bot.armor > 0 && bHit.zone !== 'legs' && res.dmg > 0) {
@@ -480,18 +486,20 @@ function knifeAttack() {
 const projGeo = {
   he: new THREE.SphereGeometry(0.085, 10, 8),
   flash: new THREE.CylinderGeometry(0.055, 0.055, 0.15, 10),
-  smoke: new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10)
+  smoke: new THREE.CylinderGeometry(0.06, 0.06, 0.16, 10),
+  molotov: new THREE.CylinderGeometry(0.058, 0.072, 0.2, 10)
 };
 function makeProjMat(type) {
   if (type === 'he') return new THREE.MeshStandardMaterial({ color: 0x4f5a3c, roughness: 0.7, metalness: 0.2 });
   if (type === 'flash') return new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.4, metalness: 0.7 });
+  if (type === 'molotov') return new THREE.MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.35, metalness: 0.1, emissive: 0x3a1a05, emissiveIntensity: 0.7 });
   return new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6, metalness: 0.4 });
 }
 function launchGrenade(owner, type, pos, vel) {
   const mesh = new THREE.Mesh(projGeo[type], makeProjMat(type));
   mesh.position.copy(pos); mesh.castShadow = true;
   scene.add(mesh);
-  projectiles.push({ type, pos: pos.clone(), vel: vel.clone(), t: 0, fuse: type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : 1.6), mesh, owner, spin: rand(4, 10), bounced: 0 });
+  projectiles.push({ type, pos: pos.clone(), vel: vel.clone(), t: 0, fuse: type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : (type === 'molotov' ? 2.8 : 1.6)), mesh, owner, spin: rand(4, 10), bounced: 0 });
 }
 
 // Launch origin & velocity of a player grenade — shared by throwNade() and the trajectory preview.
@@ -532,14 +540,14 @@ function updateTrajPreview() {
   if (!trajReady) initTrajPreview();
   const slot = player.slot;
   const show = !!G.traj && player.alive && G.state === 'playing' && !G.paused && !G.buyOpen &&
-    (G.phase === 'live' || G.phase === 'planted') && (slot === 'he' || slot === 'flash' || slot === 'smoke') &&
+    (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') && (slot === 'he' || slot === 'flash' || slot === 'smoke' || slot === 'molotov') &&
     player.inv.nades[slot] > 0 && player.drawT <= 0.05 && !player.scoped;
   if (!show) { hideTrajPreview(); return; }
   const tp = throwParamsFromCamera();
   let x = tp.pos.x, y = tp.pos.y, z = tp.pos.z, vx = tp.vel.x, vy = tp.vel.y, vz = tp.vel.z;
   const dt = 0.028, g = 13.5;
   let dot = 0;
-  const color = slot === 'he' ? 0xffb066 : (slot === 'flash' ? 0xd8ecff : 0xd7dde3);
+  const color = slot === 'he' ? 0xffb066 : (slot === 'flash' ? 0xd8ecff : (slot === 'molotov' ? 0xff8a3c : 0xd7dde3));
   for (let i = 0; i < 90 && dot < trajDots.length; i++) {
     vy -= g * dt; x += vx * dt; y += vy * dt; z += vz * dt;
     const surface = groundHeightAt(x, z) + 0.1;
@@ -566,7 +574,7 @@ function updateTrajPreview() {
 
 function throwNade() {
   const type = player.slot;
-  if (!['he', 'flash', 'smoke'].includes(type)) return;
+  if (!['he', 'flash', 'smoke', 'molotov'].includes(type)) return;
   if (player.inv.nades[type] <= 0) return;
   if (player.defusing || player.planting) return;
   player.inv.nades[type]--;
@@ -578,7 +586,7 @@ function throwNade() {
   launchGrenade(player, type, tp.pos, tp.vel);
   hideTrajPreview();
   later(0.3, () => {
-    if (player.alive && (player.slot === 'he' || player.slot === 'flash' || player.slot === 'smoke') && player.inv.nades[player.slot] <= 0) {
+    if (player.alive && (player.slot === 'he' || player.slot === 'flash' || player.slot === 'smoke' || player.slot === 'molotov') && player.inv.nades[player.slot] <= 0) {
       switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true);
     }
   });
@@ -593,6 +601,13 @@ function updateProjectiles(dt) {
     // bounce / rest on whatever surface is below: floor, crate top, stall roof or fountain rim
     const support = groundHeightAt(nx, nz) + 0.09;
     if (ny < support) {
+      if (p.type === 'molotov') {
+        // the bottle shatters on impact and sets the ground ablaze
+        scene.remove(p.mesh);
+        projectiles.splice(i, 1);
+        igniteFire(new THREE.Vector3(nx, 0.05, nz), p.owner);
+        continue;
+      }
       if (p.vel.y < -1.6) {
         Sound.grenadeBounce(clamp(1 / (1 + p.pos.distanceTo(camera.position) * 0.12), 0.1, 1));
         p.vel.y *= -0.42; p.vel.x *= 0.72; p.vel.z *= 0.72; p.bounced++;
@@ -629,10 +644,11 @@ function detonateNade(p) {
       if (!t.alive) continue;
       if (p.owner && p.owner.isBot && t !== player && t.team === p.owner.team) continue; // bot grenades don't team-kill
       const d = Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z);
-      if (d > 9.5) continue;
+      if (d > 10.0) continue;
       if (!losClear(pos.x, pos.z, t.pos.x, t.pos.z, true)) continue;
-      let raw = 105 * Math.pow(1 - d / 9.5, 1.15) + 6;
-      if (t === player) raw *= 0.72;
+      // V0.0.2.0: a HE that lands next to you is lethal — ~4 m kill zone (3.5 m vs kevlar), heavy wounds out to 6 m, chip damage to 10 m
+      let raw = 430 * Math.pow(Math.max(0, 1 - d / 10.0), 1.55) + 6;
+      if (t === player) raw *= 0.82;
       applyDamage(t, raw, 'body', p.owner, 'he');
     }
   } else if (p.type === 'flash') {
@@ -668,10 +684,84 @@ function detonateNade(p) {
       if (p.owner && p.owner.isBot && b.team === p.owner.team) continue; // bot flash doesn't blind its own squad
       applyFlash(b, false);
     }
+  } else if (p.type === 'molotov') {
+    igniteFire(pos, p.owner);
   } else {
     spawnSmoke(pos);
     Sound._noise({ type: 'highpass', freq: 2200, vol: 0.22, dur: 1.1, attack: 0.05, pan });
   }
+}
+
+/* ---------------- incendiary fire zones (molotov) ---------------- */
+const fires = [];
+function igniteFire(pos, owner) {
+  let x = pos.x, z = pos.z;
+  if (isBlockedAt(x, z)) { const wt = worldToTile(x, z); const t = nearestFloorTile(wt.c, wt.r); const c = tileCenter(t.c, t.r); x = c.x; z = c.z; }
+  const f = { pos: new THREE.Vector3(x, 0.02, z), t: 0, dur: 7.0, radius: 2.6, tickT: 0.1, owner: owner || null, group: new THREE.Group(), sprites: [], light: null, scorch: null };
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(2.5, 22), new THREE.MeshBasicMaterial({ color: 0x1c130d, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  scorch.rotation.x = -Math.PI / 2; scorch.position.set(x, 0.035, z);
+  f.group.add(scorch); f.scorch = scorch;
+  for (let i = 0; i < 16; i++) {
+    const a = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * 2.15;
+    const mat = new THREE.SpriteMaterial({ map: TEX.glow, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, color: i % 3 === 0 ? 0xffd36a : (i % 3 === 1 ? 0xff8a2e : 0xff5a1f) });
+    const spr = new THREE.Sprite(mat);
+    spr.userData = { bx: Math.cos(a) * rr, bz: Math.sin(a) * rr, baseY: 0.25 + Math.random() * 0.35, w: rand(0.9, 1.7), h: rand(1.0, 2.0), ph: rand(0, 6.28), sp: rand(0.6, 1.5), op: rand(0.55, 0.85) };
+    spr.position.set(x + spr.userData.bx, 0.6, z + spr.userData.bz);
+    f.group.add(spr); f.sprites.push(spr);
+  }
+  f.light = new THREE.PointLight(0xff8a3c, 0, 14, 2);
+  f.light.position.set(x, 1.2, z);
+  f.group.add(f.light);
+  scene.add(f.group);
+  fires.push(f);
+  Sound.whoosh();
+}
+function fireAt(x, z) {
+  for (let i = 0; i < fires.length; i++) { const f = fires[i]; if (Math.hypot(f.pos.x - x, f.pos.z - z) < f.radius + 0.2) return f; }
+  return null;
+}
+function updateFires(dt) {
+  for (let i = fires.length - 1; i >= 0; i--) {
+    const f = fires[i];
+    f.t += dt;
+    if (f.t >= f.dur) {
+      scene.remove(f.group);
+      for (const s of f.sprites) s.material.dispose();
+      f.scorch.material.dispose(); f.scorch.geometry.dispose();
+      fires.splice(i, 1);
+      continue;
+    }
+    const grow = Math.min(1, f.t / 0.45), fade = Math.min(1, (f.dur - f.t) / 0.9);
+    for (const s of f.sprites) {
+      const u = s.userData;
+      const k = 0.8 + 0.2 * Math.sin(G.time * (6 + u.sp * 4) + u.ph);
+      s.scale.set(u.w * grow * k, u.h * grow * k, 1);
+      s.position.set(f.pos.x + u.bx + Math.sin(G.time * (2.5 + u.sp) + u.ph) * 0.14, (u.baseY + u.h * 0.35) * grow, f.pos.z + u.bz + Math.cos(G.time * 2.2 + u.ph * 1.3) * 0.12);
+      s.material.opacity = u.op * grow * fade * (0.72 + 0.28 * Math.sin(G.time * (9 + u.sp * 3) + u.ph));
+      s.material.rotation += dt * (0.3 + u.sp * 0.4);
+    }
+    f.scorch.material.opacity = 0.55 * fade;
+    f.light.intensity = (12 + 5 * Math.sin(G.time * 12)) * grow * fade;
+    // burn ticks: fire ignores kevlar (legs zone ≈ 0.75×), ~30 dps → standing in the flames for ~3.3 s is lethal
+    f.tickT -= dt;
+    if (f.tickT <= 0) {
+      f.tickT = 0.3;
+      const targets = [player, ...bots];
+      for (const e of targets) {
+        if (!e.alive) continue;
+        if (f.owner && f.owner.isBot && e !== player && e.team === f.owner.team) continue; // bot molotovs don't burn their own squad
+        const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
+        if (d > f.radius + 0.3) continue;
+        if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
+        if (!losClear(f.pos.x, f.pos.z, e.pos.x, e.pos.z, true)) continue;
+        applyDamage(e, 12, 'legs', f.owner, 'molotov');
+      }
+    }
+  }
+}
+function clearFires() {
+  for (const f of fires) { scene.remove(f.group); for (const s of f.sprites) s.material.dispose(); if (f.scorch) { f.scorch.material.dispose(); f.scorch.geometry.dispose(); } }
+  fires.length = 0;
 }
 
 function spawnSmoke(pos) {
@@ -740,7 +830,7 @@ function updateSmokeOcclusion() {
   for (const b of bots) {
     const m = b.mesh;
     if (!m || !m.tilt) continue;
-    const hidden = any && smokeBlocksSeg(cx, cz, b.pos.x, b.pos.z);
+    const hidden = (any && smokeBlocksSeg(cx, cz, b.pos.x, b.pos.z)) || !!b.specHide;
     if (m.tilt.visible === !hidden) continue;
     m.tilt.visible = !hidden;
     if (hidden) {
@@ -766,7 +856,15 @@ let pickupSeq = 0;
 function clearPickups() {
   for (const p of pickups) if (p.group.parent) p.group.parent.remove(p.group);
   pickups.length = 0;
-  if (player) player.nearPickup = null;
+  if (player) { player.nearPickup = null; player.nearPickupIdx = 0; }
+}
+function removePickupFromWorld(p) {
+  const idx = pickups.indexOf(p);
+  if (idx < 0) return false;
+  if (p.group.parent) p.group.parent.remove(p.group);
+  pickups.splice(idx, 1);
+  if (player && player.nearPickup === p) { player.nearPickup = null; player.nearPickupIdx = 0; }
+  return true;
 }
 
 function spawnPickup(kind, id, pos, opt = {}) {
@@ -793,6 +891,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
     itemMesh = new THREE.Group();
     if (id === 'he') addSphere(itemMesh, VM.green, 0.09, 0, 0, 0, 0.95, 1.15, 0.95, 10);
     else if (id === 'flash') { addCyl(itemMesh, VM.steelDark, 0.055, 0.055, 0.15, 0, 0, 0, 0, 0, 0, 12); addCyl(itemMesh, VM.steel, 0.059, 0.059, 0.03, 0, 0.03, 0, 0, 0, 0, 12); addCyl(itemMesh, VM.dark, 0.03, 0.034, 0.045, 0, 0.11, 0, 0, 0, 0, 10); }
+    else if (id === 'molotov') { addCyl(itemMesh, VM.green, 0.06, 0.072, 0.18, 0, 0, 0, 0, 0, 0, 10); addCyl(itemMesh, VM.tan, 0.03, 0.035, 0.05, 0, 0.11, 0, 0, 0, 0, 8); addCyl(itemMesh, VM.dark, 0.014, 0.02, 0.07, 0, 0.17, 0, 0, 0, 0, 6); }
     else { addCyl(itemMesh, VM.polymer, 0.058, 0.058, 0.16, 0, 0, 0, 0, 0, 0, 12); addCyl(itemMesh, VM.tan, 0.061, 0.061, 0.03, 0, 0.03, 0, 0, 0, 0, 12); addCyl(itemMesh, VM.tan, 0.061, 0.061, 0.02, 0, -0.035, 0, 0, 0, 0, 12); addCyl(itemMesh, VM.steelDark, 0.03, 0.034, 0.045, 0, 0.11, 0, 0, 0, 0, 10); }
     itemMesh.position.set(0, 0.2, 0); itemMesh.rotation.z = 1.15;
     itemMesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -896,7 +995,7 @@ function dropCurrentWeapon() {
     updateHUD(true);
     return true;
   }
-  if (slot === 'he' || slot === 'flash' || slot === 'smoke') {
+  if (slot === 'he' || slot === 'flash' || slot === 'smoke' || slot === 'molotov') {
     if ((player.inv.nades[slot] | 0) <= 0) return false;
     player.inv.nades[slot]--;
     spawnPickup('nade', slot, safeDropPoint(fx, fz), { count: 1, delay: 1.0 });
@@ -917,8 +1016,9 @@ function tryPickupNearby() {
   if (!p || !player.alive) return false;
   if (p.kind === 'nade') {
     const cur = player.inv.nades[p.nadeType] || 0;
-    const add = Math.min(p.count, Math.max(0, 2 - cur));
-    if (add <= 0) { showToast('该投掷物已达携带上限（2）'); Sound.error(); return false; }
+    const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 2;
+    const add = Math.min(p.count, Math.max(0, cap - cur));
+    if (add <= 0) { showToast(`该投掷物已达携带上限（${cap}）`); Sound.error(); return false; }
     player.inv.nades[p.nadeType] = cur + add;
     p.count -= add;
     showToast(`拾取 ${NADES[p.nadeType].name} ×${add}`);
@@ -1300,7 +1400,7 @@ function updateViewModel(dt, speedRatio, ix, walking) {
 
 function handleShooting() {
   if (!player || !player.alive) return;
-  if (G.state !== 'playing' || G.paused || G.buyOpen || G.phase === 'roundEnd' || G.phase === 'buy') return;
+  if (G.state !== 'playing' || G.paused || G.buyOpen || G.phase === 'buy') return;
   if (player.defusing || player.planting) return;
   if (player.drawT > 0.02) return;
   const def = slotDef();
@@ -1316,12 +1416,58 @@ function handleShooting() {
 }
 
 /* ---------------- spectate camera ---------------- */
+// V toggles third / first person. First person shows the teammate's own weapon view (recoil, reload, throw)
+// so you can see what they are doing; both views show their HP / armor / weapon / action in the spectate bar.
+function updateSpectateViewModel(bot, dt) {
+  const id = bot.weapon;
+  const m = VM_MODELS[id];
+  if (!m) { if (view.model) view.model.outer.visible = false; return; }
+  if (view.id !== id || view.model !== m) {
+    if (view.model) view.model.outer.visible = false;
+    view.id = id; view.model = m; view.smValid = false;
+  }
+  m.outer.visible = true;
+  const pos = m.base.clone();
+  const rot = new THREE.Euler(m.baseRot.x, m.baseRot.y, m.baseRot.z);
+  const sp = bot.moving ? clamp(bot.speedNow / 4.2, 0, 1.1) : 0;
+  pos.x += Math.sin(bot.walkT) * 0.0085 * sp;
+  pos.y += -Math.abs(Math.cos(bot.walkT)) * 0.0075 * sp + Math.sin(G.time * 1.4) * 0.0025;
+  const k = bot.gunKick;
+  pos.z += k * 0.062; pos.y += k * 0.012; rot.x += k * 0.11; rot.z += k * 0.02;
+  if (bot.reloading) {
+    const def = WEAPONS[bot.weapon];
+    const pr = clamp(1 - bot.reloadT / ((def && def.reload) || 2.3), 0, 1), sn = Math.sin(Math.PI * pr);
+    pos.y -= sn * 0.17; rot.x -= sn * 0.48; rot.z += sn * 0.34; rot.y += sn * 0.12;
+  }
+  if (bot.throwT > 0) {
+    const sn = Math.sin(Math.PI * clamp(1 - bot.throwT / 0.35, 0, 1));
+    pos.z -= sn * 0.2; pos.y += sn * 0.05; rot.x -= sn * 0.85;
+  }
+  m.outer.position.copy(pos); m.outer.rotation.copy(rot);
+  if (m.flashMesh) m.flashMesh.visible = bot.flashT > 0;
+  if (m.flashSide) m.flashSide.visible = bot.flashT > 0;
+}
+
 function updateSpectate(dt) {
+  for (const b of bots) b.specHide = false;
   const alive = player ? bots.filter(b => b.team === player.team && b.alive) : [];
+  G.spectateBot = null;
   if (alive.length) {
     G.spectateIdx = ((G.spectateIdx % alive.length) + alive.length) % alive.length;
     const b = alive[G.spectateIdx];
+    G.spectateBot = b;
     const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+    if (G.spectateFP) {
+      // first person: sit in the teammate's eyes and show their weapon view
+      b.specHide = true;
+      camera.position.set(b.pos.x + fx * 0.1, 1.62, b.pos.z + fz * 0.1);
+      camera.rotation.y = b.yaw; camera.rotation.x = 0; camera.rotation.z = 0;
+      updateSpectateViewModel(b, dt);
+      const nf = damp(camera.fov, 75, 10, dt);
+      if (Math.abs(nf - camera.fov) > 0.01) { camera.fov = nf; camera.updateProjectionMatrix(); }
+      return;
+    }
+    if (view.model) view.model.outer.visible = false;
     const desired = new THREE.Vector3(b.pos.x - fx * 3.7 + 0.6, 2.55, b.pos.z - fz * 3.7 + 0.4);
     // avoid camera going into walls
     if (isBlockedAt(desired.x, desired.z)) {
@@ -1331,6 +1477,7 @@ function updateSpectate(dt) {
     const look = new THREE.Vector3(b.pos.x + fx * 5.5, 1.25, b.pos.z + fz * 5.5);
     camera.lookAt(look);
   } else {
+    if (view.model) view.model.outer.visible = false;
     const target = (bomb && (bomb.state === 'planted' || bomb.state === 'defused' || bomb.state === 'exploded')) ? bomb.pos : new THREE.Vector3(0, 0, 0);
     const ang = G.time * 0.25;
     const desired = new THREE.Vector3(target.x + Math.cos(ang) * 9, 9.5, target.z + Math.sin(ang) * 9);

@@ -25,7 +25,7 @@ function initUI() {
     'ctScore', 'tScore', 'ctPips', 'tPips', 'roundTimer', 'phaseLabel', 'bombStrip', 'bombStripText', 'bombStripTime', 'bombStripBar',
     'killfeed', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
-    'hpVal', 'hpFill', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'nadeRow', 'slotRow', 'vitals',
+    'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'nadeRow', 'slotRow', 'vitals',
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
     'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
@@ -143,7 +143,13 @@ function addKillfeed(entry) {
   } else {
     el.className = 'kf ' + (entry.killerTeam === CT ? 'ct' : 't') + (entry.me || entry.assist ? ' me' : '');
     const wIco = (entry.weaponId && typeof weaponIconSvg === 'function') ? weaponIconSvg(entry.weaponId) : '';
-    let html = `<span class="k">${entry.killerName}</span><span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
+    let html = `<span class="k">${entry.killerName}</span>`;
+    if (entry.assists && entry.assists.length) html += `<span class="asst">+ ${entry.assists.join(' + ')}</span>`;
+    html += `<span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
+    if (entry.wallbang) html += '<span class="kb">穿墙</span>';
+    if (entry.smokeKill) html += '<span class="sm">穿烟</span>';
+    if (entry.blindKill) html += '<span class="fl">致盲</span>';
+    if (entry.blindShooter) html += '<span class="fl">盲杀</span>';
     if (entry.headshot) html += '<span class="hs">爆头</span>';
     html += `<span class="v">${entry.victimName}</span>`;
     if (entry.reward) html += `<span class="r">+$${entry.reward}</span>`;
@@ -319,12 +325,15 @@ function drawMenuRadar() {
     pts.forEach(([c, r], i) => { const x = (c + 0.5) * cell, y = (r + 0.5) * cell; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
     ctx.stroke(); ctx.setLineDash([]);
   };
-  path([[23, 44], [30, 44], [36, 39], [42, 36], [42, 28], [42, 18], [43, 15], [41, 11], [40, 10]], 'rgba(255,154,92,.42)');
-  path([[23, 44], [23, 39], [23, 28], [23, 21], [23, 18], [28, 18], [34, 18], [35, 14], [37, 11], [40, 10]], 'rgba(255,154,92,.3)');
-  path([[23, 45], [17, 44], [9, 44], [6, 39], [6, 34], [10, 30], [6, 24], [6, 17], [8, 13], [8, 10]], 'rgba(255,154,92,.42)');
-  path([[23, 44], [23, 39], [23, 34], [23, 28], [23, 21], [20, 24], [15, 24], [12, 24], [8, 24], [6, 20], [6, 17], [8, 13], [8, 10]], 'rgba(255,154,92,.3)');
-  path([[23, 5], [31, 5], [36, 6], [37, 11], [40, 10]], 'rgba(110,210,255,.42)');
-  path([[23, 5], [15, 4], [12, 7], [7, 12], [8, 10]], 'rgba(110,210,255,.42)');
+  // T attack routes straight from the AI route table (always in sync with the map)
+  if (typeof T_ROUTES !== 'undefined') {
+    const tCol = ['rgba(255,154,92,.44)', 'rgba(255,154,92,.3)', 'rgba(255,160,110,.3)'];
+    for (const site of ['A', 'B']) T_ROUTES[site].forEach((rt, i) => path(rt, tCol[i % tCol.length]));
+  }
+  // CT rotation lanes: through spawn, the northern courtyard and the two new flank yards
+  path([[27, 10], [27, 4], [37, 4], [39, 13], [44, 13]], 'rgba(110,210,255,.4)');
+  path([[27, 10], [21, 4], [17, 10], [12, 14]], 'rgba(110,210,255,.4)');
+  path([[44, 13], [44, 24], [53, 30], [53, 42], [46, 42]], 'rgba(110,210,255,.26)');
   ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, S - 2, S - 2);
 }
 
@@ -394,6 +403,17 @@ function drawRadar() {
   // bomb
   if (bomb && (bomb.state === 'planted' || bomb.state === 'dropped')) {
     const [bx, by] = toPx(bomb.pos.x, bomb.pos.z);
+    if (bomb.state === 'planted') {
+      // blast radius: red circle = lethal zone, faint outer circle = falloff zone
+      const mPx = S / (GW * TILE);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,75,59,.09)';
+      ctx.strokeStyle = 'rgba(255,75,59,.8)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(bx, by, C4_BLAST_LETHAL * mPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,154,106,.3)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]);
+      ctx.beginPath(); ctx.arc(bx, by, C4_BLAST_MAX * mPx, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     const pulse = 1 + 0.25 * Math.sin(G.time * (bomb.state === 'planted' ? 9 : 4));
     ctx.save();
     ctx.fillStyle = bomb.state === 'planted' ? '#ff4b3b' : '#ffb454';
@@ -509,6 +529,19 @@ function updateHUD(force) {
   const hp = Math.max(0, Math.ceil(player.health));
   setText(UI.hpVal, 'hpVal', String(hp));
   setStyle(UI.hpFill, 'hpFill', 'width', clamp(hp, 0, 100) + '%');
+  // CS2-style damage read-out: the bar snaps to the new value while a pale "ghost" segment lingers where the HP was,
+  // and the lost amount is shown next to the number for a couple of seconds
+  const hudDt = clamp(G.time - (hudCache.hudT === undefined ? G.time : hudCache.hudT), 0, 0.1);
+  hudCache.hudT = G.time;
+  if (hudCache.hpGhost === undefined || hudCache.hpGhost < hp) hudCache.hpGhost = hp;
+  hudCache.hpGhost = damp(hudCache.hpGhost, hp, 3.0, hudDt);
+  if (UI.hpGhost) setStyle(UI.hpGhost, 'hpGhost', 'width', clamp(hudCache.hpGhost, 0, 100).toFixed(1) + '%');
+  const sinceHit = G.time - (player.lastDamageT === undefined ? -10 : player.lastDamageT);
+  if (UI.hpDelta) {
+    setClass(UI.hpDelta, 'hpDelta', 'show', sinceHit < 2.8 && (player.lastDamage || 0) > 0);
+    if (sinceHit < 2.8 && (player.lastDamage || 0) > 0) setText(UI.hpDelta, 'hpDelta', '−' + player.lastDamage);
+  }
+  setClass(UI.vitals, 'vitals', 'hurt', sinceHit < 0.32);
   setClass(UI.hpFill.parentElement, 'hpBar', 'hp-low', hp <= 30);
   const ar = Math.max(0, Math.ceil(player.armor));
   setText(UI.armorVal, 'armorVal', String(ar));
@@ -554,6 +587,7 @@ function updateHUD(force) {
   if (player.inv.nades.he > 0) nadeHtml += `<span class="nade-chip">高爆<b>${player.inv.nades.he}</b></span>`;
   if (player.inv.nades.flash > 0) nadeHtml += `<span class="nade-chip">闪光<b>${player.inv.nades.flash}</b></span>`;
   if (player.inv.nades.smoke > 0) nadeHtml += `<span class="nade-chip">烟雾<b>${player.inv.nades.smoke}</b></span>`;
+  if (player.inv.nades.molotov > 0) nadeHtml += `<span class="nade-chip">燃烧<b>${player.inv.nades.molotov}</b></span>`;
   if (hudCache.nadeHtml !== nadeHtml) { hudCache.nadeHtml = nadeHtml; UI.nadeRow.innerHTML = nadeHtml; }
   // slot row
   const slotData = [
@@ -562,7 +596,8 @@ function updateHUD(force) {
     ['knife', '3', '匕首', true],
     ['he', '4', '高爆', player.inv.nades.he > 0],
     ['flash', '5', '闪光', player.inv.nades.flash > 0],
-    ['smoke', '6', '烟雾', player.inv.nades.smoke > 0]
+    ['smoke', '6', '烟雾', player.inv.nades.smoke > 0],
+    ['molotov', '7', '燃烧', player.inv.nades.molotov > 0]
   ];
   let slotHtml = '';
   for (const [s, k, label, owned] of slotData) {
@@ -598,7 +633,7 @@ function updateHUD(force) {
   if (showPhaseHint) {
     const html = phase === 'buy'
       ? `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`
-      : `回合结束 · 可自由移动与拾取装备 · <b class="roundend-sec">${Math.max(0, Math.ceil((G.roundEndDur || 6) - (G.roundEndT || 0)))}</b> 秒后进入下一回合`;
+      : `回合结束 · 可自由移动、开火与拾取装备（不造成伤害） · <b class="roundend-sec">${Math.max(0, Math.ceil((G.roundEndDur || 6) - (G.roundEndT || 0)))}</b> 秒后进入下一回合`;
     if (hudCache.phaseHintHtml !== html) { hudCache.phaseHintHtml = html; UI.phaseHint.innerHTML = html; }
   }
   // action hint / world progress / spectate
@@ -634,14 +669,28 @@ function updateHUD(force) {
   const showSpec = G.state === 'playing' && !player.alive && phase !== 'roundEnd';
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
   if (showSpec) {
-    const aliveCT = bots.filter(b => b.team === player.team && b.alive);
+    const mates = bots.filter(b => b.team === player.team && b.alive);
     let txt;
-    if (aliveCT.length) {
-      const b = aliveCT[((G.spectateIdx % aliveCT.length) + aliveCT.length) % aliveCT.length];
-      txt = `已阵亡 · 观战 <b>${b.name}</b> · 按 <kbd>空格</kbd> 切换视角`;
+    if (mates.length) {
+      const b = mates[((G.spectateIdx % mates.length) + mates.length) % mates.length];
+      const hp = Math.max(0, Math.round(b.health));
+      const wd = WEAPONS[b.weapon];
+      let act = '架枪守点';
+      if (b.defusing || b.state === 'defuse') act = '拆除炸弹';
+      else if (b.planting || b.state === 'plant') act = '安放 C4';
+      else if (b.throwT > 0) act = '投掷投掷物';
+      else if (b.reloading) act = '换弹中';
+      else if (b.target) act = '交火中';
+      else if (b.state === 'loot') act = '拾取装备';
+      else if (b.moving) act = '移动中';
+      txt = `<div class="spec-top">已阵亡 · 观战 <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · <kbd>空格</kbd> 切换队友 · <kbd>V</kbd> 切换视角</div>` +
+        `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
+        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
     } else txt = '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
+  // spectating in first person shows the teammate's own crosshair
+  setClass(UI.crosshair, 'crosshair', 'dead', !player.alive && !(showSpec && G.spectateFP));
   // overlays
   setStyle(UI.flashOverlay, 'flash', 'opacity', clamp(G.flashTimer / 1.35, 0, 1).toFixed(2));
   setStyle(UI.dmgVignette, 'dmg', 'opacity', clamp(G.dmgFlash * 0.9, 0, 1).toFixed(2));
@@ -967,7 +1016,7 @@ function bindEvents() {
       input.firePressed = true;
     } else if (e.button === 2) {
       const d = curGunDef();
-      if (d && d.scope && (G.phase === 'live' || G.phase === 'planted')) setScoped(!player.scoped);
+      if (d && d.scope && (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd')) setScoped(!player.scoped);
     }
   });
   document.addEventListener('mouseup', (e) => {
@@ -1019,10 +1068,11 @@ function bindEvents() {
     if (e.repeat) return;
     if (!player.alive) {
       if (code === 'Space') { G.spectateIdx++; }
+      else if (code === 'KeyV') { G.spectateFP = !G.spectateFP; }
       return;
     }
     if (code === 'KeyE') { if (player.nearBombDrop) tryPickupBomb(); else tryPickupNearby(); }
-    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted') startReload(); }
+    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') startReload(); }
     else if (code === 'Space') input.jumpQueued = true;
     else if (code === 'Digit1') switchSlot('primary');
     else if (code === 'Digit2') switchSlot('secondary');
@@ -1030,6 +1080,7 @@ function bindEvents() {
     else if (code === 'Digit4') switchSlot('he');
     else if (code === 'Digit5') switchSlot('flash');
     else if (code === 'Digit6') switchSlot('smoke');
+    else if (code === 'Digit7') switchSlot('molotov');
     else if (code === 'KeyG') dropCurrentWeapon();
     else if (code === 'KeyX') cyclePickupTarget();
   });
