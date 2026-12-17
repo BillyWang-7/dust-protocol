@@ -160,7 +160,7 @@ function startRound(first) {
   G.ctRotateSite = ''; G.ctRotateT = 0;
   G.roundStartT = G.time;
   G.tSite = Math.random() < 0.5 ? 'A' : 'B';
-  G.specYaw = null; G.specPitch = 0.22;
+  G.specYaw = null; G.specPitch = 0.22; G.spectateBot = null;
   // player
   if (player.wasDead) resetLoadoutAfterDeath();
   refillAllAmmo();
@@ -1270,7 +1270,6 @@ function botFire(bot, def, dt) {
     if (target.moving) acc *= 0.8;
   }
   if (bot.moving) acc *= 0.55;
-  if (def && def.scope && countAlive(bot.team) <= 2) acc *= 1.12;   // sniper clutching is dangerous
   if (bot.throughSmoke && !losClear(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z)) acc *= 0.45;   // blind fire through a cloud
   acc *= 0.5 + 0.5 * Math.min(1, bot.aimTime / 0.85);
   if (dist > 28) acc *= 0.82;
@@ -1379,20 +1378,29 @@ function botReposition(bot) {
   bot.holdT = rand(3.5, 8.0);
 }
 
-// Clutch weapon judgement: an AWP can stay lethal on a long angle (one shot, one kill), but with enemies close
-// and a dropped rifle nearby, a bot may swap for faster follow-ups. Personality decides — it is not guaranteed.
+// Weapon judgement: keeping a sniper when holding an angle is smart; pushing a close point with one is not.
+// It stays probabilistic — personality decides how eagerly a bot trades the AWP for a nearby rifle.
 function botConsiderClutchWeapon(bot) {
   if (!bot || !bot.alive) return;
   const cur = WEAPONS[bot.weapon];
   bot.clutchSwapWanted = false;
   if (!cur || !cur.scope || (G.phase !== 'live' && G.phase !== 'planted')) return;
   const myAlive = countAlive(bot.team), enemyAlive = countAlive(bot.team === CT ? TT : CT);
-  if (myAlive > 2 && enemyAlive > 2) return;            // not a clutch
-  const threat = bot.target && Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) < 14;
-  const called = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 2.5) &&
-    Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z) < 14;
-  if (!threat && !called) return;                       // long-angle clutch: keep the sniper and take the shot
-  const chance = bot.lootStyle === 'rush' ? 0.72 : (bot.lootStyle === 'awp' ? 0.18 : 0.48);
+  const clutch = myAlive <= 2 || enemyAlive <= 2;
+  if (!clutch) return;                                  // no need to rethink the loadout in a normal round
+  const visible = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) : 99;
+  const called = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 3) &&
+    Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
+  const threat = Math.min(visible, called || 99);
+  // holding an angle / watching a site: keep the AWP, it does what it is good at (one shot, one kill)
+  const holding = !bot.moving && (bot.state === 'hold' || bot.state === 'retake_hold' || bot.state === 'retake_move') && threat > 16;
+  if (holding) return;
+  // close point or mid-round push: a rifle gives faster follow-ups, but it is still a judgement call
+  if (threat > 16) return;
+  const pushing = bot.moving || bot.state === 'move' || bot.state === 'retake_move' || (bomb && bomb.state === 'planted' && bot.team === CT);
+  const close = threat < 10;
+  if (!close && !pushing) return;
+  const chance = (bot.lootStyle === 'rush' ? 0.78 : (bot.lootStyle === 'awp' ? 0.22 : 0.52)) * (close ? 1 : 0.7);
   if (Math.random() < chance) bot.clutchSwapWanted = true;
 }
 

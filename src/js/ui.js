@@ -528,31 +528,37 @@ function updateHUD(force) {
   const pt = player.alive ? player.pos : (bomb && bomb.state === 'planted' ? bomb.pos : player.pos);
   const wt = worldToTile(pt.x, pt.z);
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
-  // vitals
+  // vitals — while spectating, the panel follows the teammate currently being watched
   setText(UI.moneyVal, 'money', player.money.toLocaleString('en-US'));
-  const hp = Math.max(0, Math.ceil(player.health));
+  const mates = bots.filter(b => b.alive && b.team === player.team);
+  const watching = (!player.alive && G.state === 'playing' && phase !== 'roundEnd')
+    ? ((G.spectateBot && G.spectateBot.alive && G.spectateBot.team === player.team) ? G.spectateBot : mates[((G.spectateIdx % mates.length) + mates.length) % mates.length] || null)
+    : null;
+  const hp = Math.max(0, Math.ceil(watching ? watching.health : player.health));
   setText(UI.hpVal, 'hpVal', String(hp));
   setStyle(UI.hpFill, 'hpFill', 'width', clamp(hp, 0, 100) + '%');
   // CS2-style damage read-out: the bar snaps to the new value while a pale "ghost" segment lingers where the HP was,
   // and the lost amount is shown next to the number for a couple of seconds
   const hudDt = clamp(G.time - (hudCache.hudT === undefined ? G.time : hudCache.hudT), 0, 0.1);
   hudCache.hudT = G.time;
-  if (hudCache.hpGhost === undefined || hudCache.hpGhost < hp) hudCache.hpGhost = hp;
-  hudCache.hpGhost = damp(hudCache.hpGhost, hp, 3.0, hudDt);
+  if (!watching) {
+    if (hudCache.hpGhost === undefined || hudCache.hpGhost < hp) hudCache.hpGhost = hp;
+    hudCache.hpGhost = damp(hudCache.hpGhost, hp, 3.0, hudDt);
+  } else if (UI.hpGhost) hudCache.hpGhost = hp;
   if (UI.hpGhost) setStyle(UI.hpGhost, 'hpGhost', 'width', clamp(hudCache.hpGhost, 0, 100).toFixed(1) + '%');
   const sinceHit = G.time - (player.lastDamageT === undefined ? -10 : player.lastDamageT);
   if (UI.hpDelta) {
-    setClass(UI.hpDelta, 'hpDelta', 'show', sinceHit < 2.8 && (player.lastDamage || 0) > 0);
-    if (sinceHit < 2.8 && (player.lastDamage || 0) > 0) setText(UI.hpDelta, 'hpDelta', '−' + player.lastDamage);
+    setClass(UI.hpDelta, 'hpDelta', 'show', !watching && sinceHit < 2.8 && (player.lastDamage || 0) > 0);
+    if (!watching && sinceHit < 2.8 && (player.lastDamage || 0) > 0) setText(UI.hpDelta, 'hpDelta', '−' + player.lastDamage);
   }
-  setClass(UI.vitals, 'vitals', 'hurt', sinceHit < 0.32);
+  setClass(UI.vitals, 'vitals', 'hurt', !watching && sinceHit < 0.32);
   setClass(UI.hpFill.parentElement, 'hpBar', 'hp-low', hp <= 30);
-  const ar = Math.max(0, Math.ceil(player.armor));
+  const ar = Math.max(0, Math.ceil(watching ? (watching.armor || 0) : player.armor));
   setText(UI.armorVal, 'armorVal', String(ar));
   setStyle(UI.armorFill, 'armorFill', 'width', clamp(ar, 0, 100) + '%');
-  setClass(UI.vitals, 'vitals', 'dead', !player.alive);
-  // weapon & ammo
-  const def = slotDef();
+  setClass(UI.vitals, 'vitals', 'dead', !player.alive && !watching);
+  // weapon & ammo — the watched teammate's gun while spectating
+  const def = watching ? WEAPONS[watching.weapon] : slotDef();
   if (def) {
     setText(UI.weaponName, 'weaponName', def.name || '');
     let sub = def.desc || '';
@@ -571,9 +577,10 @@ function updateHUD(force) {
     }
     if (def.kind === 'gun') {
       const ammo = curAmmo();
-      const mag = ammo ? ammo.mag : 0, res = ammo ? ammo.reserve : 0;
+      const mag = watching ? (watching.ammoMag | 0) : (ammo ? ammo.mag : 0);
+      const res = ammo && !watching ? ammo.reserve : 0;
       setText(UI.ammoMag, 'ammoMag', String(mag));
-      setText(UI.ammoReserve, 'ammoReserve', String(res));
+      setText(UI.ammoReserve, 'ammoReserve', watching ? '—' : String(res));
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'inline');
       setClass(UI.ammoNums, 'ammoNums', 'low', mag <= Math.max(1, Math.floor(def.mag * 0.18)));
       setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));
@@ -587,14 +594,17 @@ function updateHUD(force) {
     }
   }
   // nade row
+  const nd = watching ? (watching.nades || {}) : player.inv.nades;
   let nadeHtml = '';
-  if (player.inv.nades.he > 0) nadeHtml += `<span class="nade-chip">高爆<b>${player.inv.nades.he}</b></span>`;
-  if (player.inv.nades.flash > 0) nadeHtml += `<span class="nade-chip">闪光<b>${player.inv.nades.flash}</b></span>`;
-  if (player.inv.nades.smoke > 0) nadeHtml += `<span class="nade-chip">烟雾<b>${player.inv.nades.smoke}</b></span>`;
-  if (player.inv.nades.molotov > 0) nadeHtml += `<span class="nade-chip">燃烧<b>${player.inv.nades.molotov}</b></span>`;
+  if (nd.he > 0) nadeHtml += `<span class="nade-chip">高爆<b>${nd.he}</b></span>`;
+  if (nd.flash > 0) nadeHtml += `<span class="nade-chip">闪光<b>${nd.flash}</b></span>`;
+  if (nd.smoke > 0) nadeHtml += `<span class="nade-chip">烟雾<b>${nd.smoke}</b></span>`;
+  if (nd.molotov > 0) nadeHtml += `<span class="nade-chip">燃烧<b>${nd.molotov}</b></span>`;
   if (hudCache.nadeHtml !== nadeHtml) { hudCache.nadeHtml = nadeHtml; UI.nadeRow.innerHTML = nadeHtml; }
   // slot row
-  const slotData = [
+  const slotData = watching ? [
+    ['watch', '▸', def ? def.short : '武器', true]
+  ] : [
     ['primary', '1', player.inv.primary ? WEAPONS[player.inv.primary].short : '主武器', !!player.inv.primary],
     ['secondary', '2', player.inv.secondary ? WEAPONS[player.inv.secondary].short : '手枪', !!player.inv.secondary],
     ['knife', '3', '匕首', true],
@@ -607,7 +617,7 @@ function updateHUD(force) {
   for (const [s, k, label, owned] of slotData) {
     slotHtml += `<span class="slot-chip ${player.slot === s ? 'active' : ''} ${owned ? '' : 'empty'}"><b>${k}</b>${label}</span>`;
   }
-  if (bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
+  if (!watching && bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
   // crosshair (style comes from the player's saved settings)
   const cr = G.cross || CROSS_DEFAULT;
