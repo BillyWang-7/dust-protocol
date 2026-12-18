@@ -272,6 +272,9 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px
 .buy-card.owned{opacity:.58;border-color:rgba(134,239,155,.35);cursor:default;transform:none;}
 .buy-card.owned:hover{background:rgba(255,255,255,.035);border-color:rgba(134,239,155,.35);transform:none;}
 .buy-card.owned .bc-tag{color:var(--green);}
+.buy-card.owned.refundable{opacity:.92;cursor:pointer;border-color:rgba(255,190,100,.45);}
+.buy-card.owned.refundable:hover{background:rgba(255,190,100,.06);border-color:rgba(255,190,100,.68);transform:translateY(-1px);}
+.buy-card.owned.refundable .bc-tag,.buy-card.owned.refundable .bc-price{color:#ffc06a;}
 .buy-card.cant{opacity:.42;cursor:not-allowed;}
 .buy-card.cant:hover{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.085);transform:none;}
 .buy-card.cant .bc-price{color:#ff8678;}

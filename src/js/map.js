@@ -80,9 +80,10 @@ const CT_HOLDS = {
   A: [[37, 11], [42, 12], [35, 8], [41, 18]],
   B: [[7, 12], [12, 9], [8, 13], [14, 17]]
 };
+// reinforcement spots must be walkable and must cover every holdIdx (0..3) used by CT_HOLDS
 const CT_REINFORCE = {
-  A: [[37, 8], [41, 10]],
-  B: [[12, 10], [9, 12]]
+  A: [[37, 8], [39, 12], [38, 9], [42, 15]],
+  B: [[12, 10], [9, 12], [14, 12], [13, 13]]
 };
 const T_HOLDS = {
   A: [[42, 11], [38, 11], [40, 7], [39, 9], [42, 13]],

@@ -37,6 +37,8 @@ function resetLoadoutAfterDeath() {
   player.inv.nades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
   player.armor = 0; player.helmet = false;
   player.ammo = {};
+  player.buyLog = [];
+  player.defuseKit = false;
   initAmmo(pistol);
   player.slot = 'secondary';
   player.scoped = false;
@@ -91,6 +93,7 @@ function initPlayer() {
     defusing: false, nearBomb: false, planting: false, nearPlant: false, nearBombDrop: false, nearPickup: null, nearPickups: [], nearPickupIdx: 0, wasDead: false,
     flashTimer: 0, lookSens: 1, scopeFov: 22,
     hitFlash: 0, lastHurtT: -10, lastAttacker: null,
+    buyLog: [], defuseKit: false,
     speedNow: 0
   };
   initAmmo('usp');
@@ -117,6 +120,8 @@ function itemState(item) {
     if (d.slot === 'secondary' && player.inv.secondary === item.id) return 'owned';
   } else if (item.type === 'nade') {
     if (player.inv.nades[item.id] >= 1) return 'owned';
+  } else if (item.type === 'kit') {
+    if (player.defuseKit) return 'owned';
   }
   if (player.money < item.price) return 'cant';
   return 'ok';
@@ -125,7 +130,7 @@ function buyItem(itemId) {
   const item = findBuyItem(itemId);
   if (!item) return;
   const st = itemState(item);
-  if (st === 'owned') { Sound.error(); showToast('已拥有该装备'); return; }
+  if (st === 'owned') { Sound.error(); showToast('已拥有该装备 · 点击卡片可退款'); return; }
   if (st === 'cant') {
     Sound.error();
     if (G.phase !== 'buy') showToast('购买阶段已结束');
@@ -133,10 +138,26 @@ function buyItem(itemId) {
     return;
   }
   player.money -= item.price;
+  // every purchase during the buy phase is logged so it can be refunded (click the owned card)
+  if (!player.buyLog) player.buyLog = [];
+  player.buyLog.push({ id: item.id, type: item.type, price: item.price });
   if (item.type === 'kevlar') { player.armor = 100; }
   else if (item.type === 'helmet') { player.armor = 100; player.helmet = true; }
+  else if (item.type === 'kit') { player.defuseKit = true; }
   else if (item.type === 'weapon') {
     const d = WEAPONS[item.id];
+    // buying a gun over the same slot refunds the replaced one (if it was bought this buy phase) — CS2 style
+    const oldId = d.slot === 'primary' ? player.inv.primary : player.inv.secondary;
+    if (oldId && oldId !== item.id) {
+      const oi = buyRecordIndex(oldId);
+      if (oi >= 0) {
+        const oldRec = player.buyLog[oi];
+        player.buyLog.splice(oi, 1);
+        player.money = Math.min(MAX_MONEY, player.money + oldRec.price);
+        showMoneyDelta(oldRec.price);
+        delete player.ammo[oldId];
+      }
+    }
     if (d.slot === 'primary') player.inv.primary = item.id;
     else player.inv.secondary = item.id;
     initAmmo(item.id);
@@ -148,6 +169,63 @@ function buyItem(itemId) {
   showMoneyDelta(-item.price);
   refreshBuyMenu();
   updateHUD(true);
+}
+
+/* ---------------- buy-phase refunds ---------------- */
+function buyRecordIndex(itemId) {
+  const log = player && player.buyLog ? player.buyLog : [];
+  for (let i = log.length - 1; i >= 0; i--) if (log[i].id === itemId) return i;
+  return -1;
+}
+function refundInfo(itemId) {
+  if (!player || G.phase !== 'buy' || !player.alive) return null;
+  const i = buyRecordIndex(itemId);
+  return i >= 0 ? player.buyLog[i] : null;
+}
+function refundItem(itemId) {
+  if (!player || !player.alive) return false;
+  if (G.phase !== 'buy') { Sound.error(); showToast('购买阶段已结束，无法退款'); return false; }
+  const item = findBuyItem(itemId);
+  if (!item) return false;
+  const log = player.buyLog || [];
+  const idx = buyRecordIndex(itemId);
+  if (idx < 0) { Sound.error(); showToast('该装备不可退款'); return false; }
+  const rec = log[idx];
+  log.splice(idx, 1);
+  let refund = rec.price;
+  // armour is sold as two overlapping packs — refunding the vest also returns a helmet pack bought on top of it
+  if (rec.type === 'kevlar') {
+    player.armor = 0;
+    const hi = buyRecordIndex('kevlarhelmet');
+    if (hi >= 0) { refund += log[hi].price; log.splice(hi, 1); player.helmet = false; }
+  } else if (rec.type === 'helmet') {
+    player.armor = 0; player.helmet = false;
+  } else if (rec.type === 'weapon') {
+    const d = WEAPONS[rec.id];
+    if (d && d.slot === 'primary' && player.inv.primary === rec.id) {
+      player.inv.primary = null; delete player.ammo[rec.id];
+      clearScope();
+      if (player.slot === 'primary') { player.slot = ''; switchSlot(player.inv.secondary ? 'secondary' : 'knife', true); }
+    } else if (d && d.slot === 'secondary' && player.inv.secondary === rec.id) {
+      player.inv.secondary = defaultPistol(player.team); initAmmo(player.inv.secondary);
+      delete player.ammo[rec.id];
+      clearScope();
+      if (player.slot === 'secondary') { player.slot = ''; switchSlot('secondary', true); }
+    }
+  } else if (rec.type === 'nade') {
+    player.inv.nades[rec.id] = Math.max(0, (player.inv.nades[rec.id] | 0) - 1);
+    if (player.inv.nades[rec.id] <= 0 && player.slot === rec.id) { player.slot = ''; switchSlot(slotValid(player.lastGunSlot) ? player.lastGunSlot : 'knife', true); }
+  } else if (rec.type === 'kit') {
+    player.defuseKit = false;
+  }
+  player.money = Math.min(MAX_MONEY, player.money + refund);
+  showMoneyDelta(refund);
+  Sound.buy();
+  const nm = item.name || (WEAPONS[item.id] && WEAPONS[item.id].name) || itemId;
+  showToast(`已退款 ${nm}  +$${refund}`);
+  refreshBuyMenu();
+  updateHUD(true);
+  return true;
 }
 
 /* ---------------- weapon slots / viewmodel ---------------- */
@@ -297,7 +375,7 @@ function fireGun() {
     return;
   }
   ammo.mag--;
-  G.stats.shots++;
+  if (G.phase !== 'roundEnd') G.stats.shots++;   // post-round free fire is not part of match accuracy
   player.nextFire = G.time + 60 / def.rpm;
   const firingSpray = (G.time - player.lastShotT) < 0.42;
   const firstShot = !firingSpray;
@@ -366,7 +444,6 @@ function fireGun() {
         const flags = {
           wallbang: pens > 0,
           smokeKill: smokes.length > 0 && smokeBlocksSeg(origin.x, origin.z, bHit.bot.pos.x, bHit.bot.pos.z),
-          blindKill: G.time < (bHit.bot.flashUntil || 0),
           blindShooter: G.flashTimer > 0.35
         };
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
@@ -642,7 +719,7 @@ function detonateNade(p) {
     const targets = [player, ...bots];
     for (const t of targets) {
       if (!t.alive) continue;
-      if (p.owner && p.owner.isBot && t !== player && t.team === p.owner.team) continue; // bot grenades don't team-kill
+      // friendly fire is on for everyone: a HE hurts teammates too (AI avoids throwing on top of allies)
       const d = Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z);
       if (d > 10.0) continue;
       if (!losClear(pos.x, pos.z, t.pos.x, t.pos.z, true)) continue;
@@ -681,7 +758,7 @@ function detonateNade(p) {
     };
     applyFlash(player, true);
     for (const b of bots) {
-      if (p.owner && p.owner.isBot && b.team === p.owner.team) continue; // bot flash doesn't blind its own squad
+      // friendly fire is on: a flashbang blinds teammates too (AI tries not to throw it at their own squad)
       applyFlash(b, false);
     }
   } else if (p.type === 'molotov') {
@@ -697,19 +774,20 @@ const fires = [];
 function igniteFire(pos, owner) {
   let x = pos.x, z = pos.z;
   if (isBlockedAt(x, z)) { const wt = worldToTile(x, z); const t = nearestFloorTile(wt.c, wt.r); const c = tileCenter(t.c, t.r); x = c.x; z = c.z; }
-  const f = { pos: new THREE.Vector3(x, 0.02, z), t: 0, dur: 7.0, radius: 2.6, tickT: 0.1, owner: owner || null, group: new THREE.Group(), sprites: [], light: null, scorch: null };
-  const scorch = new THREE.Mesh(new THREE.CircleGeometry(2.5, 22), new THREE.MeshBasicMaterial({ color: 0x1c130d, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  // CS2-style molotov footprint: ~150 units ≈ 3.8 m radius, 7 s burn. Large enough to deny a site corner or a doorway.
+  const f = { pos: new THREE.Vector3(x, 0.02, z), t: 0, dur: 7.0, radius: 3.8, tickT: 0.1, owner: owner || null, group: new THREE.Group(), sprites: [], light: null, scorch: null };
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(3.65, 30), new THREE.MeshBasicMaterial({ color: 0x1c130d, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   scorch.rotation.x = -Math.PI / 2; scorch.position.set(x, 0.035, z);
   f.group.add(scorch); f.scorch = scorch;
-  for (let i = 0; i < 16; i++) {
-    const a = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * 2.15;
+  for (let i = 0; i < 26; i++) {
+    const a = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * 3.3;
     const mat = new THREE.SpriteMaterial({ map: TEX.glow, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, color: i % 3 === 0 ? 0xffd36a : (i % 3 === 1 ? 0xff8a2e : 0xff5a1f) });
     const spr = new THREE.Sprite(mat);
-    spr.userData = { bx: Math.cos(a) * rr, bz: Math.sin(a) * rr, baseY: 0.25 + Math.random() * 0.35, w: rand(0.9, 1.7), h: rand(1.0, 2.0), ph: rand(0, 6.28), sp: rand(0.6, 1.5), op: rand(0.55, 0.85) };
+    spr.userData = { bx: Math.cos(a) * rr, bz: Math.sin(a) * rr, baseY: 0.25 + Math.random() * 0.35, w: rand(1.0, 1.9), h: rand(1.0, 2.2), ph: rand(0, 6.28), sp: rand(0.6, 1.5), op: rand(0.55, 0.85) };
     spr.position.set(x + spr.userData.bx, 0.6, z + spr.userData.bz);
     f.group.add(spr); f.sprites.push(spr);
   }
-  f.light = new THREE.PointLight(0xff8a3c, 0, 14, 2);
+  f.light = new THREE.PointLight(0xff8a3c, 0, 18, 2);
   f.light.position.set(x, 1.2, z);
   f.group.add(f.light);
   scene.add(f.group);
@@ -749,7 +827,7 @@ function updateFires(dt) {
       const targets = [player, ...bots];
       for (const e of targets) {
         if (!e.alive) continue;
-        if (f.owner && f.owner.isBot && e !== player && e.team === f.owner.team) continue; // bot molotovs don't burn their own squad
+        // friendly fire is on: fire burns teammates too
         const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
         if (d > f.radius + 0.3) continue;
         if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
@@ -1251,12 +1329,14 @@ function updatePlayer(dt) {
     }
   }
 
-  // plant check (T side): hold E anywhere inside bombsite A or B while carrying C4
+  // plant check (T side): hold E anywhere inside bombsite A or B while carrying C4.
+  // The 6s post-round window still allows planting (for the +$300 plant bonus) — the round result stays as it is.
   player.planting = false;
   player.nearPlant = false;
   player.plantSite = null;
-  if (bomb && bomb.state === 'carried' && bomb.carrier === player && active) {
-    if (G.phase === 'live' && player.onGround) {
+  const canPlantNow = G.state === 'playing' && !G.paused && !G.buyOpen && (G.phase === 'live' || G.phase === 'roundEnd');
+  if (bomb && bomb.state === 'carried' && bomb.carrier === player && canPlantNow) {
+    if (player.onGround) {
       const ptA = tileCenter(...PLANT_TILES.A), ptB = tileCenter(...PLANT_TILES.B);
       const dA = Math.hypot(player.pos.x - ptA.x, player.pos.z - ptA.z);
       const dB = Math.hypot(player.pos.x - ptB.x, player.pos.z - ptB.z);

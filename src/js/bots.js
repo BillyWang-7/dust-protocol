@@ -17,10 +17,12 @@ function createBot(id, name, team, index) {
     alive: false, pos: new THREE.Vector3(), yaw: 0, health: 100, armor: 0, helmet: false,
     weapon: 'usp', ammoMag: 0, nextFire: 0, reloading: false, reloadT: 0, kills: 0, deaths: 0, assists: 0, damageContrib: {},
     nades: { he: 0, flash: 0, smoke: 0, molotov: 0 }, nadeCooldown: 0, lastShotT: -10, lastNadeRoll: -10, throwT: 0,
-    lootTarget: null, lootCooldown: 0, lootCheckT: 0, lootGoal: null, lootStyle: 'any', lootGreed: 0.6, specHide: false, throughSmoke: false,
-    clutchSwapWanted: false, clutchCheckT: 0, holdIdx: 0, money: 800, knownWeaponId: null,
+    lootTarget: null, lootCooldown: 0, lootCheckT: 0, lootGoal: null, lootStyle: 'any', lootGreed: 0.6, specHide: false, throughSmoke: false, looted: false,
+    smokeSprayUntil: 0, smokeSprayCooldown: 0, memTarget: null,
+    crouchK: 0, crouch: false, strafeMoving: false, walking: false,
+    clutchSwapWanted: false, clutchCheckT: 0, clutchHoldUntil: 0, clutchHoldSwap: false, holdIdx: 0, money: 800, knownWeaponId: null,
     damage: 0, hitShake: 0,
-    waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0,
+    waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0, defuseKit: false,
     holdT: 0, anchorTile: null,
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
     routeSite: null, homeSite: 'A', postPlant: false,
@@ -135,8 +137,10 @@ function startMatch() {
   player.money = 800; player.kills = 0; player.deaths = 0; player.wasDead = false;
   player.inv = { primary: null, secondary: 'usp', nades: { he: 0, flash: 0, smoke: 0, molotov: 0 } };
   player.ammo = {}; initAmmo('usp'); player.slot = 'secondary'; player.lastGunSlot = 'secondary';
+  player.buyLog = [];
   player.armor = 0; player.helmet = false; player.health = 100; player.alive = true;
-  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; b.damage = 0; b.hitShake = 0; b.money = 800; ensureBotMesh(b); }
+  player.defuseKit = false;
+  for (const b of bots) { b.team = b.baseTeam; b.kills = 0; b.deaths = 0; b.assists = 0; b.damage = 0; b.hitShake = 0; b.money = 800; b.looted = false; ensureBotMesh(b); }
   startRound(true);
 }
 
@@ -165,6 +169,7 @@ function startRound(first) {
   if (player.wasDead) resetLoadoutAfterDeath();
   refillAllAmmo();
   player.wasDead = false;
+  player.buyLog = [];
   player.alive = true; player.health = 100;
   const pSpawn = SPAWN_TILES[player.team][0];
   const sp = tileCenter(pSpawn[0], pSpawn[1]);
@@ -200,6 +205,7 @@ function startRound(first) {
     return (holdCountA + holdCountB) % 2 === 0 ? 'A' : 'B';   // 2-2 alternating
   };
   for (const b of bots) {
+    const keepLoot = b.alive && !!b.looted;   // survivors carry what they picked up into the next round
     b.alive = true; b.health = 100; b.state = 'idle'; b.target = null; b.path = []; b.pathIdx = 0;
     b.goalTile = null; b.holdTile = null; b.holdYaw = 0; b.holdReached = false;
     b.reloading = false; b.reloadT = 0; b.nextFire = 0; b.reactT = 0; b.aimTime = 0;
@@ -213,7 +219,9 @@ function startRound(first) {
     b.waitUntil = 0; b.pushUntil = 0; b.pushTarget = null; b.retreatUntil = 0; b.retreatFrom = null; b.defuseHoldUntil = 0;
     b.holdT = rand(2.5, 6.0); b.anchorTile = null;
     b.lootTarget = null; b.lootCooldown = 0; b.lootCheckT = rand(0.4, 1.6); b.lootGoal = null; b.specHide = false; b.throughSmoke = false;
-    b.clutchSwapWanted = false; b.clutchCheckT = rand(0.8, 2.0); b.knownWeaponId = null;
+    b.smokeSprayUntil = 0; b.smokeSprayCooldown = 0;
+    b.crouchK = 0; b.crouch = false; b.strafeMoving = false; b.walking = false;
+    b.clutchSwapWanted = false; b.clutchCheckT = rand(0.8, 2.0); b.clutchHoldUntil = 0; b.clutchHoldSwap = false; b.knownWeaponId = null;
     ensureBotMesh(b);
     b.teamSlot = spawnSlots[b.team]++;
     const spawnList = b.team === CT ? ctSpawns : tSpawns;
@@ -226,7 +234,8 @@ function startRound(first) {
       b.holdIdx = (b.homeSite === 'A' ? holdCountA++ : holdCountB++) % CT_HOLDS[b.homeSite].length;
     } else { b.homeSite = 'A'; b.holdIdx = b.teamSlot % 2; }
     b.lastPos.copy(b.pos);
-    assignBotLoadout(b, G.roundInHalf);
+    assignBotLoadout(b, G.roundInHalf, keepLoot);
+    b.looted = false;
     const m = b.mesh;
     m.root.visible = true;
     m.tilt.visible = true;
@@ -261,9 +270,14 @@ function startRound(first) {
   onRoundStartUI(first);
 }
 
-function assignBotLoadout(bot, roundNum) {
+function assignBotLoadout(bot, roundNum, keepLoot = false) {
+  // a bot that survived and picked up a gun / grenades keeps them into the next round
+  const keptWeapon = keepLoot && bot.weapon && WEAPONS[bot.weapon] && WEAPONS[bot.weapon].kind === 'gun' ? bot.weapon : null;
+  const keptNades = keepLoot && bot.nades ? { he: bot.nades.he | 0, flash: bot.nades.flash | 0, smoke: bot.nades.smoke | 0, molotov: bot.nades.molotov | 0 } : null;
   let id;
-  if (roundNum <= 1) {
+  if (keptWeapon) {
+    id = keptWeapon;
+  } else if (roundNum <= 1) {
     id = bot.team === CT ? 'usp' : 'glock';
   } else if (bot.team === CT) {
     id = pick(['m4a4', 'm4a4', 'm4a1s', 'famas', 'mp5sd', 'ump45', 'aug']);
@@ -279,11 +293,13 @@ function assignBotLoadout(bot, roundNum) {
   bot.ammoMag = WEAPONS[id].mag;
   bot.armor = roundNum >= 2 ? 100 : 0;
   bot.helmet = roundNum >= 3;
-  bot.nades = { he: 0, flash: 0, smoke: 0 };
+  bot.defuseKit = bot.team === CT && roundNum >= 2 && Math.random() < 0.55;   // CT bots often carry a defuse kit
+  bot.nades = { he: 0, flash: 0, smoke: 0, molotov: 0 };
   if (roundNum >= 2 && Math.random() < 0.78) bot.nades.flash = bot.team === CT ? 2 : 1;
   if (roundNum >= 3 && (bot.teamSlot === 0 || Math.random() < 0.45)) bot.nades.he = 1;
   if (roundNum >= 4 && (bot.teamSlot === 1 || Math.random() < 0.4)) bot.nades.smoke = 1;
   if (roundNum >= 4 && (bot.teamSlot === 2 || Math.random() < 0.32)) bot.nades.molotov = 1;
+  if (keptNades) for (const k of ['he', 'flash', 'smoke', 'molotov']) bot.nades[k] = Math.max(bot.nades[k] | 0, keptNades[k] | 0);
   bot.nadeCooldown = rand(2.0, 7.0);
   // looting personality for this round: weapon taste + how eager the bot is to go shopping
   bot.lootStyle = pick(['any', 'any', 'rush', 'awp']);
@@ -294,13 +310,21 @@ function assignBotLoadout(bot, roundNum) {
 function issueOrders() {
   const site = G.tSite;
   const plantTile = PLANT_TILES[site];
+  // T-side round plan: rush (fast hit), split (two lanes at once) or default (staggered) — adds variety to every round
+  G.tPlan = pick(['default', 'default', 'rush', 'split']);
   for (const b of bots) {
     if (!b.alive) continue;
     const slot = b.teamSlot;
     if (b.team === TT) {
       const routes = T_ROUTES[site];
-      // route 2 is the flank route through the new districts (A courtyard / B back alley)
-      const routeIdx = routes.length > 2 && slot === 2 ? 2 : (site === 'A' ? (slot < 2 ? 0 : 1) : (slot < 3 ? 0 : 1));
+      let routeIdx;
+      if (G.tPlan === 'split' && routes.length > 1) {
+        // 0/1/2 take the main lane, 3/4 the other; slot 2 keeps the flank route
+        routeIdx = routes.length > 2 && slot === 2 ? 2 : (slot < 3 ? 0 : 1);
+      } else {
+        // route 2 is the flank route through the new districts (A courtyard / B back alley)
+        routeIdx = routes.length > 2 && slot === 2 ? 2 : (site === 'A' ? (slot < 2 ? 0 : 1) : (slot < 3 ? 0 : 1));
+      }
       const st = worldToTile(b.pos.x, b.pos.z);
       const isCarrier = bomb.carrier === b;
       const dest = isCarrier ? plantTile : T_HOLDS[site][slot % 5];
@@ -312,8 +336,16 @@ function issueOrders() {
       if (!path) path = planPath([[st.c, st.r], dest]);
       b.path = path || []; b.pathIdx = 0; b.goalTile = dest;
       b.state = 'move'; b.holdReached = false; b.target = null; b.rotating = false; b.rotSite = null;
-      // staggered entry: the carrier and the point man leave immediately, support players wait a beat
-      b.waitUntil = (isCarrier || slot === 0 || !bomb.carrier || bomb.carrier === player) ? (slot === 0 ? 0 : G.time + rand(0.8, 2.6)) : G.time + rand(1.4, 4.4) + (slot % 3) * 0.45;
+      // staggered entry depends on the plan: rush leaves together, split hits both lanes at once, default waits a beat
+      let wait;
+      if (G.tPlan === 'rush') {
+        wait = (isCarrier || slot === 0) ? 0 : rand(0.05, 0.45);
+      } else if (G.tPlan === 'split') {
+        wait = (isCarrier || slot < 2) ? 0 : rand(0.25, 1.1);
+      } else {
+        wait = (isCarrier || slot === 0 || !bomb.carrier || bomb.carrier === player) ? (slot === 0 ? 0 : rand(0.8, 2.6)) : rand(1.4, 4.4) + (slot % 3) * 0.45;
+      }
+      b.waitUntil = wait > 0 ? G.time + wait : 0;
       b.anchorTile = (isCarrier ? dest : b.holdTile).slice();
       b.holdT = rand(2.5, 5.5);
     } else {
@@ -329,6 +361,14 @@ function issueOrders() {
       b.state = 'move'; b.holdReached = false; b.target = null; b.rotating = false; b.rotSite = null;
       b.anchorTile = hold.slice();
       b.holdT = rand(2.2, 5.5);
+      // occasional early peek by one CT to keep attackers honest (not every round, not on a stack)
+      b.pushUntil = 0; b.pushTarget = null;
+      if (G.ctSetup !== 'stack' && hi === 1 && Math.random() < 0.25) {
+        const watch = CT_WATCH[home];
+        const wp = tileCenter(watch[0], watch[1]);
+        b.pushUntil = G.time + rand(4, 7);
+        b.pushTarget = new THREE.Vector3(wp.x, 0, wp.z);
+      }
     }
   }
 }
@@ -489,6 +529,7 @@ function plantBomb(bot) {
 
 function plantBombByPlayer(site) {
   if (bomb.state !== 'carried' || bomb.carrier !== player) return;
+  const postRound = G.phase === 'roundEnd';
   const s = (site === 'A' || site === 'B') ? site : (player.plantSite || G.tSite);
   bomb.state = 'planted';
   bomb.site = s;
@@ -503,12 +544,19 @@ function plantBombByPlayer(site) {
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
-  G.phase = 'planted';
-  G.phaseTime = BOMB_TIMER;
   player.planting = false; player.nearPlant = false;
   G.stats.plants = (G.stats.plants || 0) + 1;
   player.money = Math.min(MAX_MONEY, player.money + 300);
   showMoneyDelta(300);
+  if (postRound) {
+    // planted inside the post-round window: the round result is already decided, but the plant still pays +$300
+    showKillPop('C4 已安放（回合已结束）  +$300');
+    Sound.bombPlanted();
+    addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放 · 回合已结束` });
+    return;
+  }
+  G.phase = 'planted';
+  G.phaseTime = BOMB_TIMER;
   showKillPop('C4 已安放  +$300');
   Sound.bombPlanted();
   addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
@@ -627,7 +675,9 @@ function updateBomb(dt) {
     else if (pDef) bomb.playerDefusing = true;
     if (pDef || bDef) {
       if (!bDef) bomb.botDefuser = null;
-      bomb.defuseProgress += dt / DEFUSE_TIME;
+      // a defuse kit halves the time (CS-style: 5 s → 2.5 s)
+      const dtime = (pDef && player.defuseKit) || (bDef && bomb.botDefuser && bomb.botDefuser.defuseKit) ? DEFUSE_KIT_TIME : DEFUSE_TIME;
+      bomb.defuseProgress += dt / dtime;
       if (G.time >= bomb.nextDefuseTick) {
         bomb.nextDefuseTick = G.time + 0.3;
         Sound.defuseTick();
@@ -803,7 +853,7 @@ function collectAssists(victim, attacker) {
 }
 function killFlags(flags) {
   const f = flags || {};
-  return { wallbang: !!f.wallbang, smokeKill: !!f.smokeKill, blindKill: !!f.blindKill, blindShooter: !!f.blindShooter };
+  return { wallbang: !!f.wallbang, smokeKill: !!f.smokeKill, blindShooter: !!f.blindShooter };
 }
 
 function killPlayer(attacker, weaponId, headshot, flags) {
@@ -817,11 +867,15 @@ function killPlayer(attacker, weaponId, headshot, flags) {
   if (bomb.state === 'carried' && bomb.carrier === player) dropBomb(player.pos);
   G.spectateIdx = 0;
   const pTeam = player.team, eTeam = pTeam === CT ? TT : CT;
-  if (attacker && attacker.isBot) {
+  if (attacker && attacker.isBot && attacker.team === pTeam) {
+    // a bot teammate killed the player with friendly fire (grenades hurt allies too)
+    addKillfeed({ sys: true, text: `${attacker.name} 误伤队友 你` });
+  } else if (attacker && attacker.isBot) {
     attacker.kills++;
     addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true }, killFlags(flags)));
   } else if (attacker === player) {
-    addKillfeed(Object.assign({ killerName: '高爆手雷', killerTeam: eTeam, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
+    const selfSrc = weaponId === 'molotov' ? '燃烧瓶' : (weaponId === 'he' ? '高爆手雷' : fmtWeaponShort(weaponId));
+    addKillfeed(Object.assign({ killerName: selfSrc, killerTeam: eTeam, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
   } else {
     addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true }, killFlags(flags)));
   }
@@ -883,15 +937,23 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
   if (bot.mesh.flash) bot.mesh.flash.visible = false;
   bot.mesh.pack.visible = false;
   const wShort = weaponId === 'c4' ? 'C4' : fmtWeaponShort(weaponId);
-  const teamkill = attacker === player && bot.team === player.team;
+  const selfKill = !!attacker && attacker === bot;
+  const teamkill = !!attacker && !selfKill && attacker.team === bot.team;
+  const playerTK = teamkill && attacker === player;
+  const botTK = teamkill && attacker && attacker.isBot;
   const assistNames = teamkill ? [] : collectAssists(bot, attacker);
   const kf = Object.assign({ weapon: wShort, weaponId, headshot, assists: assistNames }, killFlags(flags));
-  if (teamkill) {
+  if (playerTK) {
     player.money = Math.max(0, player.money - 300);
     showMoneyDelta(-300);
     addKillfeed(Object.assign({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, me: true }, kf));
     showKillPop(`误伤队友 ${bot.name}  -$300`);
     G.currentStreak = 0;
+  } else if (botTK) {
+    // friendly fire is on for every grenade — a bot that kills its own teammate gets no kill credit
+    addKillfeed({ sys: true, text: `${attacker.name} 误伤队友 ${bot.name}` });
+  } else if (selfKill) {
+    addKillfeed({ sys: true, text: `${bot.name} 被自己的投掷物炸死` });
   } else if (attacker === player) {
     player.kills++; G.stats.kills++;
     if (headshot) G.stats.headshots++;
@@ -909,7 +971,6 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
     const tags = [];
     if (kf.wallbang) tags.push('穿墙');
     if (kf.smokeKill) tags.push('穿烟');
-    if (kf.blindKill) tags.push('致盲');
     if (kf.blindShooter) tags.push('盲杀');
     showKillPop(`击杀 ${bot.name}${headshot ? ' · 爆头' : ''}${tags.length ? ' · ' + tags.join('/') : ''}${streakTxt}  +$${reward}`);
   } else if (attacker && attacker.isBot) {
@@ -1000,6 +1061,40 @@ function botThink(bot, flashed) {
     bot.lastSeenPos.copy(best.pos); bot.lastSeenT = G.time;
   } else {
     bot.target = null;
+    // Smoke memory: if we saw an enemy just before a cloud swallowed them, a human may put a short burst into that
+    // spot. It is a judgement call (personality / range / weapon), not an obligation, and it always aims at the
+    // remembered position — never at the enemy's real-time position behind the smoke.
+    const canSpray = (G.phase === 'live' || G.phase === 'planted') && !bot.defusing && bot.state !== 'defuse' && bot.state !== 'plant';
+    if (canSpray && bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 2.2) {
+      if (bot.smokeSprayUntil && G.time < bot.smokeSprayUntil) {
+        bot.target = bot.memTarget; bot.throughSmoke = true;
+      } else {
+        if (bot.smokeSprayUntil && G.time >= bot.smokeSprayUntil) bot.smokeSprayUntil = 0;
+        if (G.time >= (bot.smokeSprayCooldown || 0)) {
+          const w = WEAPONS[bot.weapon];
+          const mx = bot.lastSeenPos.x, mz = bot.lastSeenPos.z;
+          const md = Math.hypot(mx - bot.pos.x, mz - bot.pos.z);
+          // the memory spot is hidden by smoke (ignoring smoke it is still a clear line, so it is the cloud doing the hiding)
+          const bySmoke = md > 3.5 && md < 30 && !losClear(bot.pos.x, bot.pos.z, mx, mz) && losClear(bot.pos.x, bot.pos.z, mx, mz, true);
+          if (w && w.kind === 'gun' && !w.scope && bot.ammoMag > 0 && !bot.reloading && bySmoke) {
+            const skill = G.difficulty === 'hard' ? 1.0 : (G.difficulty === 'easy' ? 0.5 : 0.8);
+            let chance = 0.24 + 0.2 * skill;
+            if (bot.state === 'hold' || bot.state === 'retake_hold') chance += 0.16;   // holding an angle: pre-fire the spot
+            if (bot.lootStyle === 'rush') chance += 0.12;
+            if (md > 22) chance *= 0.6;
+            if (Math.random() < chance) {
+              if (!bot.memTarget) bot.memTarget = { pos: new THREE.Vector3(), alive: true, isMemory: true, moving: true };
+              bot.memTarget.pos.copy(bot.lastSeenPos);
+              bot.smokeSprayUntil = G.time + rand(0.55, 1.25);
+              bot.smokeSprayCooldown = G.time + rand(1.6, 3.0);
+              bot.reactT = rand(0.1, 0.28);
+              bot.throughSmoke = true;
+              bot.target = bot.memTarget;
+            }
+          }
+        }
+      }
+    }
   }
 }
 
@@ -1067,6 +1162,7 @@ function botThrowSetup(bot, type, aim, t, err) {
 
 function botConsiderGrenade(bot, target) {
   if (!bot || !bot.nades) return false;
+  if (target && target.isMemory) return false;   // smoke-memory spray: bullets only, no grenades at a guess
   if (G.time < (bot.nadeCooldown || 0)) return false;
   if (bot.throwT > 0 || bot.planting || bot.state === 'plant' || bot.state === 'defuse') return false;
   if (G.time - (bot.lastNadeRoll || -10) < 1.2) return false;
@@ -1195,6 +1291,7 @@ function botConsiderGrenade(bot, target) {
 function botFire(bot, def, dt) {
   const target = bot.target;
   if (!target || !target.alive) return;
+  if (target.isMemory && G.time > (bot.smokeSprayUntil || 0)) { bot.target = null; return; }
   if (bot.reloading) return;
   if (bot.burstPause > 0) { bot.burstPause -= dt; return; }
   if (G.time < bot.nextFire) return;
@@ -1269,7 +1366,9 @@ function botFire(bot, def, dt) {
     acc *= (bot.team === CT ? 0.82 : 0.74);
     if (target.moving) acc *= 0.8;
   }
-  if (bot.moving) acc *= 0.55;
+  if (bot.moving) acc *= 0.5;                                                       // run-and-gun is a bad idea (CS rule)
+  if (bot.strafeMoving) acc *= 0.72;                                                // side-stepping between bursts still costs accuracy
+  if ((bot.crouchK || 0) > 0.5) acc *= 1.12;                                        // crouch-shooting is more accurate
   if (bot.throughSmoke && !losClear(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z)) acc *= 0.45;   // blind fire through a cloud
   acc *= 0.5 + 0.5 * Math.min(1, bot.aimTime / 0.85);
   if (dist > 28) acc *= 0.82;
@@ -1277,22 +1376,29 @@ function botFire(bot, def, dt) {
   const hit = Math.random() < acc;
   const aimY = target.isPlayer ? (player.eye + player.pos.y - 0.12) : 1.22;
   const endPoint = new THREE.Vector3(target.pos.x, aimY, target.pos.z);
-  if (hit) {
+  // a memory spray only hurts a real enemy who is actually standing at the remembered spot
+  let victim = target;
+  if (target.isMemory) {
+    victim = null;
+    const nearSpot = (e) => e && e.alive && e.team !== bot.team && Math.hypot(e.pos.x - target.pos.x, e.pos.z - target.pos.z) < 1.0;
+    if (nearSpot(player)) victim = player;
+    if (!victim) for (const b of bots) if (nearSpot(b)) { victim = b; break; }
+  }
+  if (hit && victim) {
     endPoint.x += rand(-0.12, 0.12); endPoint.z += rand(-0.12, 0.12);
     spawnTracer(muzzle, endPoint, 0xffd49a, 0.07);
     let zone = 'body';
     const r = Math.random();
-    const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2) + (target.isPlayer ? 0.015 : 0);
+    const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2) + (victim.isPlayer ? 0.015 : 0);
     if (r < headChance) zone = 'head';
     else if (r < headChance + 0.2) zone = 'legs';
     const dmgMult = bot.team === TT ? diff.dmg : 1.0;
     const raw = def.damage * dmgMult * rand(0.92, 1.06);
     const flags = {
-      smokeKill: smokes.length > 0 && smokeBlocksSeg(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z),
-      blindKill: target.isPlayer ? G.flashTimer > 0.35 : (G.time < (target.flashUntil || 0)),
+      smokeKill: smokes.length > 0 && smokeBlocksSeg(bot.pos.x, bot.pos.z, victim.pos.x, victim.pos.z),
       blindShooter: G.time < (bot.flashUntil || 0)
     };
-    applyDamage(target, raw, zone, bot, def.id, flags);
+    applyDamage(victim, raw, zone, bot, def.id, flags);
   } else {
     // miss: whiz past target
     const side = rand(-1, 1) > 0 ? 1 : -1;
@@ -1301,7 +1407,7 @@ function botFire(bot, def, dt) {
     endPoint.z += rz * side * off + rand(-0.4, 0.4);
     endPoint.y += rand(-0.7, 1.0);
     spawnTracer(muzzle, endPoint, 0xffd49a, 0.07);
-    if (target.isPlayer && off < 1.2) {
+    if (victim && victim.isPlayer && off < 1.2) {
       Sound._noise({ type: 'bandpass', freq: 2600, q: 2.2, vol: 0.13, dur: 0.07, pan });
     }
   }
@@ -1388,13 +1494,22 @@ function botConsiderClutchWeapon(bot) {
   const myAlive = countAlive(bot.team), enemyAlive = countAlive(bot.team === CT ? TT : CT);
   const clutch = myAlive <= 2 || enemyAlive <= 2;
   if (!clutch) return;                                  // no need to rethink the loadout in a normal round
-  const visible = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) : 99;
+  const visible = (bot.target && !bot.target.isMemory) ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z) : 99;
   const called = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 3) &&
     Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
   const threat = Math.min(visible, called || 99);
-  // holding an angle / watching a site: keep the AWP, it does what it is good at (one shot, one kill)
+  // holding an angle / watching a site: the AWP usually wins that duel, but it is not a hard rule —
+  // a bot may still feel a rifle is the safer pick (rushers more often than dedicated snipers).
+  // The call is sticky for several seconds so it does not flip-flop on every think tick.
   const holding = !bot.moving && (bot.state === 'hold' || bot.state === 'retake_hold' || bot.state === 'retake_move') && threat > 16;
-  if (holding) return;
+  if (holding) {
+    if (G.time < (bot.clutchHoldUntil || 0)) { bot.clutchSwapWanted = !!bot.clutchHoldSwap; return; }
+    const keepP = bot.lootStyle === 'awp' ? 0.92 : (bot.lootStyle === 'rush' ? 0.66 : 0.82);
+    bot.clutchHoldSwap = Math.random() >= keepP;
+    bot.clutchHoldUntil = G.time + rand(6, 11);
+    bot.clutchSwapWanted = bot.clutchHoldSwap;
+    return;
+  }
   // close point or mid-round push: a rifle gives faster follow-ups, but it is still a judgement call
   if (threat > 16) return;
   const pushing = bot.moving || bot.state === 'move' || bot.state === 'retake_move' || (bomb && bomb.state === 'planted' && bot.team === CT);
@@ -1472,6 +1587,7 @@ function botTakeLoot(bot, p) {
     bot.ammoMag = p.ammo ? Math.max(1, Math.min(w.mag, p.ammo.mag | 0)) : w.mag;
     bot.reloading = false; bot.reloadT = 0;
     replaceBotGun(bot, p.weaponId);
+    bot.looted = true;           // keep this gun into the next round
     removePickupFromWorld(p);
     // the old gun stays on the ground for the player / other bots
     const ow = WEAPONS[oldId];
@@ -1482,6 +1598,7 @@ function botTakeLoot(bot, p) {
     const take = Math.min(p.count || 1, Math.max(0, cap - have));
     if (take <= 0) return false;
     bot.nades[p.nadeType] = have + take;
+    bot.looted = true;           // keep these grenades into the next round
     p.count -= take;
     if (p.count > 0) { bot.lootCooldown = G.time + rand(2.5, 5); return true; }
     removePickupFromWorld(p);
@@ -1498,17 +1615,46 @@ function botLootPath(bot, target) {
   return planPath([[st.c, st.r], [pt.c, pt.r]]);
 }
 
-// 6s post-round window: alive bots stroll to the nearest loot and grab it
+// 6s post-round window: alive bots go shopping — value × personality ÷ distance, and no racing for the same item
 function updateBotRoundEnd(bot, dt) {
   let lp = bot.lootTarget;
-  if (!lp || pickups.indexOf(lp) < 0) {
-    let best = null, bd = 20;
+  if (lp && (pickups.indexOf(lp) < 0 || G.time < lp.readyAt)) lp = bot.lootTarget = null;
+  if (!lp) {
+    const cur = WEAPONS[bot.weapon];
+    const curPrice = cur ? (cur.price || 0) : 0;
+    const greed = bot.lootGreed === undefined ? 0.6 : bot.lootGreed;
+    const dry = (bot.ammoMag | 0) <= 0;
+    const thr = 130 * (0.6 + greed);              // pickier bots need a clearly better deal
+    let best = null, bs = 0;
     for (const p of pickups) {
       if (G.time < p.readyAt) continue;
       const d = Math.hypot(p.x - bot.pos.x, p.z - bot.pos.z);
-      if (d >= bd) continue;
-      if (p.kind === 'weapon') { const w = WEAPONS[p.weaponId], cur = WEAPONS[bot.weapon]; if (!w || (cur && (w.price || 0) <= (cur.price || 0))) continue; }
-      bd = d; best = p;
+      if (d > 28) continue;
+      // a teammate already claimed it and is closer — don't race for it
+      let claimed = false;
+      for (const o of bots) {
+        if (o === bot || !o.alive || o.lootTarget !== p) continue;
+        if (Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < d) { claimed = true; break; }
+      }
+      if (claimed) continue;
+      let score = 0;
+      if (p.kind === 'weapon') {
+        const w = WEAPONS[p.weaponId];
+        if (!w || w.kind !== 'gun') continue;
+        if (cur && w.id === cur.id) continue;
+        const gain = (w.price || 0) - curPrice;
+        if (gain <= 0 && !dry) continue;
+        score = ((gain > 0 ? gain : 0) + (dry ? 800 : 0)) * botWeaponFit(bot, w);
+        if (score <= 0) continue;
+      } else if (p.kind === 'nade') {
+        const have = (bot.nades && bot.nades[p.nadeType]) | 0;
+        const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 1;
+        if (have >= cap) continue;
+        const base = p.nadeType === 'molotov' ? 420 : (p.nadeType === 'he' ? 380 : (p.nadeType === 'smoke' ? 320 : 300));
+        score = base * (1 - have / cap);
+      } else continue;
+      const sc = score / (1 + d * 0.07);
+      if (sc > thr && sc > bs) { bs = sc; best = p; }
     }
     lp = bot.lootTarget = best;
     bot.lootGoal = null; bot.path = []; bot.pathIdx = 0;
@@ -1523,8 +1669,8 @@ function updateBotRoundEnd(bot, dt) {
     }
   }
   if (lp) {
-    bot.moving = true; bot.speedNow = 4.6;
-    botFollowPath(bot, dt, 4.6);
+    bot.moving = true; bot.speedNow = 5.4;
+    botFollowPath(bot, dt, 5.4);
     if (Math.hypot(lp.x - bot.pos.x, lp.z - bot.pos.z) < 1.3) {
       botTakeLoot(bot, lp);
       bot.lootTarget = null; bot.lootGoal = null; bot.path = []; bot.pathIdx = 0;
@@ -1554,13 +1700,21 @@ function botFollowPath(bot, dt, speed) {
   bot.moving = true; bot.speedNow = speed;
   bot.walkT += dt * speed * 1.95;
   bot.stuckT += dt;
-  if (bot.stuckT > 0.85) {
+  if (bot.stuckT > 0.5) {
     const moved = Math.hypot(bot.pos.x - bot.lastPos.x, bot.pos.z - bot.lastPos.z);
-    if (moved < 0.16) {
-      // wedged against a teammate or a corner? step sideways a little before re-planning so two bots never deadlock head-on
-      const side = ((bot.index || 0) % 2 ? 1 : -1);
+    if (moved < 0.2) {
+      // wedged against a teammate or a corner? step to a free side before re-planning so two bots never deadlock head-on
+      let side = ((bot.index || 0) % 2 ? 1 : -1);
       const px = -dz / dist, pz = dx / dist;
-      if (!circleBlocked(bot.pos.x + px * side * 0.55, bot.pos.z + pz * side * 0.55, 0.36)) moveEntity(bot.pos, px * side * 0.6, pz * side * 0.6, 0.36);
+      const allyNear = (sx, sz) => {
+        for (const o of bots) {
+          if (o === bot || !o.alive || o.team !== bot.team) continue;
+          if (Math.hypot(o.pos.x - (bot.pos.x + sx), o.pos.z - (bot.pos.z + sz)) < 0.8) return true;
+        }
+        return false;
+      };
+      if (circleBlocked(bot.pos.x + px * side * 0.6, bot.pos.z + pz * side * 0.6, 0.36) || allyNear(px * side * 0.9, pz * side * 0.9)) side = -side;
+      if (!circleBlocked(bot.pos.x + px * side * 0.6, bot.pos.z + pz * side * 0.6, 0.36)) moveEntity(bot.pos, px * side * 0.8, pz * side * 0.8, 0.36);
       const st = worldToTile(bot.pos.x, bot.pos.z);
       let replanned = false;
       if (bot.goalTile) {
@@ -1575,6 +1729,7 @@ function botFollowPath(bot, dt, speed) {
 }
 
 function botStateUpdate(bot, dt, def) {
+  bot.walking = false;
   const movingState = bot.state === 'move' || bot.state === 'retake_move' || bot.state === 'pickup' || bot.state === 'loot';
   if (movingState) {
     // staggered entry: support players hold at the choke for a beat so the team arrives together
@@ -1614,7 +1769,19 @@ function botStateUpdate(bot, dt, def) {
         return;
       }
     }
-    const speed = (bot.state === 'retake_move' || bot.state === 'loot') ? 4.45 : bot.moveSpeed;
+    let speed = (bot.state === 'retake_move' || bot.state === 'loot') ? 4.45 : bot.moveSpeed;
+    // sneak the last few metres into a site / the bomb so the approach is quiet and less exposed
+    let sneak = false;
+    if (bot.state === 'move' && bot.goalTile) {
+      const gp = tileCenter(bot.goalTile[0], bot.goalTile[1]);
+      const gd = Math.hypot(gp.x - bot.pos.x, gp.z - bot.pos.z);
+      if (gd > 1.2 && gd < 9) sneak = true;
+    } else if (bot.state === 'retake_move' && bomb && bomb.state === 'planted') {
+      const bd = Math.hypot(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
+      if (bd < 11) sneak = true;
+    }
+    bot.walking = sneak;
+    if (sneak) speed *= 0.55;
     const done = botFollowPath(bot, dt, speed);
     if (done) {
       bot.moving = false; bot.speedNow = 0;
@@ -1718,7 +1885,8 @@ function smokeCovers(x, z, r = 3.0) {
   return smokes.length > 0 && smokes.some(sm => Math.hypot(sm.pos.x - x, sm.pos.z - z) < r);
 }
 function defuseDecision(bot, flashed) {
-  const need = Math.max(0, 1 - bomb.defuseProgress) * DEFUSE_TIME + 0.2;
+  const dtime = bot.defuseKit ? DEFUSE_KIT_TIME : DEFUSE_TIME;
+  const need = Math.max(0, 1 - bomb.defuseProgress) * dtime + 0.2;
   const slack = bomb.timer - need;                       // spare seconds after a full defuse
   if (slack <= 0.7) return 'commit';                     // 炸弹马上要响：摸黑/顶着交火也得拆
   const underFire = G.time - (bot.lastHitT || -10) < 1.4;
@@ -1735,7 +1903,7 @@ function defuseDecision(bot, flashed) {
     if (underFire || lowHp || enemyNear < 10) return 'abort'; // 被压制 / 残血 / 敌人贴近：先退开等恢复
     return slack > 3.6 ? 'abort' : 'commit';             // 周围安全：时间充裕就等视野，时间中等就接着拆
   }
-  if (bot.target) return 'fight';                        // 看得见敌人：先处理目标
+  if (bot.target && !bot.target.isMemory) return 'fight'; // 看得见敌人：先处理目标
   if (underFire && (lowHp || enemyNear < 6.5) && slack > 2.2) return 'abort';
   return 'commit';
 }
@@ -1832,27 +2000,36 @@ function updateBot(bot, dt) {
 
   if (bot.target) {
     const target = bot.target;
+    const tdist = Math.hypot(target.pos.x - bot.pos.x, target.pos.z - bot.pos.z);
     bot.aimTime += dt;
     const desiredYaw = yawTo(target.pos.x - bot.pos.x, target.pos.z - bot.pos.z);
     bot.yaw += clamp(angDiff(bot.yaw, desiredYaw), -9 * dt, 9 * dt);
+    // CS-style firing: stop to shoot. A moving bot is inaccurate, so it plants its feet first (急停),
+    // crouches for long-range duels, and only side-steps between bursts — never run-and-gun.
+    bot.moving = false; bot.speedNow = 0;
     if (bot.reactT > 0) bot.reactT -= dt;
     else {
       botConsiderGrenade(bot, target);
       botFire(bot, def, dt);
     }
-    bot.moving = false; bot.speedNow = 0;
+    // crouch decision: long-range duels while holding an angle, stand up when the fight gets close
+    const wantCrouch = tdist > 12 && bot.state !== 'move' && bot.state !== 'retake_move' && bot.state !== 'loot' && !bot.walking;
+    if (wantCrouch !== !!bot.crouch) bot.crouch = wantCrouch;
+    bot.crouchK = damp(bot.crouchK || 0, bot.crouch ? 1 : 0, 9, dt);
     // cancel defuse when engaging (unless clutch rule above kept us on the bomb)
     if (bot.state === 'defuse') {
       bot.defusing = false; bot.state = 'retake_hold';
       if (bomb.botDefuser === bot) bomb.botDefuser = null;
     }
-    // combat strafing for all fighting states
-    if (bot.state !== 'plant' && bot.state !== 'defuse') {
+    // side-step only between bursts (and never while crouched / planting / defusing)
+    bot.strafeMoving = false;
+    if (bot.state !== 'plant' && bot.state !== 'defuse' && !bot.crouch && bot.reactT <= 0 && bot.burstPause > 0) {
       bot.strafeT -= dt;
       if (bot.strafeT <= 0) { bot.strafeT = rand(0.45, 1.05); bot.strafeDir = Math.random() < 0.5 ? -1 : 1; }
       const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
       const sx = -fz * bot.strafeDir, sz = fx * bot.strafeDir;
-      moveEntity(bot.pos, sx * 1.8 * dt, sz * 1.8 * dt, 0.36);
+      moveEntity(bot.pos, sx * 1.7 * dt, sz * 1.7 * dt, 0.36);
+      bot.strafeMoving = true;
     }
     updateBotVisual(bot, dt);
     return;
@@ -1966,6 +2143,12 @@ function updateBotVisual(bot, dt) {
   }
   // flash visible timer handled in updateBot, but ensure hidden when not firing
   if (m.flash && bot.flashT <= 0) m.flash.visible = false;
+  // crouch pose: sink the torso and bend the knees a little when crouch-shooting
+  const ck = (bot.state === 'defuse' || bot.state === 'plant') ? 0 : (bot.crouchK || 0);
+  if (ck > 0.02) {
+    m.tilt.position.y -= 0.30 * ck;
+    m.legL.rotation.x = 0.55 * ck; m.legR.rotation.x = 0.55 * ck;
+  }
   // defusing pose (crouch-ish lower)
   if (bot.state === 'defuse') {
     m.tilt.position.y = -0.08 + Math.sin(G.time * 3) * 0.01;
@@ -2032,8 +2215,12 @@ function separateEntities() {
         if (a.state === 'plant' || a.state === 'defuse' || b.state === 'plant' || b.state === 'defuse') continue;
         const push = (0.72 - d) * 0.5;
         dx /= d; dz /= d;
-        const ax = a.pos.x - dx * push, az = a.pos.z - dz * push;
-        const bx = b.pos.x + dx * push, bz = b.pos.z + dz * push;
+        // slide past each other instead of pushing head-on: a little tangent keeps two bots walking in
+        // opposite directions from deadlocking in a doorway
+        const tx = -dz, tz = dx;
+        const sideA = (a.index || 0) % 2 ? 1 : -1;
+        const ax = a.pos.x - dx * push + tx * sideA * push * 0.85, az = a.pos.z - dz * push + tz * sideA * push * 0.85;
+        const bx = b.pos.x + dx * push - tx * sideA * push * 0.85, bz = b.pos.z + dz * push - tz * sideA * push * 0.85;
         if (!circleBlocked(ax, az, 0.36)) { a.pos.x = ax; a.pos.z = az; }
         if (!circleBlocked(bx, bz, 0.36)) { b.pos.x = bx; b.pos.z = bz; }
       }
@@ -2056,7 +2243,9 @@ function triggerCTRotation(site) {
   for (const b of bots) {
     if (b.team !== CT || !b.alive || b.homeSite === site) continue;
     if (b.state !== 'hold' && !(b.rotating && b.rotSite !== site)) continue;
-    const tile = CT_REINFORCE[site][b.holdIdx || 0];
+    const spots = CT_REINFORCE[site] || CT_REINFORCE.A;
+    const tile = spots[(b.holdIdx || 0) % spots.length];
+    if (!tile) continue;
     const st = worldToTile(b.pos.x, b.pos.z);
     const path = planPath([[st.c, st.r], tile]);
     if (!path) continue;
@@ -2075,7 +2264,9 @@ function updateCTRotation() {
   for (const b of bots) {
     if (b.team !== CT || !b.alive || b.homeSite === G.ctRotateSite) continue;
     if (b.state === 'hold' && !b.rotating) {
-      const tile = CT_REINFORCE[G.ctRotateSite][b.holdIdx || 0];
+      const spots = CT_REINFORCE[G.ctRotateSite] || CT_REINFORCE.A;
+      const tile = spots[(b.holdIdx || 0) % spots.length];
+      if (!tile) continue;
       const st = worldToTile(b.pos.x, b.pos.z);
       const path = planPath([[st.c, st.r], tile]);
       if (path) {
@@ -2148,6 +2339,7 @@ function halftimeSwap() {
   swapSides();
   G.half = 2;
   // fresh half economy/loadout
+  for (const b of bots) b.looted = false;
   player.money = 800;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound
@@ -2158,6 +2350,7 @@ function halftimeSwap() {
 
 function resetForOvertime() {
   G.lossStreak = { CT: 0, T: 0 };
+  for (const b of bots) b.looted = false;
   player.money = OT_MONEY;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound

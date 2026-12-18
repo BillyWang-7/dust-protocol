@@ -23,6 +23,7 @@ const C4_BLAST_LETHAL = 11;     // metres: everyone inside this radius dies when
 const C4_BLAST_MAX = 30;        // metres: outer limit of the falloff zone
 const C4_BLAST_DAMAGE = 140;    // damage at the edge of the lethal radius (falls off toward C4_BLAST_MAX)
 const DEFUSE_TIME = 5.0;
+const DEFUSE_KIT_TIME = 2.5;    // with a defuse kit (CS-style: half the time)
 const PLANT_TIME = 3.2;
 const MAX_MONEY = 16000;
 const PLAYER_RADIUS = 0.4;
@@ -255,7 +256,8 @@ const BUY_SECTIONS_CT = [
   {
     title: '护甲', items: [
       { id: 'kevlar', name: '防弹衣', en: 'KEVLAR VEST', price: 650, type: 'kevlar', icon: 'armor', desc: '躯干伤害减半 · 护甲值 100' },
-      { id: 'kevlarhelmet', name: '防弹衣 + 头盔', en: 'KEVLAR + HELMET', price: 1000, type: 'helmet', icon: 'helmet', desc: '躯干防护 + 降低爆头伤害 · 护甲值 100' }
+      { id: 'kevlarhelmet', name: '防弹衣 + 头盔', en: 'KEVLAR + HELMET', price: 1000, type: 'helmet', icon: 'helmet', desc: '躯干防护 + 降低爆头伤害 · 护甲值 100' },
+      { id: 'defusekit', name: '拆弹钳', en: 'DEFUSE KIT', price: 400, type: 'kit', icon: 'kit', desc: '拆弹时间 5 秒 → 2.5 秒 · 阵亡后丢失' }
     ]
   },
   {
@@ -416,6 +418,7 @@ const ICONS = {
   he: '<svg viewBox="0 0 120 40"><rect x="44" y="11" width="32" height="25" rx="11"/><rect x="52" y="5" width="16" height="8" rx="1"/><rect x="56" y="2" width="8" height="4" rx="1"/><path d="M67 6c7 0 10 4 12 9l-3 1c-2-4-4-6-9-6z" opacity=".75"/><rect x="46" y="19" width="28" height="3" opacity=".35"/></svg>',
   flash: '<svg viewBox="0 0 120 40"><rect x="45" y="9" width="30" height="27" rx="3"/><rect x="52" y="4" width="16" height="6" rx="1"/><rect x="48" y="14" width="24" height="4" opacity=".4"/><rect x="48" y="26" width="24" height="4" opacity=".4"/><circle cx="60" cy="22" r="3" opacity=".5"/></svg>',
   smoke: '<svg viewBox="0 0 120 40"><rect x="43" y="10" width="34" height="26" rx="3"/><rect x="51" y="5" width="18" height="6" rx="1"/><rect x="47" y="15" width="26" height="5" opacity=".45"/><rect x="47" y="25" width="26" height="3" opacity=".3"/><path d="M80 12c5 0 8 3 8 7s-3 7-8 7v-3c3 0 5-1.5 5-4s-2-4-5-4z" opacity=".5"/></svg>',
+  kit: '<svg viewBox="0 0 120 40"><path d="M34 10l14 9-4 6-14-9z"/><path d="M86 10L72 19l4 6 14-9z"/><circle cx="60" cy="24" r="5"/><rect x="57" y="28" width="6" height="8" rx="1"/><path d="M46 16l10 6m18 0l10-6" stroke="currentColor" stroke-width="3" fill="none"/></svg>',
   molotov: '<svg viewBox="0 0 120 40"><path d="M58 16h22c2 0 3 2 3 4v15c0 4-3 6-7 6H62c-4 0-7-2-7-6V20c0-2 1-4 3-4z"/><rect x="62" y="10" width="14" height="6" rx="1"/><path d="M65 11c0-4 3-7 8-8 3 0 4 2 5 4-3 0-5 1-6 4z" opacity=".85"/><rect x="58" y="23" width="22" height="3" opacity=".35"/><path d="M83 22c3 2 4 5 3 9-3-1-5-3-5-6 0 0 1-2 2-3z" opacity=".6"/></svg>'
 };
 

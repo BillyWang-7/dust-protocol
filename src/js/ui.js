@@ -148,7 +148,6 @@ function addKillfeed(entry) {
     html += `<span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
     if (entry.wallbang) html += '<span class="kb">穿墙</span>';
     if (entry.smokeKill) html += '<span class="sm">穿烟</span>';
-    if (entry.blindKill) html += '<span class="fl">致盲</span>';
     if (entry.blindShooter) html += '<span class="fl">盲杀</span>';
     if (entry.headshot) html += '<span class="hs">爆头</span>';
     html += `<span class="v">${entry.victimName}</span>`;
@@ -216,10 +215,12 @@ function buildBuyMenu(team) {
     const id = el.dataset.id;
     buyCards[id] = { el, tag: el.querySelector('.bc-tag'), price: el.querySelector('.bc-price') };
     el.addEventListener('click', () => {
-      if (G.buyOpen) {
-        buyItem(id);
-        el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
-      }
+      if (!G.buyOpen) return;
+      const item = findBuyItem(id);
+      // an owned item that was bought this buy phase can be refunded by clicking its card again
+      if (item && itemState(item) === 'owned' && refundInfo(id)) refundItem(id);
+      else buyItem(id);
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
     });
   });
 }
@@ -233,12 +234,20 @@ function refreshBuyMenu() {
     const c = buyCards[item.id];
     if (!c) continue;
     const st = itemState(item);
-    c.el.classList.remove('owned', 'cant');
-    if (st === 'owned') { c.el.classList.add('owned'); c.tag.textContent = '已拥有'; }
-    else if (st === 'cant') {
+    c.el.classList.remove('owned', 'cant', 'refundable');
+    const ri = st === 'owned' ? refundInfo(item.id) : null;
+    if (st === 'owned') {
+      c.el.classList.add('owned');
+      if (ri) { c.el.classList.add('refundable'); c.tag.textContent = '退款'; c.price.textContent = '+$' + ri.price; }
+      else { c.tag.textContent = '已拥有'; c.price.textContent = '$' + item.price; }
+    } else if (st === 'cant') {
       c.el.classList.add('cant');
       c.tag.textContent = (G.phase !== 'buy') ? '已结束' : '资金不足';
-    } else { c.tag.textContent = '购买'; }
+      c.price.textContent = '$' + item.price;
+    } else {
+      c.tag.textContent = '购买';
+      c.price.textContent = '$' + item.price;
+    }
   }
 }
 
@@ -403,6 +412,20 @@ function drawRadar() {
     else { grd.addColorStop(0, 'rgba(255,196,128,.32)'); grd.addColorStop(1, 'rgba(255,196,128,0)'); }
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 52, a - 0.55, a + 0.55); ctx.closePath(); ctx.fill();
+  }
+  // incendiary fire zones (molotov): show the real burn radius so players can judge where it is safe to stand
+  if (typeof fires !== 'undefined' && fires.length) {
+    const mPx = S / (GW * TILE);
+    for (const f of fires) {
+      const [fx, fy] = toPx(f.pos.x, f.pos.z);
+      const a = clamp(Math.min(1, f.t / 0.45) * Math.min(1, (f.dur - f.t) / 0.9), 0, 1);
+      ctx.save();
+      ctx.globalAlpha = 0.8 * a;
+      ctx.fillStyle = 'rgba(255,122,44,.20)';
+      ctx.strokeStyle = 'rgba(255,138,60,.9)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(fx, fy, f.radius * mPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
   }
   // bomb
   if (bomb && (bomb.state === 'planted' || bomb.state === 'dropped')) {
@@ -653,8 +676,8 @@ function updateHUD(force) {
   // action hint / world progress / spectate
   let action = '';
   if (G.state === 'playing' && player.alive) {
-    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹';
-    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4';
+    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 2.5 秒）' : '（5 秒）');
+    else if ((phase === 'live' || phase === 'roundEnd') && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4' + (phase === 'roundEnd' ? '（回合已结束 · 仍可拿安放奖励）' : '');
     else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
     else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {
       const n = player.nearPickups ? player.nearPickups.length : 1;
@@ -671,7 +694,7 @@ function updateHUD(force) {
       showWp = true; wpLabel = '拆除炸弹'; wpPct = bomb.defuseProgress;
     }
   }
-  if (G.state === 'playing' && bomb.state === 'carried' && bomb.plantProgress > 0 && phase !== 'roundEnd') {
+  if (G.state === 'playing' && bomb.state === 'carried' && bomb.plantProgress > 0 && (phase === 'live' || phase === 'roundEnd')) {
     showWp = true; wpLabel = '安放炸弹'; wpPct = bomb.plantProgress;
   }
   setClass(UI.worldProgress, 'worldProgress', 'hidden', !showWp);
