@@ -636,8 +636,6 @@ function reassignDefuser() {
 }
 
 function updateBomb(dt) {
-  // the round is over: a bomb planted during the post-round window must not tick down or explode
-  if (G.phase === 'roundEnd') return;
   if (!bomb) return;
   if (bomb.state === 'dropped') {
     bomb.retryT = (bomb.retryT || 0) - dt;
