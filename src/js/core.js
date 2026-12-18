@@ -22,8 +22,8 @@ const BOMB_TIMER = 40;
 const C4_BLAST_LETHAL = 11;     // metres: everyone inside this radius dies when the C4 goes off
 const C4_BLAST_MAX = 30;        // metres: outer limit of the falloff zone
 const C4_BLAST_DAMAGE = 140;    // damage at the edge of the lethal radius (falls off toward C4_BLAST_MAX)
-const DEFUSE_TIME = 5.0;
-const DEFUSE_KIT_TIME = 2.5;    // with a defuse kit (CS-style: half the time)
+const DEFUSE_TIME = 10.0;       // CS-style: 10 s without a kit
+const DEFUSE_KIT_TIME = 5.0;    // with a defuse kit: half the time
 const PLANT_TIME = 3.2;
 const MAX_MONEY = 16000;
 const PLAYER_RADIUS = 0.4;
@@ -257,7 +257,7 @@ const BUY_SECTIONS_CT = [
     title: '护甲', items: [
       { id: 'kevlar', name: '防弹衣', en: 'KEVLAR VEST', price: 650, type: 'kevlar', icon: 'armor', desc: '躯干伤害减半 · 护甲值 100' },
       { id: 'kevlarhelmet', name: '防弹衣 + 头盔', en: 'KEVLAR + HELMET', price: 1000, type: 'helmet', icon: 'helmet', desc: '躯干防护 + 降低爆头伤害 · 护甲值 100' },
-      { id: 'defusekit', name: '拆弹钳', en: 'DEFUSE KIT', price: 400, type: 'kit', icon: 'kit', desc: '拆弹时间 5 秒 → 2.5 秒 · 阵亡后丢失' }
+      { id: 'defusekit', name: '拆弹钳', en: 'DEFUSE KIT', price: 400, type: 'kit', icon: 'kit', desc: '拆弹时间 10 秒 → 5 秒 · 阵亡后丢失' }
     ]
   },
   {

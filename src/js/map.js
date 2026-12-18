@@ -1075,6 +1075,53 @@ function addProps() {
   addPotCluster(-51.4, 39.4, 2, 34);
 }
 
+/* Merge every opaque static mesh in the world by material — collapses hundreds of small prop meshes into
+   one batch per material, which is the single biggest draw-call saver (shadows included). Transparent meshes
+   and vertex-coloured meshes are left alone so their sorting / colouring stays intact. */
+function mergeStaticWorld(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  const victims = [];
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.material || o.userData.noMerge) return;
+    const mat = o.material;
+    if (Array.isArray(mat) || mat.transparent || mat.vertexColors) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const pos = g.attributes.position.array;
+    const nor = g.attributes.normal.array;
+    const uv = g.attributes.uv ? g.attributes.uv.array : null;
+    const n = pos.length / 3;
+    let b = buckets.get(mat);
+    if (!b) { b = { pos: [], nor: [], uv: [], cast: false, receive: false }; buckets.set(mat, b); }
+    for (let i = 0; i < pos.length; i++) b.pos.push(pos[i]);
+    for (let i = 0; i < nor.length; i++) b.nor.push(nor[i]);
+    if (uv) for (let i = 0; i < n * 2; i++) b.uv.push(uv[i] || 0);
+    else for (let i = 0; i < n * 2; i++) b.uv.push(0);
+    b.cast = b.cast || o.castShadow; b.receive = b.receive || o.receiveShadow;
+    g.dispose();
+    victims.push(o);
+  });
+  for (const o of victims) if (o.parent) o.parent.remove(o);
+  // drop groups that are now empty
+  const empties = [];
+  root.traverse(o => { if (o !== root && o.isGroup && o.children.length === 0) empties.push(o); });
+  for (const o of empties) if (o.parent) o.parent.remove(o);
+  for (const [mat, b] of buckets) {
+    if (!b.pos.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = b.cast; mesh.receiveShadow = b.receive;
+    mesh.matrixAutoUpdate = false;
+    root.add(mesh);
+  }
+}
+
 function buildWorld() {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
@@ -1235,6 +1282,8 @@ function buildWorld() {
   addSkyAndLights();
   addDust();
   buildMinimapBase();
+  // performance: batch the static props by material (750+ meshes → ~1 batch per material)
+  mergeStaticWorld(worldGroup);
 }
 
 /* ---------------- minimap base image ---------------- */

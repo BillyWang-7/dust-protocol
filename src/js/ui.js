@@ -676,7 +676,7 @@ function updateHUD(force) {
   // action hint / world progress / spectate
   let action = '';
   if (G.state === 'playing' && player.alive) {
-    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 2.5 秒）' : '（5 秒）');
+    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 5 秒）' : '（10 秒）');
     else if ((phase === 'live' || phase === 'roundEnd') && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4' + (phase === 'roundEnd' ? '（回合已结束 · 仍可拿安放奖励）' : '');
     else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
     else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {

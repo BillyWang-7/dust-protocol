@@ -13,6 +13,9 @@ function initRenderer() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // shadow pass is the most expensive part of the frame; refresh it every other frame (visually indistinguishable)
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -118,6 +121,7 @@ function mainLoop(now) {
     updateDust(dt, camera.position);
   }
   if (G.state === 'playing' || G.state === 'matchEnd') updateHUD();
+  if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderScene();
 }
 

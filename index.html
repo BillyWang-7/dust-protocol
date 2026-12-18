@@ -775,7 +775,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.2.1</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.2.2</b></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -840,7 +840,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 暂停可调整准星颜色 / 间隙 / 长度、投掷轨迹预览等，设置会自动保存</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.2.1</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.2.2</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -877,7 +877,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.2.1</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.2.2</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
     </div>
   </div>
 
@@ -903,7 +903,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.0.2.1</div>
+      <div class="load-ver">V0.0.2.2</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -952,15 +952,15 @@ const BOMB_TIMER = 40;
 const C4_BLAST_LETHAL = 11;     // metres: everyone inside this radius dies when the C4 goes off
 const C4_BLAST_MAX = 30;        // metres: outer limit of the falloff zone
 const C4_BLAST_DAMAGE = 140;    // damage at the edge of the lethal radius (falls off toward C4_BLAST_MAX)
-const DEFUSE_TIME = 5.0;
-const DEFUSE_KIT_TIME = 2.5;    // with a defuse kit (CS-style: half the time)
+const DEFUSE_TIME = 10.0;       // CS-style: 10 s without a kit
+const DEFUSE_KIT_TIME = 5.0;    // with a defuse kit: half the time
 const PLANT_TIME = 3.2;
 const MAX_MONEY = 16000;
 const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.0.2.1';
+const GAME_VERSION = 'V0.0.2.2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -1187,7 +1187,7 @@ const BUY_SECTIONS_CT = [
     title: '护甲', items: [
       { id: 'kevlar', name: '防弹衣', en: 'KEVLAR VEST', price: 650, type: 'kevlar', icon: 'armor', desc: '躯干伤害减半 · 护甲值 100' },
       { id: 'kevlarhelmet', name: '防弹衣 + 头盔', en: 'KEVLAR + HELMET', price: 1000, type: 'helmet', icon: 'helmet', desc: '躯干防护 + 降低爆头伤害 · 护甲值 100' },
-      { id: 'defusekit', name: '拆弹钳', en: 'DEFUSE KIT', price: 400, type: 'kit', icon: 'kit', desc: '拆弹时间 5 秒 → 2.5 秒 · 阵亡后丢失' }
+      { id: 'defusekit', name: '拆弹钳', en: 'DEFUSE KIT', price: 400, type: 'kit', icon: 'kit', desc: '拆弹时间 10 秒 → 5 秒 · 阵亡后丢失' }
     ]
   },
   {
@@ -4829,6 +4829,53 @@ function addProps() {
   addPotCluster(-51.4, 39.4, 2, 34);
 }
 
+/* Merge every opaque static mesh in the world by material — collapses hundreds of small prop meshes into
+   one batch per material, which is the single biggest draw-call saver (shadows included). Transparent meshes
+   and vertex-coloured meshes are left alone so their sorting / colouring stays intact. */
+function mergeStaticWorld(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  const victims = [];
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.material || o.userData.noMerge) return;
+    const mat = o.material;
+    if (Array.isArray(mat) || mat.transparent || mat.vertexColors) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const pos = g.attributes.position.array;
+    const nor = g.attributes.normal.array;
+    const uv = g.attributes.uv ? g.attributes.uv.array : null;
+    const n = pos.length / 3;
+    let b = buckets.get(mat);
+    if (!b) { b = { pos: [], nor: [], uv: [], cast: false, receive: false }; buckets.set(mat, b); }
+    for (let i = 0; i < pos.length; i++) b.pos.push(pos[i]);
+    for (let i = 0; i < nor.length; i++) b.nor.push(nor[i]);
+    if (uv) for (let i = 0; i < n * 2; i++) b.uv.push(uv[i] || 0);
+    else for (let i = 0; i < n * 2; i++) b.uv.push(0);
+    b.cast = b.cast || o.castShadow; b.receive = b.receive || o.receiveShadow;
+    g.dispose();
+    victims.push(o);
+  });
+  for (const o of victims) if (o.parent) o.parent.remove(o);
+  // drop groups that are now empty
+  const empties = [];
+  root.traverse(o => { if (o !== root && o.isGroup && o.children.length === 0) empties.push(o); });
+  for (const o of empties) if (o.parent) o.parent.remove(o);
+  for (const [mat, b] of buckets) {
+    if (!b.pos.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = b.cast; mesh.receiveShadow = b.receive;
+    mesh.matrixAutoUpdate = false;
+    root.add(mesh);
+  }
+}
+
 function buildWorld() {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
@@ -4989,6 +5036,8 @@ function buildWorld() {
   addSkyAndLights();
   addDust();
   buildMinimapBase();
+  // performance: batch the static props by material (750+ meshes → ~1 batch per material)
+  mergeStaticWorld(worldGroup);
 }
 
 /* ---------------- minimap base image ---------------- */
@@ -6272,7 +6321,7 @@ function updatePickups(dt) {
       }
       list.sort((a, b) => a._dist - b._dist);
       // dropped C4 can be recovered by a T-side player
-      if (player.team === TT && bomb && bomb.state === 'dropped' && G.phase === 'live') {
+      if (player.team === TT && bomb && bomb.state === 'dropped' && (G.phase === 'live' || G.phase === 'roundEnd')) {
         if (Math.hypot(bomb.pos.x - player.pos.x, bomb.pos.z - player.pos.z) < 2.2) player.nearBombDrop = true;
       }
     }
@@ -7470,6 +7519,8 @@ function reassignDefuser() {
 }
 
 function updateBomb(dt) {
+  // the round is over: a bomb planted during the post-round window must not tick down or explode
+  if (G.phase === 'roundEnd') return;
   if (!bomb) return;
   if (bomb.state === 'dropped') {
     bomb.retryT = (bomb.retryT || 0) - dt;
@@ -9125,7 +9176,11 @@ function botSeenBy(b, viewer) {
   return losClear(viewer.pos.x, viewer.pos.z, b.pos.x, b.pos.z);
 }
 
+let lastSpottedT = -1;
 function updateSpotted() {
+  // 12 Hz is plenty for radar dots and CT rotation triggers — full-rate LOS scans for every enemy × every ally were a real CPU cost
+  if (G.time - lastSpottedT < 0.08) return;
+  lastSpottedT = G.time;
   const myTeam = player.team, enemyTeam = myTeam === CT ? TT : CT;
   // radar: enemies spotted by the player or by the player's AI teammates
   for (const b of bots) {
@@ -9925,7 +9980,7 @@ function updateHUD(force) {
   // action hint / world progress / spectate
   let action = '';
   if (G.state === 'playing' && player.alive) {
-    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 2.5 秒）' : '（5 秒）');
+    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 5 秒）' : '（10 秒）');
     else if ((phase === 'live' || phase === 'roundEnd') && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4' + (phase === 'roundEnd' ? '（回合已结束 · 仍可拿安放奖励）' : '');
     else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
     else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {
@@ -10485,6 +10540,9 @@ function initRenderer() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // shadow pass is the most expensive part of the frame; refresh it every other frame (visually indistinguishable)
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -10590,6 +10648,7 @@ function mainLoop(now) {
     updateDust(dt, camera.position);
   }
   if (G.state === 'playing' || G.state === 'matchEnd') updateHUD();
+  if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderScene();
 }
 

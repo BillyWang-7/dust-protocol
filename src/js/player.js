@@ -1015,7 +1015,7 @@ function updatePickups(dt) {
       }
       list.sort((a, b) => a._dist - b._dist);
       // dropped C4 can be recovered by a T-side player
-      if (player.team === TT && bomb && bomb.state === 'dropped' && G.phase === 'live') {
+      if (player.team === TT && bomb && bomb.state === 'dropped' && (G.phase === 'live' || G.phase === 'roundEnd')) {
         if (Math.hypot(bomb.pos.x - player.pos.x, bomb.pos.z - player.pos.z) < 2.2) player.nearBombDrop = true;
       }
     }

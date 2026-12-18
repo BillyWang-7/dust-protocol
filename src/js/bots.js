@@ -636,6 +636,8 @@ function reassignDefuser() {
 }
 
 function updateBomb(dt) {
+  // the round is over: a bomb planted during the post-round window must not tick down or explode
+  if (G.phase === 'roundEnd') return;
   if (!bomb) return;
   if (bomb.state === 'dropped') {
     bomb.retryT = (bomb.retryT || 0) - dt;
@@ -2291,7 +2293,11 @@ function botSeenBy(b, viewer) {
   return losClear(viewer.pos.x, viewer.pos.z, b.pos.x, b.pos.z);
 }
 
+let lastSpottedT = -1;
 function updateSpotted() {
+  // 12 Hz is plenty for radar dots and CT rotation triggers — full-rate LOS scans for every enemy × every ally were a real CPU cost
+  if (G.time - lastSpottedT < 0.08) return;
+  lastSpottedT = G.time;
   const myTeam = player.team, enemyTeam = myTeam === CT ? TT : CT;
   // radar: enemies spotted by the player or by the player's AI teammates
   for (const b of bots) {
