@@ -133,11 +133,11 @@ for(const [site,{stage,mouth,entry}] of Object.entries(m.PREP_LANES)){
 // Independent B approach: prove a different first-contact tile/angle, not
 // merely a waypoint name. The old route is retained here only for comparison.
 const previousBOutside=[[18,46],[10,45],[8,42],[6,40],[6,34],[5,28],[5,22],[6,18],[7,15]];
-const contactReport=(path,start)=>{
+const contactReport=(path,start,site='B')=>{
   let total=0,prev=m.tileCenter(...start);
   for(const p of path){
     total+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p;
-    const seen=m.CT_HOLDS.B.map((h,i)=>{
+    const seen=m.CT_HOLDS[site].map((h,i)=>{
       const hPos=m.tileCenter(...h);
       return m.losClear(p.x,p.z,hPos.x,hPos.z,true)?i:null;
     }).filter(v=>v!==null);
@@ -163,5 +163,19 @@ const bBypass=m.SPAWN_TILES.T.map(start=>{
   check(outer.length<=main.length+18,'B bypass detour is too long for a practical alternate');
   return {start,firstFork,commonBefore,commonNow,mainTiles:main.length,oldTiles:old.length,outsideTiles:outer.length,mainSight,oldSight,outsideSight};
 });
-console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,bBypass,checkedLabels:labels.length},null,2));
+const previousAOutside=[[38,46],[47,43],[51,42],[53,35],[53,33],[53,27],[53,20],[53,17],[50,16]];
+const aGallery=m.SPAWN_TILES.T.map(start=>{
+  const get=route=>m.planPath([start,...route,m.PLANT_TILES.A]);
+  const main=get(m.T_ROUTES.A[0]), old=get(previousAOutside), gallery=get(m.T_ROUTES.A[2]);
+  const keySet=new Set(main.map(p=>p.x+','+p.z)), count=path=>path.filter(p=>keySet.has(p.x+','+p.z)).length;
+  const mainSight=contactReport(main,start,'A'), oldSight=contactReport(old,start,'A'), gallerySight=contactReport(gallery,start,'A');
+  const firstFork=main.findIndex((p,i)=>!gallery[i]||p.x!==gallery[i].x||p.z!==gallery[i].z);
+  check(firstFork>=0 && (firstFork+1)*2<mainSight?.meters, 'A gallery does not branch before main exposure');
+  check(count(gallery)<count(old)*.6,'A main/gallery still share too much of the approach');
+  check(passes(gallery,m.tileCenter(43,51))&&!passes(main,m.tileCenter(43,51)), 'A freight entry not distinct');
+  check(gallerySight && mainSight && gallerySight.at.join()!==mainSight.at.join(),'A gallery has no independent first contact');
+  check(gallerySight?.seen.every(i=>!mainSight?.seen.includes(i)),'A gallery sees the same opening defender set');
+  return {start,firstFork,commonBefore:count(old),commonNow:count(gallery),mainTiles:main.length,oldTiles:old.length,galleryTiles:gallery.length,mainSight,oldSight,gallerySight};
+});
+console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,bBypass,aGallery,checkedLabels:labels.length},null,2));
 assert.equal(errs,0,'map audit failures');

@@ -1142,17 +1142,45 @@ function mergeStaticWorld(root) {
 
 function addWalkableTerrain(solids) {
   const mat=new THREE.MeshStandardMaterial({map:TEX.floor,color:0x9eb1a4,roughness:.96,polygonOffset:true,polygonOffsetFactor:-1});
+  const freightMat=new THREE.MeshStandardMaterial({map:TEX.floor,bumpMap:TEX.floorBump,bumpScale:.026,
+    color:0xc4aa89,roughness:.96,polygonOffset:true,polygonOffsetFactor:-1});
   for(const t of terrainRises) {
     const {minX:x,maxX:X,minZ:z,maxZ:Z,rise:h,slopeRun:r}=t;
+    const freight=t.id==='a-east-gallery-rise';
     const points=[[x,0,z],[X,0,z],[X,0,Z],[x,0,Z],[x+r,h,z+r],[X-r,h,z+r],[X-r,h,Z-r],[x+r,h,Z-r]];
     const indices=[4,7,6,4,6,5,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(points.flatMap(([x,,z])=>[x/2,z/2]),2));
-    geo.setIndex(indices);geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo,mat);
+    geo.setIndex(indices);
+    const surface=geo.toNonIndexed();geo.dispose();
+    surface.computeVertexNormals(); // render the same crisp slope planes that receive impacts
+    const mesh = new THREE.Mesh(surface,freight?freightMat:mat);
     mesh.name=t.id;mesh.receiveShadow=true;mesh.castShadow=true;
     worldGroup.add(mesh);solids.push(t);
+    if(freight){
+      // Surface paint, not geometry with a hidden blocker. The stripe vertices
+      // lie on the same convex terrain plane used for movement and ray tests.
+      const positions=[],uv=[];
+      const stripe=(x0,x1,z0,z1)=>{
+        for(const [px,pz] of [[x0,z0],[x0,z1],[x1,z1],[x0,z0],[x1,z1],[x1,z0]]){
+          positions.push(px,terrainHeightAt(px,pz)+.009,pz);uv.push(px*.5,pz*.5);
+        }
+      };
+      for(let j=0;j<3;j++)for(const sz of [z+r+.24+j*.26,Z-r-.38-j*.26])
+        for(let k=0;k<6;k++)stripe(x+r+.08+k*.24,x+r+.21+k*.24,sz,sz+.105);
+      for(let sz=z+r+1.3;sz<Z-r-1.55;sz+=1.66){
+        stripe(x+r+.11,x+r+.17,sz,sz+.97);
+        stripe(X-r-.17,X-r-.11,sz,sz+.97);
+      }
+      const paintGeo=new THREE.BufferGeometry();
+      paintGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      paintGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      paintGeo.computeVertexNormals();
+      const paint=new THREE.Mesh(paintGeo,new THREE.MeshStandardMaterial({color:0xd2a35d,roughness:.97,
+        polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+      paint.name='a-gallery-worn-guide';paint.receiveShadow=true;worldGroup.add(paint);
+    }
   }
 }
 

@@ -1,13 +1,18 @@
 // Team radio reports current gameplay knowledge, not the opponent's hidden state.
 const TeamRadio = (() => {
   const lines=Object.freeze({
-    contact:'敌人露头，注意接应。',contactA:'A点附近见敌。',contactB:'B点附近见敌。',
-    bombSeenA:'确认C4在A点。',bombSeenB:'确认C4在B点。',bombDropped:'看见C4落地。',
-    bombPlanted:'C4已经启动，先确认位置。',plantA:'A点已经下包，稳住。',plantB:'B点已经下包，稳住。',
-    timeLow:'时间不多了，盯紧目标。',roundWin:'这轮拿下，准备下一轮。',roundLoss:'这轮丢了，下轮调整。'
+    contact:'发现敌人，准备接应。',contactA:'A点有敌人。',contactB:'B点有敌人。',
+    bombSeenA:'确认，炸弹在A点。',bombSeenB:'确认，炸弹在B点。',bombDropped:'炸弹掉了。',
+    bombPlanted:'炸弹已启动，先找位置。',plantA:'A点下包了，守住。',plantB:'B点下包了，守住。',
+    timeLow:'快没时间了，盯紧目标。',roundCTWin:'反恐精英获胜。',roundTWin:'恐怖分子获胜。',
+    reinforceA:'我去支援A点。',
+    reinforceB:'我去支援B点。',
+    support:'我来掩护。',
+    return:'支援结束，我回原位。'
   });
   let queued=[], last=Object.create(null), nextScan=0, availableAt=0, order=0, stamp='';
-  const enabled=()=>!!player && G.state==='playing' && !G.paused && !G.cpuOnly;
+  const playing=()=>!!player && G.state==='playing' && !G.paused;
+  const enabled=()=>playing() && !G.cpuOnly;
   const active=()=>G.phase==='live'||G.phase==='planted';
   const name=b=>b?.name || '队伍电台';
   const siteFor=b=>plantSiteAt(b.pos.x,b.pos.z);
@@ -16,7 +21,7 @@ const TeamRadio = (() => {
     if(typeof clearTeamRadio==='function')clearTeamRadio();
   }
   function checkRound(){
-    const now=G.round+':'+player.team;
+    const now=G.round+':'+(G.cpuOnly?'spectator':player.team);
     if(stamp!==now){reset();stamp=now;}
   }
   function enqueue(kind,{key=kind,speaker,priority=1,cooldown=Infinity,ttl=2.8,allow=active,valid}={}){
@@ -37,7 +42,7 @@ const TeamRadio = (() => {
     });
   }
   function event(kind,data={}){
-    if(!enabled())return;
+    if(!playing()||(G.cpuOnly&&kind!=='roundEnd'))return;
     checkRound();
     if(kind==='planted'&&G.phase==='planted'){
       // Only the planting team gets the site from its own plant announcement.
@@ -47,13 +52,23 @@ const TeamRadio = (() => {
         key:'plant',priority:4,ttl:4.0,allow:()=>G.phase==='planted'
       });
       flush();
+    }else if(kind==='aiOrder'&&active()){
+      // Speech mirrors an accepted same-team action. It never supplies AI knowledge.
+      const {team,action,site,speaker,valid}=data;
+      if(team!==player.team||!speaker||!allyReady(speaker)||typeof valid!=='function'||!valid())return;
+      let cue;
+      if(action==='reinforce'&&(site==='A'||site==='B'))cue='reinforce'+site;
+      else if(action==='support'||action==='return')cue=action;
+      else return;
+      enqueue(cue,{key:'order-'+cue,speaker,priority:2,cooldown:action==='return'?20:11,ttl:2.4,
+        valid:()=>allyReady(speaker)&&valid()});
     }else if(kind==='roundEnd'&&G.phase==='roundEnd'&&(data.winner===CT||data.winner===TT)){
       if(last.result!==undefined)return;
       queued=[];
       availableAt=G.time;
       if(typeof clearTeamRadio==='function')clearTeamRadio();
-      enqueue(data.winner===player.team?'roundWin':'roundLoss',{
-        key:'result',priority:5,ttl:2,allow:()=>G.phase==='roundEnd'
+      enqueue(data.winner===CT?'roundCTWin':'roundTWin',{
+        key:'result',speaker:{name:'赛场播报'},priority:5,ttl:2,allow:()=>G.phase==='roundEnd'
       });
       flush();
     }

@@ -24,3 +24,9 @@ The roles bias legal gear buying, lead/service/late-lurk assignments, and defens
 ### V0.1.2.0 扩展
 
 新增 17 个有公开证据的职责样本，当前为 **141/160**（第一阶段 80、第二阶段 29、第三阶段 32），其余 19 人保持通用。第二/三阶段的选手以对应赛事首发校验，明确区分临时替补、队伍统计与个人职责。仍不从胜率、伤害或单回合片段反推真实个人能力。
+
+### 继续核对（暂未写入本版行为参数）
+
+- [新加坡 Major 第二阶段原始统计图文](https://www.hltv.org/news/46069/visualized-every-team-at-pgl-major-singapore-stage-2)记录 NertZ 在 CT 争夺区的停留比重较强。可作为中路机动的候选权重，不足以给他加命中率、武器伤害或永久固定职责。
+- [Spinx 本人访谈](https://www.hltv.org/news/40992/spinx-on-leaving-vitality-it-was-the-right-decision-even-if-i-would-be-on-the-bench)区分了不同地图上的角色，有的偏侧翼、有的更灵活。不能用早期阵容的一句话给本次 Major 每张图都锁定角色。
+- [KSCERATO 本人访谈](https://www.hltv.org/news/42986/kscerato-on-claiming-his-first-mvp-everything-in-gods-time-you-know)说明他实际从完整绕后转向更主动争取对枪；个别集锦或较旧标签不足以把他当作固定绕后位。这些核对对象继续保持通用配置，现有 141 人不变。

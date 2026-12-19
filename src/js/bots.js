@@ -311,7 +311,11 @@ function issueOrders() {
   G.defenseOrders = assignDefenseOrders(ct);
   G.ctSetup = G.defenseOrders.kind;
   G.ctTacticalContacts = Object.create(null);
+  G.tTacticalContacts = Object.create(null);
+  G.nextAttackSupport = 0;
+  G.nextBotIntel = 0;
   G.nextCTPlanCheck = 0;
+  for (const b of bots) { b.teamIntel = null; b.supportOrder = null; }
 }
 
 function hearBotSound(bot, point, radius, kind) {
@@ -346,7 +350,132 @@ function alertBotsNear(point, attackerTeam, radius) {
 function botThreatCue(bot) {
   if (G.time - (bot.lastSeenT ?? -10) < 2.8) return bot.lastSeenPos;
   if (G.time - (bot.heardT ?? -10) < 1.8) return bot.heardPos;
+  if (bot.teamIntel && bot.teamIntel.expires > G.time) return bot.teamIntel;
   return null;
+}
+
+// Only the observer publishes. The packet stores numbers rather than the target
+// entity so a receiver cannot track its movement or weapon through smoke/cover.
+function botContactKey(target) {
+  return target?.id || (target?.isPlayer ? 'human' : target?.name);
+}
+function publishBotContact(observer, target, distance) {
+  if ((G.phase !== 'live' && G.phase !== 'planted') || !observer.alive ||
+      G.time < (observer.flashUntil || 0) || !target.alive || target.isMemory ||
+      observer.team === target.team) return;
+  const board = observer.team === CT ? G.ctTacticalContacts : G.tTacticalContacts;
+  const key = botContactKey(target);
+  if (!board || !key) return;
+  const previous = board[key];
+  const observerNearby = previous && observer === previous.observer &&
+    G.time-previous.seenAt < .22 && Math.hypot(previous.x-target.pos.x,previous.z-target.pos.z)<1.2;
+  if (observerNearby) return;
+  const eye = new THREE.Vector3(observer.pos.x, observer.pos.y + 1.62 - (observer.crouchK || 0) * .44, observer.pos.z);
+  const dx = target.pos.x-eye.x, dy = target.pos.y+1.15-eye.y, dz = target.pos.z-eye.z;
+  const d = Math.hypot(dx,dy,dz);
+  if (d > .06 && rayWorld(eye,new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) return;
+  const packet = Object.freeze({x:target.pos.x, y:target.pos.y, z:target.pos.z,
+    seenAt:G.time, expires:G.time+2.1, observer, key,
+    fromX:observer.pos.x, fromZ:observer.pos.z,
+    carries:observer.team===CT && distance<=24 && bomb?.state==='carried' && bomb.carrier===target});
+  board[key]=packet;
+}
+
+function dispatchBotIntel() {
+  for (const [side, board] of [[CT,G.ctTacticalContacts],[TT,G.tTacticalContacts]]) {
+    if (!board) continue;
+    for (const [key,p] of Object.entries(board)) if (G.time >= p.expires) delete board[key];
+    for (const b of bots) {
+      if (!b.alive || b.team!==side || G.time<(b.flashUntil||0)) continue;
+      let best=null, nearest=22;
+      for (const p of Object.values(board)) {
+        if (p.observer===b) continue;
+        const d = Math.hypot(p.x-b.pos.x,p.z-b.pos.z);
+        if (d < nearest) { nearest=d; best=p; }
+      }
+      // Solo anchors can acknowledge nearby contact, but cannot have their
+      // crossfire yaw pulled off the site by a remote teammate report.
+      b.teamIntel = b.tacticalRole==='anchor' ? null : best;
+      // Nearby radio recipients ready their peripheral vision, but never get
+      // the observer's own sight memory or a target that could trigger fire.
+      if (b.teamIntel && best.seenAt+1.25>G.time &&
+          Math.hypot(best.fromX-b.pos.x,best.fromZ-b.pos.z)<16) {
+        b.alertT=Math.max(b.alertT||0,best.seenAt+1.25);
+      }
+    }
+  }
+}
+function announceBotTeamOrder(bot, action, site, order, valid) {
+  if (typeof TeamRadio !== 'undefined') TeamRadio.event('aiOrder',{
+    team:bot.team,action,site,speaker:bot,valid:()=>bot.alive&&G.phase==='live'&&valid(bot,order)
+  });
+}
+
+function updateAttackSupport() {
+  if (G.phase !== 'live' || G.time < (G.nextAttackSupport || 0)) return;
+  G.nextAttackSupport = G.time + .45;
+  for (const bot of bots) {
+    const order=bot.supportOrder;
+    if (!order) continue;
+    if (!bot.alive || bot.goalTile!==order.tile || bomb?.state==='planted' ||
+        bomb?.carrier===bot || bomb?.retriever===bot) {
+      bot.supportOrder=null;continue;
+    }
+    if ((G.time < order.until && bomb?.state==='carried') || bot.target || G.time<(bot.flashUntil||0)) return;
+    if (order.originalGoal) {
+      const path=botPathFrom(bot,order.originalGoal);
+      if (path) {
+        setOrder(bot,path,order.originalGoal);
+        bot.holdYaw=order.originalYaw;
+        announceBotTeamOrder(bot,'return',bot.routeSite,order.originalGoal,(b,t)=>b.goalTile===t);
+      }
+    }
+    bot.supportOrder=null;
+    G.nextAttackSupport=G.time+2;
+    return;
+  }
+  if (bomb?.state!=='carried' || G.phaseTime<=10) return;
+  const reports=Object.values(G.tTacticalContacts||{}).filter(p=>p.observer?.alive&&G.time-p.seenAt<.85);
+  let choice=null;
+  for (const p of reports) {
+    const lead=p.observer;
+    if (lead.team!==TT || !['entry','splitLead','carrier','trade','support','escort','rear'].includes(lead.tacticalRole) ||
+        G.time<(lead.flashUntil||0) || !lead.target || lead.target.isMemory || p.key!==botContactKey(lead.target) || lead.tacticalLane<0) continue;
+    const dx=p.x-lead.pos.x,dz=p.z-lead.pos.z,d=Math.hypot(dx,dz);
+    if (d<5 || d>25) continue;
+    const ux=dx/d,uz=dz/d;
+    for (const b of bots) {
+      if (!b.alive || b===lead || b.team!==TT || !['support','trade','escort','rear'].includes(b.tacticalRole) ||
+          b.tacticalLane!==lead.tacticalLane || b.routeSite!==lead.routeSite || b===bomb.carrier ||
+          b.target || b.planting || b.defusing || G.time<(b.flashUntil||0) || G.time<(b.disengageUntil||0) ||
+          !b.goalTile || (b.state!=='hold'&&b.state!=='move') || G.time<(b.waitUntil||0) ||
+          (b.stageIndex>=0&&G.time<b.stageReleaseT) ||
+          (b.ammoMag|0)+(b.ammoReserve|0)<=0 || Math.hypot(b.pos.x-lead.pos.x,b.pos.z-lead.pos.z)>14) continue;
+      // Both shoulders are considered; place the partner outside the lead's
+      // firing line and reject spots already held, unreachable or behind cover.
+      for (const side of [-1,1]) {
+        const target=worldToTile(lead.pos.x-ux*2-uz*3*side,lead.pos.z-uz*2+ux*3*side);
+        const tile=[target.c,target.r], point=tileCenter(...tile);
+        const offset=Math.abs((point.x-lead.pos.x)*uz-(point.z-lead.pos.z)*ux);
+        if (offset<1.65 || isBlocked(...tile) || circleBlocked(point.x,point.z,.43) ||
+            !losClear(point.x,point.z,p.x,p.z) ||
+            tileOccupiedByAlly(b,...tile) ||
+            bots.some(a=>a!==b&&a.alive&&a.team===TT&&a.goalTile?.[0]===tile[0]&&a.goalTile?.[1]===tile[1])) continue;
+        const path=botPathFrom(b,tile), distance=Math.hypot(b.pos.x-point.x,b.pos.z-point.z);
+        if (!path || path.length>8 || distance<1.2) continue;
+        const score=path.length+(b.tacticalRole==='support'?0:1);
+        if (!choice || score<choice.score) choice={b,tile,path,p,point,score};
+      }
+    }
+  }
+  if (!choice) return;
+  const {b,tile,path,p,point}=choice;
+  const order={tile,originalGoal:b.goalTile,originalYaw:b.holdYaw,until:G.time+6.2};
+  setOrder(b,path,tile);
+  b.supportOrder=order;
+  b.holdYaw=yawTo(p.x-point.x,p.z-point.z);
+  b.holdT=7;
+  announceBotTeamOrder(b,'support',b.routeSite,order,(o,r)=>o.supportOrder===r&&o.goalTile===r.tile&&G.time<r.until);
 }
 
 /* ---------------- bot perception & combat ---------------- */
@@ -368,16 +497,7 @@ function botThink(bot, flashed) {
     // Sight only: smoke and solid cover really hide enemies — no "magic feel" through a wall.
     if (dist > 3.4 && dot < (alert ? -0.22 : 0.2)) return;
     if (!losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) return;
-    if (bot.team === CT && e.team === TT && G.phase === 'live' && G.ctTacticalContacts) {
-      const key = e.id || (e.isPlayer ? 'human' : e.name);
-      if (key) {
-        let known = G.ctTacticalContacts[key];
-        if (!known) known = G.ctTacticalContacts[key] = { x: 0, z: 0, seenAt: 0 };
-        known.x = e.pos.x; known.z = e.pos.z; known.seenAt = G.time;
-        // Knowledge belongs to this sighting only, not the current hidden owner.
-        known.carries = dist<=24 && bomb?.state==='carried' && bomb.carrier===e;
-      }
-    }
+    publishBotContact(bot,e,dist);
     let score = dist;
     if (bot.target === e) score *= 0.72;
     if (score < bestScore) { bestScore = score; best = e; }
@@ -393,14 +513,6 @@ function botThink(bot, flashed) {
       bot.reactT = diff.reaction * rand(0.85, 1.3) * (preAim ? 0.60 : 1);
       bot.aimTime = preAim ? 0.18 : 0; bot.burstLeft = 0; bot.burstPause = rand(0.05, 0.2);
       bot.target = best;
-      // call out the target to nearby teammates
-      for (const ally of bots) {
-        if (ally === bot || !ally.alive || ally.team !== bot.team) continue;
-        if (Math.hypot(ally.pos.x - bot.pos.x, ally.pos.z - bot.pos.z) < 16) {
-          ally.alertT = Math.max(ally.alertT || 0, G.time + 2.4);
-          if (!ally.target) { ally.lastSeenPos.copy(best.pos); ally.lastSeenT = G.time; }
-        }
-      }
     }
     bot.lastSeenPos.copy(best.pos); bot.lastSeenT = G.time;
   } else {
@@ -1727,7 +1839,12 @@ function updateBots(dt) {
     if (b.alive && player.alive && b.team !== player.team && !b.knownWeaponId) markWeaponKnown(b);
   }
   if (G.phase === 'live' || G.phase === 'planted') {
+    if (G.time >= (G.nextBotIntel || 0)) {
+      G.nextBotIntel=G.time+.22;
+      dispatchBotIntel();
+    }
     updateCTRotation();
+    updateAttackSupport();
     separateEntities();
   }
 }
@@ -1786,6 +1903,7 @@ function triggerCTRotation(site, reserveOnly = false, confirmCarrier = false) {
   b.holdTile=tile; b.anchorTile=tile.slice(); b.holdT=rand(3.5,6.0);
   b.rotating=true; b.rotSite=site; b.holdYaw=tacticalHoldYaw(site,CT,tile,b.holdIdx||0);
   G.ctRotateSite=site; G.ctRotateT=G.time;
+  announceBotTeamOrder(b,'reinforce',site,original,(o,r)=>o.rotationOrder===r&&o.rotSite===site);
 }
 
 function recoverCTRotation(aPressure,bPressure,knownSite) {
@@ -1810,6 +1928,7 @@ function recoverCTRotation(aPressure,bPressure,knownSite) {
   setOrder(b,path,tile);
   b.holdTile=tile; b.anchorTile=tile.slice(); b.holdYaw=yaw;
   b.holdT=5;
+  announceBotTeamOrder(b,'return',b.homeSite,tile,(o,t)=>o.goalTile===t);
 }
 
 function updateCTRotation() {

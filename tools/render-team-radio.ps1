@@ -8,25 +8,54 @@ $as=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Nam
 $voices=@([Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices | Where-Object Language -eq 'zh-CN')
 if(!$voices.Count){throw 'Install the local Mandarin (China) OneCore speech pack before rendering.'}
 $sp=[Windows.Media.SpeechSynthesis.SpeechSynthesizer]::new()
-$phrases=[ordered]@{
- contact=@('敌人露头，注意接应。',0); contactA=@('诶点附近见敌。',0); contactB=@('比点附近见敌。',0)
- bombSeenA=@('确认西四在诶点。',0); bombSeenB=@('确认西四在比点。',0); bombDropped=@('看见西四落地。',0)
- bombPlanted=@('西四已经启动，先确认位置。',1); plantA=@('诶点已经下包，稳住。',0); plantB=@('比点已经下包，稳住。',0)
- timeLow=@('时间不多了，盯紧目标。',1); roundWin=@('这轮拿下，准备下一轮。',1); roundLoss=@('这轮丢了，下轮调整。',1)
+$sp.Options.SpeakingRate=1.07
+$tmp=Join-Path $env:TEMP ("dust-announcer-"+[guid]::NewGuid().ToString("N"))
+[void][IO.Directory]::CreateDirectory($tmp)
+$english=@'
+$ErrorActionPreference="Stop"
+Add-Type -AssemblyName System.Speech
+$announcer=[System.Speech.Synthesis.SpeechSynthesizer]::new()
+$voice=$announcer.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Culture.Name -eq "en-US"} | Select-Object -First 1
+if(!$voice){throw "A local English (United States) SAPI voice is required."}
+$announcer.SelectVoice($voice.VoiceInfo.Name);$announcer.Rate=-1
+Write-Output ("English: "+$voice.VoiceInfo.Name)
+foreach($item in @( @("roundCTWin","Counter-Terrorists win."), @("roundTWin","Terrorists win.") )){
+  $announcer.SetOutputToWaveFile((Join-Path $env:DUST_RADIO_TEMP ($item[0]+".wav")))
+  $announcer.Speak($item[1]);$announcer.SetOutputToNull()
 }
-$rate=12000
+$announcer.Dispose()
+'@
+$env:DUST_RADIO_TEMP=$tmp
+$encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($english))
+& pwsh.exe -NoProfile -EncodedCommand $encoded
+if($LASTEXITCODE){throw "English SAPI render failed in PowerShell 7."}
+Write-Output ("Mandarin: "+($voices.DisplayName -join ", "))
+$phrases=[ordered]@{
+ contact=@('发现敌人，准备接应。',0); contactA=@('A点有敌人。',0); contactB=@('B点有敌人。',0)
+ bombSeenA=@('确认，炸弹在A点。',0); bombSeenB=@('确认，炸弹在B点。',0); bombDropped=@('炸弹掉了。',0)
+ bombPlanted=@('炸弹已启动，先找位置。',1); plantA=@('A点下包了，守住。',0); plantB=@('B点下包了，守住。',0)
+ timeLow=@('快没时间了，盯紧目标。',1); roundCTWin=@('Counter-Terrorists win.',-1); roundTWin=@('Terrorists win.',-1)
+ reinforceA=@('我去支援A点。',0); reinforceB=@('我去支援B点。',0); support=@('我来掩护。',0); return=@('支援结束，我回原位。',0)
+}
+$rate=16000
 $out=[System.Collections.Generic.List[string]]::new()
-$out.Add('// Generated offline from original Mandarin text with tools/render-team-radio.ps1.')
+$out.Add('// Generated offline from original Mandarin and English text with tools/render-team-radio.ps1.')
 $out.Add('// PCM-16 source downsampled and companded to one byte per sample. No network or decoder is required.')
-$out.Add('const TEAM_RADIO_SAMPLE_RATE=12000;')
+$out.Add('const TEAM_RADIO_SAMPLE_RATE=16000;')
 $out.Add('const TEAM_RADIO_CLIPS=Object.freeze({')
 try {
  foreach($key in $phrases.Keys){
-  $sp.Voice=$voices[ [int]($phrases[$key][1] % $voices.Count) ]
-  $op=$sp.SynthesizeTextToStreamAsync([string]$phrases[$key][0])
-  $task=$as.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke($null,@($op));$task.Wait()
-  $stream=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($task.Result)
-  $m=[System.IO.MemoryStream]::new(); $stream.CopyTo($m);$b=$m.ToArray();$stream.Dispose();$m.Dispose()
+  $m=[System.IO.MemoryStream]::new()
+  if($phrases[$key][1] -eq -1){
+   $e=[IO.File]::ReadAllBytes((Join-Path $tmp ($key+".wav")));$m.Write($e,0,$e.Length)
+  } else {
+   $sp.Voice=$voices[ [int]($phrases[$key][1] % $voices.Count) ]
+   $op=$sp.SynthesizeTextToStreamAsync([string]$phrases[$key][0])
+   $task=$as.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke($null,@($op));$task.Wait()
+   $stream=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($task.Result)
+   $stream.CopyTo($m);$stream.Dispose()
+  }
+  $b=$m.ToArray();$m.Dispose()
   $start=0;$count=0;$inRate=0
   for($i=12;$i -le $b.Length-8;){
    $n=[BitConverter]::ToInt32($b,$i+4);$tag=[Text.Encoding]::ASCII.GetString($b,$i,4)
@@ -46,18 +75,20 @@ try {
   if($low -lt 0){throw "Silent rendered cue: $key"}
   $lo=[int][Math]::Max(0,$low-$inRate*.022);$hi=[int][Math]::Min($count,$high+$inRate*.084)
   $samples=[byte[]]::new([int][Math]::Floor(($hi-$lo)*$rate/$inRate))
+  $power=0
   for($i=0;$i -lt $samples.Length;$i++){
    $first=[int][Math]::Floor($lo+$i*$inRate/$rate);$last=[int][Math]::Min($hi-1,[Math]::Floor($lo+($i+1)*$inRate/$rate))
    $sum=0;for($j=$first;$j -le $last;$j++){$sum+=[BitConverter]::ToInt16($b,$start+$j*2)}
    $edge=[Math]::Min(1,[Math]::Min($i,$samples.Length-1-$i)/72)
-   $v=$sum*$edge*.86/(($last-$first+1)*$peak)
+   $v=$sum*$edge*.79/(($last-$first+1)*$peak)
+   $power+=$v*$v
    $q=[Math]::Round(127*[Math]::Sign($v)*[Math]::Log(1+255*[Math]::Abs($v))/[Math]::Log(256))
    $samples[$i]=[byte](128+$q)
   }
   $out.Add('  '+$key+':"'+[Convert]::ToBase64String($samples)+'",')
-  Write-Output ($key+': '+[Math]::Round($samples.Length/$rate,2)+' s')
+  Write-Output ($key+': '+[Math]::Round($samples.Length/$rate,2)+' s, RMS '+[Math]::Round([Math]::Sqrt($power/$samples.Length),3))
  }
-} finally { $sp.Dispose() }
+} finally { $sp.Dispose(); Remove-Item -LiteralPath (Join-Path $tmp "roundCTWin.wav"),(Join-Path $tmp "roundTWin.wav") -ErrorAction SilentlyContinue; [IO.Directory]::Delete($tmp) }
 $out.Add('});')
 [IO.File]::WriteAllLines([IO.Path]::GetFullPath($Output),$out,[Text.UTF8Encoding]::new($false))
 

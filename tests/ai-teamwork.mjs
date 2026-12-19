@@ -19,6 +19,7 @@ const localStorage = { v:null,setItem(k,v){this.v=v;},getItem(){return this.v;} 
 const Sound = {gun(){},_noise(){}};
 const spatialPan=()=>0;const weaponTracerStyle=()=>1;let tracer;const spawnTracer=(from,to)=>{tracer={from:from.clone(),to:to.clone()};};
 let shot = null;
+let events=[];const TeamRadio={event:(name,event)=>events.push({name,event})};
 function applyDamage(target,raw,zone){shot={raw,zone};}
 `+source+`
 buildGrid();
@@ -102,6 +103,10 @@ const aContact=tileCenter(...PLANT_TILES.A);
 G.ctTacticalContacts={first:{x:aContact.x,z:aContact.z,seenAt:G.time}};
 updateCTRotation();
 check(reserve.rotSite==='A'&&defense.filter(b=>b.rotating).length===1,'one confirmed attacker can call only the reserve');
+const firstReinforcement=events.at(-1)?.event;
+check(firstReinforcement?.team===CT&&firstReinforcement.action==='reinforce'&&firstReinforcement.site==='A'&&firstReinforcement.speaker===reserve&&firstReinforcement.valid(),
+      'a real CT rotation calls the assigned reserve and its confirmed destination');
+
 G.time+=2;G.ctTacticalContacts={first:{x:aContact.x,z:aContact.z,seenAt:G.time},second:{x:aContact.x+2,z:aContact.z,seenAt:G.time}};
 updateCTRotation();
 check(defense.filter(b=>b.rotating).length===2&&defense.filter(b=>b.tacticalRole==='anchor').every(b=>!b.rotating),'two confirmed contacts add nearest mobile support while anchors retain both sites');
@@ -117,6 +122,9 @@ check(oldRotation.rotating,'fresh contradictory C4 does not pull a fighting defe
 oldRotation.target=null;
 for(let i=0;i<5;i++) recoverCTRotation(0,0,'B');
 check(!oldRotation.rotating && oldRotation.holdTile.join()===originalHold,'credible opposite C4 call rebuilds the original guard position');
+const returnOrder=events.find(({event})=>event.action==='return'&&event.speaker===oldRotation)?.event;
+check(returnOrder?.valid()&&!firstReinforcement.valid(),'actual CT return supplies new order and cancels invalid reinforcement broadcast');
+
 Math.random=beforeSetupRandom;
 const normal=DIFFICULTY.normal;
 const shooter=createSide(CT)[0], opponent=createSide(TT)[0];
@@ -133,6 +141,53 @@ bots=[shooter,near];G.phase='live';G.difficulty='normal';G.ctTacticalContacts=Ob
 botThink(shooter,false);
 check(shooter.target===near,'closer visible bot beats farther human');
 check(Object.keys(G.ctTacticalContacts).length===2,'CT sighting records distinct visible contacts, not radar duplication');
+
+{
+G.time=340; G.phaseTime=65; G.tTacticalContacts=Object.create(null);G.ctTacticalContacts=Object.create(null);
+G.nextAttackSupport=0;
+const buddy=createSide(TT)[1], lead=createSide(TT)[0], enemy=createSide(CT)[0], isolated=createSide(TT)[2], opposite=createSide(CT)[1];
+const role=(b,r,lane)=>Object.assign(b,{tacticalRole:r,tacticalLane:lane,routeSite:'B',state:'hold',goalTile:[3,3],ammoMag:20,ammoReserve:20});
+role(lead,'entry',0);role(buddy,'support',0);role(isolated,'lurk',2);role(opposite,'rotator',0);
+lead.pos.set(0,0,0); buddy.pos.set(0,0,7); enemy.pos.set(0,0,-10); isolated.pos.set(3,0,7); opposite.pos.set(0,0,-8);
+bots=[lead,buddy,isolated,enemy,opposite];player.alive=false;lead.target=enemy;bomb={state:'carried',carrier:isolated};
+const savedSolids=staticWorld.solids;
+staticWorld.solids=[{minX:-5,maxX:5,minY:0,maxY:3,minZ:-4.2,maxZ:-4,pen:0}];
+publishBotContact(lead,enemy,10);
+check(!Object.keys(G.tTacticalContacts).length,'low or physical 3D cover prevents a tactical contact');
+staticWorld.solids=[];
+lead.flashUntil=G.time+2;publishBotContact(lead,enemy,10);
+check(!Object.keys(G.tTacticalContacts).length,'flashed observers cannot originate a packet');
+lead.flashUntil=0;publishBotContact(lead,enemy,10);dispatchBotIntel();
+enemy.pos.z=-25;
+check(buddy.teamIntel?.z===-10&&(!opposite.teamIntel)&&!buddy.target,'receivers get team-only frozen location, not enemy tracking or a combat lock');
+check(buddy.alertT===G.time+1.25&&buddy.lastSeenT===-10&&!opposite.alertT&&isolated.alertT===buddy.alertT,
+      'confirmed nearby reports raise peripheral attention without lending personal sight memory');
+const initialAlert=buddy.alertT;
+lead.pos.set(70,0,70);G.time+=.55;dispatchBotIntel();
+check(buddy.alertT===initialAlert,'an alert expires from the observation time and does not renew from radio ticks');
+lead.pos.set(0,0,0);G.time-=.55;
+
+const backupPath=botPathFrom, backupBlocked=isBlocked, backupCircle=circleBlocked, backupOccupied=tileOccupiedByAlly;
+let routeTiles=[];botPathFrom=(b,tile)=>{routeTiles.push(tile);return [tileCenter(...tile)];};
+isBlocked=()=>false;circleBlocked=()=>false;tileOccupiedByAlly=()=>false;
+events=[];
+lead.target=opposite;updateAttackSupport();
+check(!buddy.supportOrder,'a second contact cannot silently replace the actively reported target');
+lead.target=enemy;G.nextAttackSupport=0;buddy.stageIndex=3;buddy.stageReleaseT=G.time+1;
+updateAttackSupport();
+check(!buddy.supportOrder,'support does not steal a bot from an unreleased coordinated entry');
+buddy.stageIndex=-1;G.nextAttackSupport=0;
+updateAttackSupport();
+const support=buddy.supportOrder,t=support?.tile;
+check(support&&buddy.state==='move'&&buddy.goalTile===t&&Math.abs(tileCenter(...t).x)>1.6&&isolated.goalTile.join()==='3,3','packets create a real offset support order without moving the independent carrier');
+check(events.length===1&&events[0].event.action==='support'&&events[0].event.valid(),'radio event corresponds to an accepted actionable route');
+G.time+=3;dispatchBotIntel();
+check(Object.keys(G.tTacticalContacts).length===0&&!buddy.teamIntel,'unrefreshed visual packets expire and clear from receivers');
+G.time+=4;updateAttackSupport();
+check(buddy.supportOrder===null&&buddy.goalTile===support.originalGoal&&events.at(-1).event.action==='return'&&
+  events.at(-1).event.valid()&&!events[0].event.valid(),'expiry restores original route and invalidates the previous delayed call');
+staticWorld.solids=savedSolids;botPathFrom=backupPath;isBlocked=backupBlocked;circleBlocked=backupCircle;tileOccupiedByAlly=backupOccupied;
+}
 const oldRandom=Math.random; Math.random=()=>0.05;
 function shoot(team,distance=9) {
  shot=null; G.round=6;G.time=100;G.difficulty='normal';G.phase='live';

@@ -125,5 +125,24 @@ const angled=a.rayWorld(t(slopePoint,2,tz),t(0,-1,0),3,.075);
 assert.ok(angled?.isGround && angled.normal.x<-.3 && angled.normal.y>.9);
 close(angled.point.y,.33+.075*Math.hypot(1,.66/1.5));
 assert.equal(a.rayWorld(t(terrain.minX-1,1.62,tz),t(1,0,0),9),null,'elevated tile does not intercept eye-level fire');
+const gallery=a.terrainRises.find(x=>x.id==='a-east-gallery-rise');
+assert.ok(gallery,'A must use real elevated terrain, not a decorative floor');
+sceneSolids.push(gallery);a.staticWorld.hitGrid=a.buildBlockerGrid(sceneSolids);
+const gx=(gallery.minX+gallery.maxX)/2,gz=(gallery.minZ+gallery.maxZ)/2;
+close(a.terrainHeightAt(gx,gz),1.28);
+const gWalker=t(gx-1,0,gallery.maxZ+.25);
+let highest=0,previous=0;
+for(let i=0;i<230;i++){
+ a.moveGroundedEntity(gWalker,0,-.1,.36);
+ highest=Math.max(highest,gWalker.y);
+ assert.ok(Math.abs(previous-gWalker.y)<=.103,'A gallery walk has no stair snap');
+ previous=gWalker.y;
+}
+assert.ok(gWalker.z<gallery.minZ && highest>1,'authored east lane crosses usable high ground');
+const onGallery=a.rayWorld(t(gx,4,gz),t(0,-1,0),5);
+const gSlope=a.rayWorld(t(gx,4,gallery.maxZ-.6),t(0,-1,0),5,.075);
+assert.ok(onGallery?.solid===gallery && gSlope?.solid===gallery);
+close(onGallery.point.y,1.28);
+assert.ok(gSlope.normal.z>.6 && gSlope.normal.y>.6);
 console.log('Walkable terrain: 0.66m crest, continuous ascent/descent, exact slope/crest hits and round cast normals.');
 console.log('Visible crate parts, rounded throwable contacts, rotated cover normals, ground sweep, and round props passed.');

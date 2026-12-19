@@ -65,3 +65,7 @@
 ## 本地弹道与电台补充
 
 [Valve 2014 年穿透调整](https://blog.counter-strike.net/2014/07/9892/)区分初始撞击和通过障碍的剩余能量；[2015 年公告](https://blog.counter-strike.net/2015/12/13409/)核对了人物命中与最大穿透距离；[CS:GO 友军贯穿相关公告](https://blog.counter-strike.net/page/10/?s=demo)区分关闭友伤时的友军遮挡。沙城采用原创数值：所有枪都有穿敌人的能力但不保证后排击倒，子弹遇到不受枪伤的友军会停止，非穿透墙仍会挡弹。这些是游戏内规则，不是对现实物理的模拟。电台由本机合成12条原创普通话短句，不使用 Valve 音轨或真人声线；内置音频不需要系统运行时语音或网络，仅播报队友已知事项及公开奖惩。
+
+### AWP 贯穿复核（V0.1.2.1）
+
+[Valve 2014 说明](https://blog.counter-strike.net/2014/07/9892/)确认撞击和介质会消耗贯穿能力；[2015 修订](https://blog.counter-strike.net/2015/12/13409/)提到最大穿透距离相关的命中分类。[HLTV 的 CS:GO 比赛片段](https://www.hltv.org/news/32492/video-zywoo-defends-banana-with-collateral)和 [ESL 的 CS2 双杀片段](https://www.youtube.com/watch?v=-gt0glgGiG8)作为案例索引，不用于推定原版精确伤害或上限；后者标题的三杀包含下一发，不能把整个片段算成一发。离线实测沙城五名满血有甲胸口对齐，单发后血量 0/0/4/11/17：一次命中五人不等于五人都被击倒。此版保留原有游戏伤害表，只调整 HUD，使它报告实际的单发命中人数，不承诺固定能穿几层。

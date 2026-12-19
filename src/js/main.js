@@ -419,7 +419,7 @@ function setupDebugApi() {
     groundHeightAt, launchGrenade, throwParamsFromCamera, updateProjectiles, raycastBots, lossBonus, competitiveRoundIncome, botLobPlan, handleShooting, updatePlayer,
     spawnSmoke, updateSmokes, disturbSmokeAt, smokeBlocksPoint, smokeBlocksSeg, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, updateBomb, get smokes() { return smokes; },
     botThink, botConsiderClutchWeapon, smokeCovers, defuseDecision, markWeaponKnown, renderScoreboard, showScoreboard,
-    triggerCTRotation, updateSpotted,
+    triggerCTRotation, updateSpotted, dispatchBotIntel, updateAttackSupport,
     igniteFire, updateFires, clearFires, fireAt, get fires() { return fires; },
     C4_BLAST_LETHAL, C4_BLAST_MAX, C4_BLAST_DAMAGE, removePickupFromWorld, botFindLoot, botTakeLoot, collectAssists, detonateNade,
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,

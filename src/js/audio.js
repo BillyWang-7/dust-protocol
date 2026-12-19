@@ -464,9 +464,12 @@ function radioVoice(id){
   stopTeamRadioVoice();
   const source=c.createBufferSource(),hi=c.createBiquadFilter(),lo=c.createBiquadFilter(),gain=c.createGain();
   source.buffer=buffer;
-  hi.type='highpass';hi.frequency.value=225;hi.Q.value=.63;
-  lo.type='lowpass';lo.frequency.value=4450;lo.Q.value=.62;
-  gain.gain.value=.67;
+  const announcer=id==='roundCTWin'||id==='roundTWin';
+  // Keep the team channel slightly band-limited, but leave the announcer
+  // open and distinct. Both retain consonants and stay below the effects peak.
+  hi.type='highpass';hi.frequency.value=announcer?78:135;hi.Q.value=.57;
+  lo.type='lowpass';lo.frequency.value=Math.min(buffer.sampleRate*.45,announcer?7200:5700);lo.Q.value=.56;
+  gain.gain.value=announcer?.78:.70;
   source.connect(hi);hi.connect(lo);lo.connect(gain);gain.connect(Sound.buses.feedback);
   const handle={source,nodes:[source,hi,lo,gain]};
   r.live=handle;
