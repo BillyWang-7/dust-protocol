@@ -11,12 +11,14 @@ const HALF_H = GH / 2;
 const WALL_H = 5.4;
 const CT = 'CT';
 const TT = 'T';
-const TARGET_SCORE = 9;
-const HALF_ROUNDS = 8;
+const MATCH_WIN = 13;
+const TARGET_SCORE = MATCH_WIN;
+const HALF_ROUNDS = 12;
 const OT_HALF_ROUNDS = 3;   // overtime (MR3): rounds per half
 const OT_WIN = 4;           // overtime round wins needed to take the match
-const OT_MONEY = 10000;     // starting money for every overtime
-const BUY_DURATION = 12;
+const OT_MONEY = 12500;     // starting money for every overtime
+const BUY_DURATION = 20;
+const ROUND_RESTART_DELAY = 5;
 const LIVE_DURATION = 115;
 const BOMB_TIMER = 40;
 const C4_BLAST_LETHAL = 11;     // metres: everyone inside this radius dies when the C4 goes off
@@ -233,7 +235,7 @@ const WEAPONS = {
   galil: {
     id: 'galil', name: 'Galil AR', short: 'Galil', en: 'GALIL AR', kind: 'gun', slot: 'primary', price: 1800,
     desc: '突击步枪 · 全自动 · 弹匣 35 · 经济实惠', damage: 32, headMult: 3.0, rpm: 666, auto: true,
-    mag: 35, reserve: 90, reload: 2.7, spread: 0.0082, moveSpread: 0.055, recoilP: 0.016, recoilY: 0.0065, bloom: 0.0029, recover: 0.92,
+    mag: 35, reserve: 105, reload: 2.7, spread: 0.0082, moveSpread: 0.055, recoilP: 0.016, recoilY: 0.0065, bloom: 0.0029, recover: 0.92,
     speed: 0.95, draw: 0.55, killReward: 300, falloffStart: 28, falloffEnd: 78, sound: 'galil', pen: 0.95
   },
   ak47: {
@@ -251,6 +253,15 @@ const WEAPONS = {
   }
 };
 
+// Reserve is stored in rounds for inventory compatibility, but reloads exchange a full magazine.
+function computeReloadAmmo(def, mag, reserve) {
+  if (!def?.mag || mag >= def.mag || reserve < def.mag) return {mag,reserve};
+  return {mag:def.mag, reserve:reserve-def.mag};
+}
+function shouldSwapSameGun(def, oldMag, oldReserve, mag, reserve) {
+  // Keep the better whole weapon, never combine the partial contents of two loaded magazines.
+  return Math.floor(reserve/def.mag)*def.mag + mag > Math.floor(oldReserve/def.mag)*def.mag + oldMag;
+}
 const AMMO_WEAPONS = ['usp', 'glock', 'p250', 'fiveseven', 'deagle', 'mac10', 'ump45', 'mp9', 'mp5sd', 'p90', 'galil', 'famas', 'ak47', 'm4a1s', 'm4a4', 'aug', 'sg553', 'ssg08', 'mag7', 'awp'];
 
 const BUY_SECTIONS_CT = [
@@ -359,6 +370,8 @@ const SIDE_BUY_SECTIONS = { CT: BUY_SECTIONS_CT, T: BUY_SECTIONS_T };
 const BUY_SECTIONS = BUY_SECTIONS_CT;
 function getBuySections(team) { return SIDE_BUY_SECTIONS[team] || BUY_SECTIONS_CT; }
 
+const NADE_TOTAL_CAP = 4;
+const countGrenades = bag => Object.values(bag || {}).reduce((n,v)=>n+(v|0),0);
 const NADE_CAPS = { he: 1, flash: 2, smoke: 1, molotov: 1 };   // max carried per type (buy / pickup / AI looting)
 const NADES = {
   he: { id: 'he', name: '高爆手雷', short: '高爆', key: '4', slot: 'he', kind: 'grenade', speed: 1.04, desc: '投掷物 · 左键投掷 · 4 米内致命 · 10 米范围衰减' },
@@ -451,7 +464,7 @@ const G = {
   roundEndWinner: null,
   roundEndReason: '',
   roundEndType: '',
-  lossStreak: { CT: 0, T: 0 },
+  lossStreak: { CT: 1, T: 1 },
   time: 0,
   roundStartT: 0,
   shake: 0,

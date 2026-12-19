@@ -184,12 +184,21 @@ function updateProjectiles(dt) {
   }
 }
 
+function disturbSmokeAt(pos) {
+  for(const s of smokes) {
+    const active=smokeBlockingRadius(s);
+    if(active<=0 || Math.hypot(pos.x-s.pos.x,pos.z-s.pos.z)>active+3.6) continue;
+    if(!losClear(pos.x,pos.z,s.pos.x,s.pos.z,true)) continue;
+    s.breach={x:pos.x,z:pos.z,at:s.t,r:4.65};
+  }
+}
 function detonateNade(p) {
   const pos = new THREE.Vector3(p.pos.x, Math.max(0.15, p.pos.y), p.pos.z);
   const distToPlayer = pos.distanceTo(camera.position);
   const pan = spatialPan(pos);
   const vol = clamp(1 / (1 + distToPlayer * 0.075), 0.08, 1);
   if (p.type === 'he') {
+    disturbSmokeAt(pos);
     spawnExplosionFx(pos, false);
     Sound.explosion(vol, pan);
     if (distToPlayer < 18) G.shake = Math.max(G.shake, clamp(1 - distToPlayer / 18, 0, 1) * 0.8);
@@ -242,7 +251,7 @@ function detonateNade(p) {
     igniteFire(pos, p.owner);
   } else {
     spawnSmoke(pos);
-    Sound._noise({ type: 'highpass', freq: 2200, vol: 0.22, dur: 1.1, attack: 0.05, pan });
+    Sound.smokeBloom(vol, pan);
   }
 }
 
@@ -256,7 +265,7 @@ function igniteFire(pos, owner) {
   f.visual = createFireVisual(f.pos, f.radius);
   scene.add(f.visual);
   fires.push(f);
-  Sound.whoosh();
+  Sound.fireIgnite(clamp(1 / (1 + f.pos.distanceTo(camera.position) * .075),.08,1), spatialPan(f.pos));
 }
 function fireAt(x, z) {
   for (let i = 0; i < fires.length; i++) { const f = fires[i]; if (Math.hypot(f.pos.x - x, f.pos.z - z) < f.radius && losClear(f.pos.x, f.pos.z, x, z, true)) return f; }
@@ -266,7 +275,9 @@ function updateFires(dt) {
   for (let i = fires.length - 1; i >= 0; i--) {
     const f = fires[i];
     f.t += dt;
-    if (f.t >= f.dur || smokeBlocksPoint(f.pos.x,f.pos.z)) {
+    const smothered = f.t < f.dur && smokeBlocksPoint(f.pos.x,f.pos.z);
+    if (f.t >= f.dur || smothered) {
+      if(smothered) Sound.fireOut(clamp(1 / (1 + f.pos.distanceTo(camera.position) * .075),.08,1), spatialPan(f.pos));
       disposeThrowableVisual(f);
       fires.splice(i, 1);
       continue;
@@ -325,7 +336,9 @@ function updateSmokes(dt) {
       continue;
     }
     const fade = clamp(s.t / 0.38, 0, 1) * clamp((s.dur - s.t) / 1.35, 0, 1);
-    updateSmokeVisual(s.visual, {radius:Math.max(0.08, smokeBlockingRadius(s)), age:s.t, fade, time:G.time});
+    const opening=smokeBreachRadius(s);
+    const breach=opening>0 ? {x:s.breach.x,z:s.breach.z,radius:opening} : null;
+    updateSmokeVisual(s.visual, {radius:Math.max(0.08, smokeBlockingRadius(s)), age:s.t, fade, time:G.time, breach});
   }
 }
 

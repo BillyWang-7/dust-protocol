@@ -337,6 +337,27 @@ const Sound = {
     this._click(780, 0.16 * v, 0.028, 0, 'triangle', 'detail', pan);
     this._noise({ freq: 1190, freqEnd: 770, q: 0.88, vol: 0.17 * v, dur: 0.046, pan, bus: 'detail' });
   },
+  smokeBloom(vol = 1, pan = 0) {
+    const v = this._unit(vol);
+    if (v < .015) return;
+    this._noise({ freq: 1460, freqEnd: 410, q: .9, vol: .16 * v, dur: .080, pan, bus: 'detail' });
+    this._noise({ type: 'highpass', freq: 2420, freqEnd: 1070, vol: .29 * v, dur: 1.10, attack: .10, delay: .033, pan, bus: 'detail' });
+  },
+  fireIgnite(vol = 1, pan = 0) {
+    const v = this._unit(vol);
+    if (v < .015) return;
+    this._click(2330, .17 * v, .053, 0, 'triangle', 'detail', pan);
+    this._noise({ freq: 580, freqEnd: 223, q: .75, vol: .36 * v, dur: .37, attack: .029, delay: .046, pan });
+    for (const [delay, freq] of [[.106,1810],[.175,1420],[.259,2080]]) {
+      this._noise({ freq, freqEnd: freq * .55, q: 1.4, vol: .10 * v, dur: .052, delay, pan, bus: 'detail' });
+    }
+  },
+  fireOut(vol = 1, pan = 0) {
+    const v = this._unit(vol);
+    if (v < .015) return;
+    this._noise({ freq: 920, freqEnd: 260, q: .81, vol: .27 * v, dur: .37, attack: .015, pan, bus: 'detail' });
+    this._noise({ type: 'highpass', freq: 1850, freqEnd: 760, vol: .13 * v, dur: .51, attack: .039, delay: .04, pan, bus: 'detail' });
+  },
   whoosh() {
     this._noise({ freq: 434, freqEnd: 1510, q: 0.92, vol: 0.22, dur: 0.15, bus: 'detail' });
   },

@@ -79,8 +79,9 @@ function plantBomb(bot) {
   bomb.state = 'planted';
   bomb.site = G.tSite;
   bomb.carrier = null; bomb.planter = null; bomb.plantProgress = 0;
-  bomb.pos.copy(tileCenter(...PLANT_TILES[bomb.site]));
+  bomb.pos.copy(plantSiteAt(bot.pos.x,bot.pos.z) === bomb.site ? bot.pos : tileCenter(...PLANT_TILES[bomb.site]));
   bomb.pos.y = 0;
+  bot.money = Math.min(MAX_MONEY, bot.money + 300);
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
@@ -88,6 +89,7 @@ function plantBomb(bot) {
   bomb.mesh.visible = true;
   G.phase = 'planted';
   G.phaseTime = BOMB_TIMER;
+  bomb.nextRetakeReview=G.time+1;
   bot.planting = false; bot.state = 'hold'; bot.holdReached = true; bot.path = []; bot.pathIdx = 0;
   bot.holdTile = T_HOLDS[bomb.site][bot.teamSlot % 5];
   bot.holdYaw = tacticalHoldYaw(bomb.site, TT, bot.holdTile, bot.teamSlot);
@@ -105,10 +107,8 @@ function plantBombByPlayer(site) {
   bomb.state = 'planted';
   bomb.site = s;
   G.tSite = s;
-  const pt = tileCenter(...PLANT_TILES[s]);
-  const dx = player.pos.x - pt.x, dz = player.pos.z - pt.z, d = Math.hypot(dx, dz) || 1;
-  const off = Math.min(d, 1.15);
-  bomb.pos.set(player.pos.x - dx / d * off, 0, player.pos.z - dz / d * off);
+  const pos = plantSiteAt(player.pos.x,player.pos.z) === s ? player.pos : tileCenter(...PLANT_TILES[s]);
+  bomb.pos.set(pos.x,0,pos.z);
   bomb.carrier = null; bomb.planter = player; bomb.plantProgress = 0;
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
@@ -128,6 +128,7 @@ function plantBombByPlayer(site) {
   }
   G.phase = 'planted';
   G.phaseTime = BOMB_TIMER;
+  bomb.nextRetakeReview=G.time+1;
   showKillPop('C4 已安放  +$300');
   Sound.bombPlanted();
   addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
@@ -184,27 +185,78 @@ function giveDefuseRoute(bot, route) {
 }
 
 function orderCTRetake() {
-  const approaches = SITE_TILES[bomb.site];
-  for (const b of bots) {
-    if (b.team !== CT || !b.alive) continue;
-    if (b.defusing && canDefuseAtBomb(b)) continue;
-    b.retakeDefuser = false; b.defusing = false;
-    const tile = approaches[b.teamSlot % approaches.length];
-    b.holdTile = tile; b.retakeTile = tile;
-    b.holdYaw = yawTo(bomb.pos.x - b.pos.x, bomb.pos.z - b.pos.z);
-    b.postPlant = true;
+  const site=bomb.site, approaches = SITE_TILES[site];
+  const roster=bots.filter(b=>b.team===CT && b.alive && !(b.defusing && canDefuseAtBomb(b)));
+  const orders=[];
+  for (const b of roster) {
+    b.retakeDefuser = false; b.defusing = false; b.postPlant = true;
     const st = worldToTile(b.pos.x, b.pos.z);
-    const path = planPath([[st.c, st.r], tile]);
-    b.path = path || []; b.pathIdx = 0; b.goalTile = tile;
-    b.state = path && path.length ? 'retake_move' : 'retake_hold';
-    b.holdReached = b.state === 'retake_hold'; b.moving = !b.holdReached;
+    const tile = approaches[b.teamSlot % approaches.length];
+    const path = planPath([[st.c,st.r],tile]);
+    const elbow = site==='B' && st.c>=17 && st.r<15
+      ? planPath([[st.c,st.r],[20,12],[18,14],[17,14],[15,14],tile]) : null;
+    orders.push({b,tile,path,elbow});
+  }
+  // Send at most one escort through B's separate side entrance when the detour is sensible.
+  const alt=orders.filter(o=>o.elbow?.length && (!o.path || o.elbow.length <= o.path.length+8))
+                  .sort((a,b)=>a.elbow.length-b.elbow.length)[0];
+  for(const o of orders){
+    const {b,tile}=o, path=o===alt?o.elbow:o.path;
+    b.holdTile=tile; b.retakeTile=tile; b.goalTile=tile;
+    b.holdYaw=tacticalHoldYaw(site,CT,tile,b.teamSlot);
+    b.path=path||[]; b.pathIdx=0; b.retakeLane=o===alt?'elbow':'direct';
+    b.state=path?.length?'retake_move':'retake_hold';
+    b.holdReached=b.state==='retake_hold'; b.moving=!b.holdReached;
   }
   reassignDefuser();
+  // Defuser takes the quickest feasible route; keep at least one escort on the elbow when available.
+  if(alt?.b.retakeDefuser){
+    alt.b.retakeLane='defuse';
+    const backup=orders.filter(o=>o!==alt && o.elbow?.length && (!o.path || o.elbow.length<=o.path.length+8))
+      .sort((a,b)=>a.elbow.length-b.elbow.length)[0];
+    if(backup){backup.b.path=backup.elbow;backup.b.pathIdx=0;backup.b.state='retake_move';backup.b.retakeLane='elbow';}
+  }
 }
 
+function retakeETA(entity,route) {
+  if (!route) return Infinity;
+  const travel = route.metres / Math.max(1,entity.moveSpeed || 4.25);
+  const interact = entity.defuseKit ? DEFUSE_KIT_TIME : DEFUSE_TIME;
+  return travel + interact + Math.max(0,(entity.flashUntil || 0)-G.time);
+}
+function startDefensiveSave(roster) {
+  const exits=SPAWN_TILES.CT.filter(t=>{
+    const p=tileCenter(...t);return Math.hypot(p.x-bomb.pos.x,p.z-bomb.pos.z)>C4_BLAST_MAX+3;
+  });
+  for(const b of roster) {
+    if(b.saving)continue;
+    const st=worldToTile(b.pos.x,b.pos.z);
+    let best=null;
+    for(const tile of exits){
+      const path=planPath([[st.c,st.r],tile]);
+      if(path && (!best || path.length<best.path.length))best={path,tile};
+    }
+    if(!best)continue;
+    b.saving=true; b.retakeDefuser=false; b.defusing=false; b.retakeLane='save';
+    b.path=best.path; b.pathIdx=0; b.goalTile=best.tile; b.holdTile=best.tile;
+    b.retakeTile=best.tile; b.holdYaw=yawTo(bomb.pos.x-b.pos.x,bomb.pos.z-b.pos.z);
+    b.state=best.path.length?'retake_move':'retake_hold'; b.moving=!!best.path.length;
+  }
+}
+function reviewRetakeClock() {
+  if(G.phase!=='planted' || bomb.state!=='planted' || bomb.timer>17) return;
+  if(bomb.activeDefuser && canDefuseAtBomb(bomb.activeDefuser)) return;
+  if(player.defusing && canDefuseAtBomb(player)) return;
+  const ct=bots.filter(b=>b.team===CT&&b.alive&&!b.saving);
+  if(!ct.length)return;
+  const assets=player.alive && player.team===CT ? [...ct,player] : ct;
+  if(assets.some(e=>retakeETA(e,routeToDefuse(e))+.10<bomb.timer))return;
+  bomb.botDefuser=null;
+  startDefensiveSave(ct);
+}
 function reassignDefuser() {
   if (bomb.state !== 'planted') return;
-  const ctAlive = bots.filter(b => b.team === CT && b.alive);
+  const ctAlive = bots.filter(b => b.team === CT && b.alive && !b.saving);
   const current = bomb.activeDefuser?.isBot ? bomb.activeDefuser : bomb.botDefuser;
   if (current && current.defusing && canDefuseAtBomb(current)) {
     for (const b of ctAlive) b.retakeDefuser = b === current;
@@ -217,8 +269,7 @@ function reassignDefuser() {
     if (d < closestD) { closest = b; closestD = d; }
     const route = routeToDefuse(b);
     if (!route) continue;
-    const finish = route.metres / (b.moveSpeed || 4.25) + (b.defuseKit ? DEFUSE_KIT_TIME : DEFUSE_TIME) +
-      Math.max(0, (b.flashUntil || 0) - G.time);
+    const finish = retakeETA(b,route);
     if (finish < eta) { best = b; bestRoute = route; eta = finish; }
   }
   const volunteer = best || closest;
@@ -243,6 +294,9 @@ function updateBomb(dt) {
     }
   }
   if (bomb.state === 'planted') {
+    if (bomb.nextRetakeReview !== undefined && G.time>=bomb.nextRetakeReview && bomb.timer<=17) {
+      bomb.nextRetakeReview=G.time+1.1;reviewRetakeClock();
+    }
     const fuse = bomb.timer;
     const liveDefuse = G.phase === 'planted';
     const pDef = liveDefuse && player.defusing && canDefuseAtBomb(player);
@@ -328,6 +382,7 @@ function updateBomb(dt) {
 function defuseBomb() {
   if (bomb.state !== 'planted') return;
   const byPlayer = !!bomb.playerDefusing;
+  const defuser = bomb.activeDefuser || bomb.botDefuser;
   bomb.state = 'defused';
   bomb.defuseProgress = 1;
   bomb.activeDefuser = null;
@@ -341,7 +396,7 @@ function defuseBomb() {
     G.playerDefused = true; G.stats.defuses++;
     player.money = Math.min(MAX_MONEY, player.money + 300);
     showMoneyDelta(300);
-  }
+  } else if (defuser?.isBot) defuser.money = Math.min(MAX_MONEY, defuser.money + 300);
   endRound(CT, '炸弹已拆除', 'defuse');
 }
 

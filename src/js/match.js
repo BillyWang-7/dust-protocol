@@ -49,11 +49,11 @@ function startMatch(options = {}) {
   G.paused = false;
   G.buyOpen = false;
   G.scoreOpen = false;
-  G.round = 0; G.ctScore = 0; G.tScore = 0;
+  G.round = 0; G.ctScore = 0; G.tScore = 0; G.roundHistory = [];
   G.half = 1; G.roundInHalf = 0; G.justSwapped = false;
   G.ot = 0; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
   G.exploding = false; G.spectateFP = false;
-  G.lossStreak = { CT: 0, T: 0 };
+  G.lossStreak = { CT: 1, T: 1 };
   G.playerDefused = false;
   G.bestStreak = 0; G.currentStreak = 0;
   G.ctRotateSite = ''; G.ctRotateT = 0; G.lastTPlan = null; G.attackHistory = [];
@@ -81,7 +81,7 @@ function startRound(first) {
     G.roundInHalf = ((G.round - 1) % HALF_ROUNDS) + 1;
   }
   G.phase = 'buy';
-  G.buyTime = first ? 12 : 10;
+  G.buyTime = BUY_DURATION;
   G.buyDuration = G.buyTime;
   G.liveTime = LIVE_DURATION;
   G.phaseTime = G.buyTime;
@@ -138,7 +138,7 @@ function startRound(first) {
     b.heardT = -10; b.heardKind = ''; b.heardQuality = 0; b.stepDist = 0; b.heardDefuseUntil = 0;
     b.plantT = 0; b.planting = false; b.moving = false; b.speedNow = 0; b.walkT = 0;
     b.clearLineUntil = 0; b.nextDefuseRouteT = 0;
-    b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
+    b.saving = false; b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
     b.throwT = 0; b.gunKick = 0; b.viewPitch = 0; b.nextPlantRouteT = 0; b.flashT = 0; b.rotating = false; b.rotSite = null;
     b.damageContrib = {};
     b.lastShotT = -10; b.lastNadeRoll = -10; b.nadeCooldown = 0; b.throwT = 0; b.hitShake = 0;
@@ -176,7 +176,7 @@ function startRound(first) {
     m.pack.visible = false;
   }
   // bomb
-  bomb.state = 'carried'; bomb.planter = null; bomb.timer = BOMB_TIMER;
+  bomb.state = 'carried'; bomb.planter = null; bomb.timer = BOMB_TIMER; delete bomb.nextRetakeReview;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.retriever = null; bomb.nextBeep = 0; bomb.nextDefuseTick = 0; bomb.plantProgress = 0;
   bomb.site = G.tSite;
@@ -224,11 +224,25 @@ function checkRoundEnd() {
   if (ctAlive === 0) { endRound(TT, '反恐精英全员阵亡', 'elim'); return; }
 }
 
+function lossBonus(team) {
+  return 1400 + Math.min(4, Math.max(0, G.lossStreak[team] || 0)) * 500;
+}
+function competitiveRoundIncome(team, winner, type, alive) {
+  if (team === winner) return type === 'defuse' || type === 'explosion' ? 3500 : 3250;
+  if (team === TT && type === 'time' && alive) return 0;
+  return lossBonus(team) + (team === TT && type === 'defuse' ? 800 : 0);
+}
+
 function endRound(winner, reason, type) {
   if (G.phase === 'roundEnd' || G.state !== 'playing') return;
   G.phase = 'roundEnd';
   G.roundEndWinner = winner; G.roundEndReason = reason; G.roundEndType = type;
-  G.roundEndT = 0; G.roundEndDur = 6.0;   // 6s post-round window: move freely and loot enemy weapons
+  (G.roundHistory ||= []).push({round:G.round,half:G.half,ot:G.ot,otHalf:G.otHalf,winner,
+    site:['planted','defused','exploded'].includes(bomb.state) ? bomb.site : null,
+    type,remaining:type==='defuse'||type==='explosion'?bomb.timer:G.phaseTime,
+    counts:{CT:countAlive(CT),T:countAlive(TT)}});
+  if(G.roundHistory.length>120) G.roundHistory.shift();
+  G.roundEndT = 0; G.roundEndDur = ROUND_RESTART_DELAY;
   for (const b of bots) {
     if (b.alive) { b.target = null; b.moving = false; b.speedNow = 0; b.defusing = false; b.planting = false; b.path = []; }
     b.specHide = false;
@@ -243,22 +257,19 @@ function endRound(winner, reason, type) {
     $('scopeOverlay').classList.remove('on');
     $('crosshair').classList.remove('scoped');
   }
-  if (winner === CT) { G.ctScore++; G.lossStreak.CT = 0; G.lossStreak.T = Math.min(4, G.lossStreak.T + 1); }
-  else { G.tScore++; G.lossStreak.T = 0; G.lossStreak.CT = Math.min(4, G.lossStreak.CT + 1); }
+  // Calculate payout from pre-result loss counters; then move each team's counter one step.
+  const incomes = new Map([player, ...bots].map(e => [e, competitiveRoundIncome(e.team, winner, type, e.alive)]));
+  if (winner === CT) G.ctScore++; else G.tScore++;
+  for(const team of [CT,TT]) G.lossStreak[team] = clamp((G.lossStreak[team] || 0) + (team===winner ? -1 : 1), 0, 4);
   if (G.ot > 0) {
     if (!G.otScore) G.otScore = { CT: 0, T: 0 };
     G.otScore[winner] = (G.otScore[winner] || 0) + 1;
   }
   const playerWon = winner === player.team;
-  let reward;
-  if (playerWon) reward = 3250;
-  else reward = 1400 + Math.min(3, Math.max(0, G.lossStreak[player.team] - 1)) * 500;
+  const reward = G.cpuOnly ? 0 : incomes.get(player);
   player.money = Math.min(MAX_MONEY, player.money + reward);
-  showMoneyDelta(reward);
-  for (const b of bots) {
-    const payout = b.team === winner ? 3250 : 1400 + Math.min(3, Math.max(0,(G.lossStreak[b.team]||1)-1))*500;
-    b.money = Math.min(MAX_MONEY, (b.money ?? 800) + payout);
-  }
+  if (reward > 0) showMoneyDelta(reward);
+  for (const b of bots) b.money = Math.min(MAX_MONEY, (b.money ?? 800) + incomes.get(b));
   G.lastReward = reward;
   if (playerWon) Sound.roundWin(); else Sound.roundLose();
   onRoundEndUI(winner, reason, reward, type);
@@ -293,7 +304,7 @@ function halftimeSwap() {
   swapSides();
   G.half = 2;
   // fresh half economy/loadout
-  G.lossStreak = { CT: 0, T: 0 };
+  G.lossStreak = { CT: 1, T: 1 };
   for (const b of bots) { b.looted = false; b.lootedGun = false; b.money = 800; }
   player.money = 800;
   player.armor = 0; player.helmet = false;
@@ -304,7 +315,7 @@ function halftimeSwap() {
 }
 
 function resetForOvertime() {
-  G.lossStreak = { CT: 0, T: 0 };
+  G.lossStreak = { CT: 1, T: 1 };
   for (const b of bots) { b.looted = false; b.lootedGun = false; b.money = OT_MONEY; }
   player.money = OT_MONEY;
   player.armor = 0; player.helmet = false;
@@ -316,9 +327,8 @@ function resetForOvertime() {
 // 常规时间 8:8 → 加时赛 OT1（MR3：每半场 3 回合，先取 4 个加时回合胜者赢下比赛；3:3 则再打一个加时）
 function startOvertime() {
   G.ot = 1; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
-  swapSides();
   resetForOvertime();
-  addKillfeed({ sys: true, text: `8 : 8 · 进入加时赛 OT1（每半场 ${OT_HALF_ROUNDS} 回合，先取 ${OT_WIN} 胜）` });
+  addKillfeed({ sys: true, text: `${HALF_ROUNDS} : ${HALF_ROUNDS} · 进入加时赛 OT1（每半场 ${OT_HALF_ROUNDS} 回合，先取 ${OT_WIN} 胜）` });
 }
 function startNextOvertime() {
   G.ot++;
@@ -349,7 +359,7 @@ function updateRound(dt) {
         if (G.otHalf === 1 && G.otRoundInHalf >= OT_HALF_ROUNDS) {
           swapSides();
           G.otHalf = 2; G.otRoundInHalf = 0;
-          G.justSwapped = true;
+          resetForOvertime();
           addKillfeed({ sys: true, text: '加时赛换边 · 你现在是' + (player.team === CT ? '反恐精英' : '恐怖分子') });
         } else if (G.otHalf === 2 && G.otRoundInHalf >= OT_HALF_ROUNDS) {
           startNextOvertime();

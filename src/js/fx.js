@@ -59,19 +59,19 @@ function spawnParticle(pos, vel, opt = {}) {
   p.active = true; p.t = 0;
   p.life = opt.life || 0.5;
   p.grav = opt.grav === undefined ? 2 : opt.grav;
-  p.size = opt.size || 0.25;
+  p.size = opt.size || 0.25; p.aspect=opt.aspect||1;
   p.grow = opt.grow === undefined ? 1.8 : opt.grow;
   p.op = opt.opacity === undefined ? 0.65 : opt.opacity;
   p.rotSpd = opt.rotSpd || 0;
   p.vel.copy(vel);
-  p.mat.map = opt.tex || (opt.glow ? TEX.glow : TEX.dust);
+  const tex=opt.tex || (opt.glow ? TEX.glow : TEX.dust);
+  const mode=opt.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+  if(p.mat.map!==tex||p.mat.blending!==mode){p.mat.map=tex;p.mat.blending=mode;p.mat.needsUpdate=true;}
   p.mat.color.setHex(opt.color === undefined ? 0xffe0b0 : opt.color);
-  p.mat.blending = opt.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
-  p.mat.rotation = rand(0, Math.PI * 2);
+  p.mat.rotation = opt.rotation ?? rand(0, Math.PI * 2);
   p.mat.opacity = p.op;
-  p.mat.needsUpdate = true;
   p.sprite.position.copy(pos);
-  p.sprite.scale.setScalar(p.size);
+  p.sprite.scale.set(p.size*p.aspect,p.size,1);
   p.sprite.visible = true;
 }
 
@@ -82,6 +82,12 @@ function spawnShellEject(origin, right, up, fwd) {
 }
 
 function spawnDustPuff(point, normal, count = 4, color = 0xd9bf94, power = 1) {
+  if(count>=2){
+    // The chip is crisp and gone within a few frames; dust communicates the surface afterward.
+    const chip=normal.clone().multiplyScalar(rand(2.6,4.2)*power);
+    chip.x+=rand(-.55,.55);chip.y+=rand(.35,1.05);chip.z+=rand(-.55,.55);
+    spawnParticle(point,chip,{tex:TEX.impactChip,life:.15,size:.064,aspect:2.1,grow:.7,opacity:.91,color,grav:5.2,rotSpd:5.7});
+  }
   for (let i = 0; i < count; i++) {
     const vel = new THREE.Vector3(
       normal.x * rand(0.6, 2.2) * power + rand(-0.7, 0.7),
@@ -102,7 +108,9 @@ function spawnBlood(point, dir, count = 5) {
 
 function spawnDecal(point, normal, scale = 0.15, opacity = 0.92, color = 0xffffff) {
   const d = FX.decals[FX.decalIdx++ % FX.decals.length];
-  d.mesh.material.map = TEX.hole;
+  const stamp=scale>=1?TEX.scorch:TEX.hole;
+  if(d.mesh.material.map!==stamp){d.mesh.material.map=stamp;d.mesh.material.needsUpdate=true;}
+  d.age=0;d.alpha=opacity;d.lifetime=scale>=1?12:8;
   d.mesh.material.opacity = opacity;
   d.mesh.material.color.setHex(color);
   d.mesh.material.needsUpdate = true;
@@ -163,9 +171,16 @@ function updateFx(dt) {
     p.vel.y -= p.grav * dt;
     p.sprite.position.addScaledVector(p.vel, dt);
     if (p.sprite.position.y < 0.03) { p.sprite.position.y = 0.03; p.vel.y *= -0.2; p.vel.x *= 0.8; p.vel.z *= 0.8; }
-    p.sprite.scale.setScalar(p.size * (1 + (p.grow - 1) * k));
+    const span=p.size*(1+(p.grow-1)*k);
+    p.sprite.scale.set(span*p.aspect,span,1);
     p.mat.opacity = p.op * (1 - k) * Math.min(1, k * 8 + 0.25);
     p.mat.rotation += p.rotSpd * dt;
+  }
+  for(const d of FX.decals){
+    if(!d.mesh.visible)continue;
+    d.age+=dt;
+    if(d.age>=d.lifetime){d.mesh.visible=false;continue;}
+    d.mesh.material.opacity=d.alpha*Math.min(1,(d.lifetime-d.age)/1.4);
   }
   // explosions
   for (let i = FX.explosions.length - 1; i >= 0; i--) {
@@ -236,6 +251,7 @@ const SMOKE_FRAGMENT=`
   uniform vec3 uCenter, uExtent;
   uniform float uTime, uFade, uSeed;
   uniform bool uInside;
+  uniform vec3 uBreach; // world x/z, radius in metres
   ${AREA_CLIP_SHADER}
   float billow(vec3 p){
     // Periodic, world-stable billows using four overlapping, advected wave bands.
@@ -266,6 +282,11 @@ const SMOKE_FRAGMENT=`
       float edge=1.0-length(p);
       float node=smoothstep(.015,.32,edge+(n-.48)*.20+(n2-.46)*.08);
       node*=footprintClip(p.xz);
+      if(uBreach.z>0.0){
+        vec2 world=uCenter.xz+p.xz*uExtent.xz;
+        float rim=min(.22,uBreach.z*.22);
+        node*=smoothstep(uBreach.z-rim,uBreach.z,length(world-uBreach.xy));
+      }
       sum+=node;
       shade+=node*clamp(.30+n*.31+n2*.17+clamp(p.y,-1.0,1.0)*.19,.12,.91);
     }
@@ -290,6 +311,10 @@ function updateSmokeVisual(mesh,state={}){
   mesh.material.uniforms.uCenter.value.copy(mesh.position);
   mesh.material.uniforms.uExtent.value.copy(mesh.scale);
   mesh.material.uniforms.uClipRatio.value=r/mesh.userData.clipRadius;
+  const b=state.breach;
+  const breach=mesh.material.uniforms.uBreach.value;
+  if(b&&Number.isFinite(b.x)&&Number.isFinite(b.z)&&Number.isFinite(b.radius)&&b.radius>0)breach.set(b.x,b.z,b.radius);
+  else breach.set(0,0,0);
   areaFxTime(mesh.material,state);
 }
 const AREA_CAMERA_POS=new THREE.Vector3();
@@ -299,7 +324,7 @@ function createSmokeVisual(center,radius){
     uniforms:{
       uCenter:{value:new THREE.Vector3()},uExtent:{value:new THREE.Vector3()},
       uTime:{value:0},uFade:{value:1},uSeed:{value:(center.x*.471+center.z*.375)%16},
-      uInside:{value:false},uClip:{value:areaClipMap(center,radius)},uClipRatio:{value:1}
+      uInside:{value:false},uBreach:{value:new THREE.Vector3()},uClip:{value:areaClipMap(center,radius)},uClipRatio:{value:1}
     },transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true
   });
   const mesh=new THREE.Mesh(FX_SMOKE_GEO,material);

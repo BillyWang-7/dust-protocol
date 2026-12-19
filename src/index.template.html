@@ -119,7 +119,8 @@
           <div class="weapon-title"><div id="weaponName">USP-S</div><span id="penTag" class="pen-tag hidden"></span></div>
           <div id="weaponSub">消音手枪 · 半自动</div>
         </div>
-        <div class="ammo-nums"><span id="ammoMag">12</span><span class="slash">/</span><span id="ammoReserve">24</span></div>
+        <div class="ammo-nums"><span id="ammoMag">12</span><span class="slash">/</span><span id="ammoReserve" title="备用弹匣">2</span><small id="ammoReserveUnit">匣</small></div>
+        <meter id="ammoMeter" class="hidden" min="0" max="12" low="3" optimum="12" value="12" aria-label="当前弹匣余弹"></meter>
       </div>
       <div id="nadeRow"></div>
       <div id="slotRow"></div>
@@ -136,7 +137,7 @@
           <h2 id="armoryTitle">装备购买</h2>
         </div>
         <div class="buy-head-right">
-          <div class="buy-money"><span>可用资金</span><b id="buyMoney">$800</b></div>
+          <div class="buy-money"><span>可用资金</span><b id="buyMoney">$800</b><small id="buyLossBonus" class="buy-loss-bonus"></small></div>
           <div class="buy-timer"><span>准备时间</span><b id="buyTimer">0:12</b></div>
           <button id="btnCloseBuy" class="btn-ghost">完成购买 <kbd data-key-label="buy">B</kbd></button>
         </div>
@@ -157,7 +158,12 @@
         <div class="eyebrow">TACTICAL REPORT / 战况</div>
         <div class="score-line"><span class="ct-text">反恐精英</span> <b id="sbCt">0</b> <i>—</i> <b id="sbT">0</b> <span class="t-text">恐怖分子</span></div>
       </div>
+      <div id="sbPhase" class="sb-phase"></div>
       <div id="scoreBody"></div>
+      <section class="round-ledger" aria-labelledby="roundLedgerTitle">
+        <header><h3 id="roundLedgerTitle">回合记录</h3><span id="roundLedgerCount"></span></header>
+        <ol id="roundLedger"></ol>
+      </section>
       <div class="sb-note">敌方武器仅在己方亲眼看到其使用后显示 · 资金为当前持有</div>
     </div>
   </div>
@@ -177,7 +183,7 @@
         <p class="menu-desc">任选先守或先攻，也可开局抽签。打完前八回合双方换边；先得 9 分获胜，8:8 进入加时。</p>
         <div class="menu-stats">
           <div><b>5 v 5</b><span>战术爆破 · CT / T 双阵营</span></div>
-          <div><b>先胜 9 回合</b><span>MR17 · 8 回合换边</span></div>
+          <div><b data-match-target></b><span data-match-format></span></div>
           <div><b>20 种枪械</b><span>4 类投掷物 · 护甲</span></div>
           <div><b>A / B 双爆破点</b><span>A 长短路 · 市集 · B 隧道</span></div>
         </div>
@@ -360,7 +366,7 @@
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V__VERSION__</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V__VERSION__</b> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 

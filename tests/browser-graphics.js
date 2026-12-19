@@ -61,9 +61,62 @@
       'existing persistence key saves the explicit preset');
     const auto = preset('auto');
     must(auto.profile === 'quality', 'auto restarts at its quality profile');
+    const mouseMove = (dx, dy, x = 360, y = 300) => {
+      const event = new MouseEvent('mousemove', { clientX: x, clientY: y });
+      Object.defineProperties(event, { movementX: { value: dx }, movementY: { value: dy } });
+      document.dispatchEvent(event);
+    };
+    d.G.locked = true;
+    d.G.shake = d.player.recoilP = d.player.recoilY = 0;
+    const tickBeforeLook = d.simClock.tick, timeBeforeLook = d.G.time;
+    const oldYaw = d.player.yaw;
+    mouseMove(137, 42);
+    d.renderScene();
+    must(oldYaw !== d.player.yaw && d.camera.rotation.y === d.player.yaw
+      && d.camera.rotation.x === d.player.pitch && d.simClock.tick === tickBeforeLook && d.G.time === timeBeforeLook,
+      'mouse input appears in a render-only frame without moving simulation time');
+    const crosshairRay = d.camera.quaternion.clone();
+    const oldClone = d.camera.quaternion.clone;
+    let fireRay;
+    d.camera.quaternion.clone = function () {
+      const q = oldClone.call(this);
+      if (!fireRay) fireRay = q;
+      return q;
+    };
+    try { d.fireGun(); }
+    finally { delete d.camera.quaternion.clone; }
+    must(fireRay?.equals(crosshairRay), 'shot receives the same camera quaternion as the last visible aim');
+    d.renderScene();
+    must(!crosshairRay.equals(d.camera.quaternion), 'recoil appears on the next render, not the next tick');
+    d.G.locked = false;
+    d.G.fallbackLock = true;
+    d.G.shake = d.player.recoilP = d.player.recoilY = 0;
+    mouseMove(0, 0, window.innerWidth - 1);
+    const preEdgeYaw = d.player.yaw;
+    d.updatePlayer(1 / 60);
+    must(d.player.yaw !== preEdgeYaw && d.camera.rotation.y === d.player.yaw,
+      'window-edge fallback turning reaches the simulation aim in the same tick');
+    d.startMatch({ exhibition: true });
+    d.beginLivePhase();
+    const a = d.bots[0], b = d.bots.find(other => other.team !== a.team);
+    d.G.spectateFP = false;
+    d.G.spectateTargetId = a.id;
+    d.stepSim(1 / 60);
+    const oldOrbit = d.camera.position.clone();
+    d.G.spectateTargetId = b.id;
+    d.stepSim(1 / 60);
+    const anchor = b.pos.clone().add(new d.THREE.Vector3(0, 1.35, 0));
+    must(oldOrbit.distanceTo(anchor) > 50 && d.camera.position.distanceTo(anchor) < 4.5,
+      'switching distant spectators cuts to the new orbit instead of crossing rooms');
+    d.camera.position.copy(oldOrbit); // adversarial starting pose for orbit easing
+    d.stepSim(1 / 60);
+    anchor.copy(b.pos).add(new d.THREE.Vector3(0, 1.35, 0));
+    const arm = d.camera.position.clone().sub(anchor), armLength = arm.length();
+    must(armLength < 4.5 && (armLength < .03 || !d.rayWorld(anchor, arm.normalize(), armLength - .02)),
+      'eased third-person camera is constrained to the live unobstructed orbit');
   } finally {
     if (dpr) Object.defineProperty(window, 'devicePixelRatio', dpr);
     else delete window.devicePixelRatio;
   }
-  return { passed: results.length, results, tiers };
+  return { passed: results.length, results, tiers, frameTiming: d.frameTiming };
 })()

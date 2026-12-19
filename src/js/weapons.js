@@ -3,14 +3,11 @@
    ============================================================ */
 /* ---------------- shooting ---------------- */
 // The dynamic reticle and actual shot use the same angular envelope.
-function effectivePlayerGunSpread(def, firstShot = G.time - player.lastShotT >= 0.42) {
-  const spread = computeSpread(def);
-  return firstShot && player.onGround && Math.hypot(player.vel.x, player.vel.z) < 0.35 &&
-    !def.pellets && !def.scope ? Math.min(spread, 0.0008) : spread;
-}
+function effectivePlayerGunSpread(def) { return computeSpread(def); }
 function computeSpread(def) {
   const speed = Math.hypot(player.vel.x, player.vel.z);
-  const ratio = clamp(speed / 5.3, 0, 1.5);
+  const top = 5.3 * (def.speed || 1);
+  const ratio = clamp((speed/top - .30) / .70, 0, 1.5);
   let sp;
   if (def.scope) {
     if (player.scoped) {
@@ -23,7 +20,7 @@ function computeSpread(def) {
   } else {
     sp = def.spread + player.bloom + ratio * def.moveSpread;
   }
-  if (!player.onGround) sp += 0.075;
+  if (!player.onGround) sp += .043 + Math.min(.05, Math.abs(player.vel.y || 0) * .008);
   if (player.crouchK > 0.5) sp *= 0.72;
   return sp;
 }
@@ -32,10 +29,11 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
   let best = null;
   for (const b of bots) {
     if (!b.alive || b.team !== targetTeam) continue;
-    const bx = b.pos.x, bz = b.pos.z;
+    const bx = b.pos.x, bz = b.pos.z, by = b.pos.y || 0;
+    const drop = /^(plant|defuse)$/.test(b.state) ? .08 : .30 * (b.crouchK || 0);
     // head sphere
     {
-      const cx = bx, cy = 1.64, cz = bz, r = 0.19;
+      const cx = bx, cy = by + 1.66 - drop, cz = bz, r = 0.19;
       const ox = origin.x - cx, oy = origin.y - cy, oz = origin.z - cz;
       const bq = ox * dir.x + oy * dir.y + oz * dir.z;
       const cq = ox * ox + oy * oy + oz * oz - r * r;
@@ -47,12 +45,12 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
     }
     // torso
     {
-      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, 0.86, bz - 0.28, bx + 0.3, 1.47, bz + 0.28);
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + .86 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
       if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'body' };
     }
     // legs
     {
-      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.25, 0.0, bz - 0.25, bx + 0.25, 0.86, bz + 0.25);
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - .25, by, bz - .25, bx + .25, by + .86 - drop, bz + .25);
       if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'legs' };
     }
   }
@@ -75,7 +73,6 @@ function fireGun() {
   if (G.phase !== 'roundEnd') G.stats.shots++;   // post-round free fire is not part of match accuracy
   player.nextFire = G.time + 60 / def.rpm;
   const firingSpray = (G.time - player.lastShotT) < 0.42;
-  const firstShot = !firingSpray;
   if (firingSpray) player.sprayCount++; else player.sprayCount = 1;
   player.lastShotT = G.time;
   // --- 1. capture the exact view direction shown by the crosshair BEFORE applying this shot's recoil ---
@@ -84,7 +81,7 @@ function fireGun() {
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
   const origin = camera.position.clone();
-  const sp = effectivePlayerGunSpread(def, firstShot);
+  const sp = effectivePlayerGunSpread(def);
   // --- 2. then add recoil so the view kicks after the bullet has left ---
   const pat = [0, 0.7, -0.4, 0.85, -0.6, 0.45, -0.3, 0.2];
   const scopedRec = def.scopeFov && def.scopeFov > 26 ? 0.85 : 0.72;

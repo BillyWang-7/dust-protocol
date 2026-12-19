@@ -188,7 +188,7 @@ function tryPickupNearby() {
   if (p.kind === 'nade') {
     const cur = player.inv.nades[p.nadeType] || 0;
     const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 2;
-    const add = Math.min(p.count, Math.max(0, cap - cur));
+    const add = Math.min(p.count, Math.max(0, cap - cur), Math.max(0, NADE_TOTAL_CAP-countGrenades(player.inv.nades)));
     if (add <= 0) { showToast(`该投掷物已达携带上限（${cap}）`); Sound.error(); return false; }
     player.inv.nades[p.nadeType] = cur + add;
     p.count -= add;
@@ -204,16 +204,13 @@ function tryPickupNearby() {
   if (slot !== 'primary' && slot !== 'secondary') return false;
   const oldId = slot === 'primary' ? player.inv.primary : player.inv.secondary;
   if (oldId === p.weaponId) {
-    // same weapon: merge reserve ammo instead of dropping a duplicate
     const cur = player.ammo[p.weaponId];
-    if (cur && p.ammo) {
-      cur.reserve = Math.min(Math.round(d.reserve * 1.5), cur.reserve + p.ammo.reserve);
-      cur.mag = Math.max(cur.mag, Math.min(d.mag, p.ammo.mag));
+    if (cur && p.ammo && !shouldSwapSameGun(d,cur.mag,cur.reserve,p.ammo.mag,p.ammo.reserve)) {
+      showToast('当前武器弹药更充足');
+      return false;
     }
-    if (player.slot !== slot) switchSlot(slot, true); // picking up your own gun equips it again
-    showToast(`补充弹药 ${d.name}`);
-    showKillPop(`补充弹药 ${d.name}`);
-  } else {
+  }
+  {
     if (oldId) {
       const oldAmmo = player.ammo[oldId] ? { mag: player.ammo[oldId].mag, reserve: player.ammo[oldId].reserve } : { mag: WEAPONS[oldId].mag, reserve: WEAPONS[oldId].reserve };
       const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);

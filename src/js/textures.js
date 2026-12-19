@@ -474,6 +474,22 @@ function buildTextures() {
     }
   }, { repeat: false });
 
+  TEX.impactChip=canvasTex(32,16,(ctx,w,h)=>{
+    ctx.fillStyle="rgba(255,245,217,.88)";ctx.beginPath();
+    ctx.moveTo(1,9);ctx.lineTo(10,4);ctx.lineTo(26,3);ctx.lineTo(30,8);ctx.lineTo(19,13);ctx.fill();
+    ctx.fillStyle="rgba(155,131,105,.82)";ctx.beginPath();
+    ctx.moveTo(6,10);ctx.lineTo(30,8);ctx.lineTo(19,13);ctx.fill();
+  },{repeat:false});
+  TEX.scorch=canvasTex(128,128,(ctx,w,h)=>{
+    const rng=seeded(489),g=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.48);
+    g.addColorStop(0,"rgba(24,17,12,.87)");g.addColorStop(.43,"rgba(50,34,21,.56)");g.addColorStop(1,"rgba(47,28,15,0)");
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    for(let i=0;i<58;i++){
+      const a=rng()*Math.PI*2,r=rng()*w*.41,x=w/2+Math.cos(a)*r,y=h/2+Math.sin(a)*r;
+      ctx.fillStyle="rgba(23,15,9,"+(.18*(1-r/(w*.45)))+")";
+      ctx.fillRect(x,y,2+rng()*4,1+rng()*3);
+    }
+  },{repeat:false});
   TEX.hole = canvasTex(64, 64, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 26);

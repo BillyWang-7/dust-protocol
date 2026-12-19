@@ -124,8 +124,8 @@ function initUI() {
     'ctScore', 'tScore', 'ctPips', 'tPips', 'roundTimer', 'phaseLabel', 'bombStrip', 'bombStripText', 'bombStripTime', 'bombStripBar',
     'killfeed', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
-    'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'nadeRow', 'slotRow', 'vitals',
-    'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
+    'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'ammoReserveUnit', 'ammoMeter', 'nadeRow', 'slotRow', 'vitals',
+    'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyLossBonus', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'sbPhase', 'scoreBody', 'roundLedger', 'roundLedgerCount',
     'menu', 'menuRadar', 'btnStart', 'btnWatch', 'diffGroup', 'startSideGroup', 'startSideNote', 'ctSide', 'tSide', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseTabs', 'bindingGrid', 'bindingStatus', 'bindingReset', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
     'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
@@ -145,6 +145,10 @@ function initUI() {
   resizeFxCanvas();
   buildBuyMenu(CT);
   buildScoreboard();
+  for (const el of document.querySelectorAll('[data-match-target]')) el.textContent = '先胜 ' + MATCH_WIN + ' 回合';
+  for (const el of document.querySelectorAll('[data-match-format]')) {
+    el.textContent = `MR${HALF_ROUNDS} · ${HALF_ROUNDS} 回合换边 · ${HALF_ROUNDS}:${HALF_ROUNDS} 进入 MR${OT_HALF_ROUNDS} 加时`;
+  }
   initBindingUI();
   loadStartingSidePreference();
   syncSettingsUI();
@@ -445,6 +449,7 @@ function refreshBuyMenu() {
   if (!player) return;
   if (buyMenuTeam !== player.team || !UI.buyGrid.children.length) buildBuyMenu(player.team);
   UI.buyMoney.textContent = fmtMoney(player.money);
+  if (UI.buyLossBonus) UI.buyLossBonus.textContent = '本回合落败补助：' + fmtMoney(lossBonus(player.team));
   UI.buyTimer.textContent = fmtClock(G.buyTime);
   for (const sec of getBuySections(player.team)) for (const item of sec.items) {
     const c = buyCards[item.id];
@@ -497,9 +502,35 @@ function closeBuyMenu(skipLock = false) {
 function buildScoreboard() {
   scoreboardBuilt = true;
 }
+function renderRoundLedger() {
+  if (!UI.roundLedger || !UI.roundLedgerCount) return;
+  const history = Array.isArray(G.roundHistory) ? G.roundHistory : [];
+  const draft = history.slice(-8).reverse();
+  const key = JSON.stringify([history.length, draft]);
+  if (renderRoundLedger.lastKey === key) return;
+  renderRoundLedger.lastKey = key;
+  UI.roundLedgerCount.textContent = history.length > draft.length ? `最近 ${draft.length} / ${history.length} 回合` : `${history.length} 个已完成回合`;
+  if (!draft.length) {
+    UI.roundLedger.innerHTML = '<li class="round-ledger-empty">第一回合结束后显示结果</li>';
+    return;
+  }
+  const outcomes = {elim:'淘汰', time:'时间耗尽', defuse:'拆弹', explosion:'引爆'};
+  UI.roundLedger.innerHTML = draft.map(item => {
+    const round = Math.max(1, item.round | 0);
+    const ot = Math.max(0, item.ot | 0);
+    const half = (ot ? item.otHalf : item.half) === 2 ? '下半场' : '上半场';
+    const side = item.winner === CT ? CT : item.winner === TT ? TT : '';
+    const site = /^[AB]$/.test(item.site) && ['defuse','explosion'].includes(item.type) ? item.site + ' 点 · ' : '';
+    const reason = Object.hasOwn(outcomes, item.type) ? outcomes[item.type] : '回合结束';
+    return `<li data-round="${round}"><span class="ledger-round">R${round} <small>${ot ? 'OT' + ot + ' · ' : ''}${half}</small></span><strong class="ledger-winner ${side.toLowerCase()}">${side || '—'} 胜</strong><span class="ledger-outcome">${site}${reason}</span></li>`;
+  }).join('');
+}
 function renderScoreboard() {
+  renderRoundLedger();
   UI.sbCt.textContent = G.ctScore;
   UI.sbT.textContent = G.tScore;
+  const phase = {buy:'准备', live:'交战', planted:'已下包', roundEnd:'回合结束'}[G.phase] || '';
+  if (UI.sbPhase) UI.sbPhase.textContent = `第 ${G.round} 回合 · ${G.ot ? '加时 OT' + G.ot : '常规 MR' + HALF_ROUNDS} · ${(G.ot ? G.otHalf : G.half) === 2 ? '下半场' : '上半场'} · ${phase}`;
   const make = (team) => {
     const list = [];
     if (!G.cpuOnly && player.team === team) list.push(player);
@@ -512,7 +543,7 @@ function renderScoreboard() {
       const sd = slotDef();
       const weapon = m.isPlayer ? fmtWeaponShort(sd ? sd.id : (player.inv.primary || player.inv.secondary))
         : (enemy ? (m.knownWeaponId ? fmtWeaponShort(m.knownWeaponId) : '未知') : fmtWeaponShort(m.weapon));
-      const right = fmtMoney(m.isPlayer ? player.money : (m.money || 0));
+      const right = enemy ? '—' : fmtMoney(m.isPlayer ? player.money : (m.money || 0));
       const dmg = Math.round(m.isPlayer ? (G.stats.damage || 0) : (m.damage || 0));
       h += `<div class="sb-row ${m.alive ? '' : 'dead'} ${m.isPlayer ? 'me' : ''}">
         <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${m.isPlayer ? '你' : m.name}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
@@ -805,6 +836,8 @@ function updateHUD(force) {
   setClass(UI.vitals, 'vitals', 'dead', !player.alive && !watching);
   // weapon & ammo — the watched teammate's gun while spectating
   const def = watching ? WEAPONS[watching.weapon] : slotDef();
+  if (UI.ammoMeter) setClass(UI.ammoMeter, 'ammoMeter', 'hidden', def?.kind !== 'gun');
+  if (UI.ammoReserveUnit) setClass(UI.ammoReserveUnit, 'ammoReserveUnit', 'hidden', def?.kind !== 'gun');
   if (def) {
     setText(UI.weaponName, 'weaponName', def.name || '');
     let sub = def.desc || '';
@@ -824,9 +857,15 @@ function updateHUD(force) {
     if (def.kind === 'gun') {
       const ammo = curAmmo();
       const mag = watching ? (watching.ammoMag | 0) : (ammo ? ammo.mag : 0);
-      const res = ammo && !watching ? ammo.reserve : 0;
+      const res = watching ? watching.ammoReserve : (ammo?.reserve || 0);
       setText(UI.ammoMag, 'ammoMag', String(mag));
-      setText(UI.ammoReserve, 'ammoReserve', watching ? '—' : String(res));
+      const spareMags = Math.ceil(Math.max(0, res || 0) / def.mag);
+      setText(UI.ammoReserve, 'ammoReserve', String(spareMags));
+      if (UI.ammoMeter && UI.ammoMeter.max !== def.mag) {
+        UI.ammoMeter.max = UI.ammoMeter.optimum = def.mag;
+        UI.ammoMeter.low = Math.floor(def.mag * .25);
+      }
+      if (UI.ammoMeter && UI.ammoMeter.value !== mag) UI.ammoMeter.value = mag;
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'inline');
       setClass(UI.ammoNums, 'ammoNums', 'low', mag <= Math.max(1, Math.floor(def.mag * 0.18)));
       setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));

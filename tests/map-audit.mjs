@@ -10,7 +10,7 @@ const tileCenter=(c,r)=>({x:tileEdgeX(c)+1,z:tileEdgeZ(r)+1});
 const hash2=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453123;return x-Math.floor(x);};
 `+src+`
 buildGrid();
-globalThis.map={staticWorld,FLOOR_RECTS,CRATE_PAIRS,CRATE_SINGLES,STALLS,FOUNTAIN,SPAWN_TILES,SPAWN_FLAGS,PLANT_TILES,SITE_TILES,CT_HOLDS,CT_REINFORCE,T_HOLDS,T_ROUTES,MAP_WAYFINDING,
+globalThis.map={staticWorld,FLOOR_RECTS,CRATE_PAIRS,CRATE_SINGLES,STALLS,FOUNTAIN,SPAWN_TILES,SPAWN_FLAGS,PLANT_TILES,SITE_TILES,CT_HOLDS,CT_REINFORCE,T_HOLDS,T_ROUTES,PREP_LANES,MAP_WAYFINDING,
  tileCenter,tileAt,isFloor,findPath,planPath,mountedMapMark,circleBlocked,losClear,plantSiteAt,SITE_PLANT_RADIUS,nearestFloorTile,smokes,smokeBlocksPoint,smokeBlocksSeg,smokeBlockingRadius};
 `,ctx,{filename:'src/js/map.js'});
 const m=ctx.map;
@@ -53,6 +53,10 @@ check(m.smokeBlockingRadius(smoke)===4.25,'full smoke radius changed');
 check(m.smokeBlocksPoint(near.x,near.z),'center does not occlude');
 check(m.smokeBlocksSeg(near.x,near.z-1,near.x,near.z+1),'near lane can see through smoke');
 check(!m.smokeBlocksSeg(across.x,across.z-1,across.x,across.z+1),'smoke occludes through a solid wall');
+smoke.breach={x:near.x,z:near.z,at:smoke.t,r:4.65};
+check(!m.smokeBlocksSeg(near.x,near.z-2,near.x,near.z+2),'temporary smoke hole must clear the center');
+smoke.t+=1.46;
+check(m.smokeBlocksPoint(near.x,near.z),'smoke must return after HE gap');
 smoke.t=16;
 check(!m.smokeBlocksPoint(near.x,near.z),'finished smoke occludes');
 m.smokes.length=0;
@@ -85,8 +89,46 @@ for(const site of ['A','B']){
   }
  }
 }
+// B can be re-entered through a signed defender elbow without replacing its north gate.
+const arch=m.tileCenter(17,14), gate=m.tileCenter(16,9), divider=m.tileCenter(17,11);
+const spawn=m.SPAWN_TILES.CT[0], goal=m.PLANT_TILES.B;
+const ordinary=m.planPath([spawn, [16,9], goal]);
+const retake=m.planPath([spawn, [20,12], [19,15], [17,14], goal]);
+const passes=(path,p)=>path?.some(v=>Math.hypot(v.x-p.x,v.z-p.z)<1.0);
+check(passes(ordinary,gate)&&!passes(ordinary,arch),'B north gate is no longer independently usable');
+check(passes(retake,arch)&&!passes(retake,gate),'B retake arch converges with the main gate');
+check(m.circleBlocked(divider.x,divider.z,.36),'B retake divider has an unintended shortcut');
+laneTopology.BRetake={north:ordinary?.length,arch:retake?.length};
 for(const [group,coords] of Object.entries({crates:m.CRATE_SINGLES,pairs:m.CRATE_PAIRS.flatMap(x=>x.tiles),fountain:m.FOUNTAIN.tiles,stalls:m.STALLS.flatMap(x=>x.tiles)})){
  for(const [c,r] of coords) check(m.FLOOR_RECTS.some(([x0,y0,x1,y1])=>c>=x0&&c<=x1&&r>=y0&&r<=y1),'Prop outside play area '+group+' '+c+','+r);
 }
-console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,checkedLabels:labels.length},null,2));
+const approachQA={};
+for(const [site,{stage,mouth,entry}] of Object.entries(m.PREP_LANES)){
+  const fromWorld=(a,b)=>m.losClear(a.x,a.z,b.x,b.z,true);
+  const sight=(a,b)=>fromWorld(m.tileCenter(...a),m.tileCenter(...b));
+  const hold=m.CT_HOLDS[site];
+  const other=m.T_ROUTES[site][2].slice(-3,-1);
+  const prepAngles=hold.filter(h=>sight(stage,h)).length;
+  const mouthAngles=hold.filter(h=>sight(mouth,h)).length;
+  const wideEntry=mouthAngles>0 ? mouthAngles : hold.filter(h=>sight(entry,h)).length;
+  const crossLane=other.filter(h=>sight(stage,h)).length;
+  const crossing=m.planPath([stage,mouth,entry]);
+  const firstContact=m.SPAWN_TILES.T.map(spawn=>{
+    const path=m.planPath([spawn,...m.T_ROUTES[site][0],m.PLANT_TILES[site]])||[];
+    const i=path.findIndex(p=>hold.some(h=>fromWorld(p,m.tileCenter(...h))));
+    if(i<0)return null;
+    let total=0,previous=m.tileCenter(...spawn);
+    for(let j=0;j<=i;j++){
+      const at=path[j]; total+=Math.hypot(at.x-previous.x,at.z-previous.z); previous=at;
+    }
+    return Math.round(total*10)/10;
+  });
+  check([stage,mouth,entry].every(clear)&&crossing?.length>0,site+' prep approach is not connected');
+  check(prepAngles===0,site+' protected prep point sees direct defender lanes');
+  check(wideEntry>0,site+' entry does not expose a readable defender angle');
+  check(crossLane===0,site+' prep pocket sees other attack lane');
+  check(firstContact.every(x=>Number.isFinite(x)),site+' has no measurable first contact for one spawn');
+  approachQA[site]={prepAngles,mouthAngles,entryAngles:hold.filter(h=>sight(entry,h)).length,crossLane,firstContactLaneMeters:firstContact};
+}
+console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,checkedLabels:labels.length},null,2));
 assert.equal(errs,0,'map audit failures');

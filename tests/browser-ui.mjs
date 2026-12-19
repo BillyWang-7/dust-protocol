@@ -24,6 +24,7 @@ try {
  const check=async(name,expression)=>{const value=await ev(expression);checks.push([name,value]);};
  await call('Runtime.enable');await call('Page.enable');await call('Network.enable');await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});await call('Page.navigate',{url:pathToFileURL(path.resolve(target)).href});
  let ready=false;for(let i=0;i<200&&!ready;i++){ready=await ev('!!window.__DP && document.querySelector("#loading").classList.contains("hidden")'); if(!ready)await delay(150);}if(!ready)throw Error('boot timed out');
+ await check('menu and pause display consistent MR12 rules','document.querySelector("[data-match-target]").textContent.includes("13") && [...document.querySelectorAll("[data-match-format]")].every(e=>e.textContent.includes("MR12")&&e.textContent.includes("12:12"))');
  await tap('Tab','Tab',9);await check('Tab can focus menu buttons',"document.activeElement.tagName==='BUTTON'");
  await check('five difficulty tiers are ordered and selectable','[...document.querySelectorAll("#diffGroup [data-diff]")].map(b=>b.dataset.diff).join(",")==="easy,trained,normal,hard,elite"');
  await ev('document.querySelector("[data-diff=elite]").click()');
@@ -36,9 +37,11 @@ try {
  await ev('document.querySelector("#videoMenu [data-video=performance]").click(); __DP.debug.start()');
  await key('keyDown','Tab','Tab',9);
  await check('Tab shows scoreboard only while held in live gameplay','__DP.G.scoreOpen');
+ await check('scoreboard conceals enemy money and shows round format','document.querySelector("#sbPhase").textContent.includes("MR12") && [...document.querySelectorAll("#scoreBody .sb-team:not(.is-local-side) .sb-money")].every(e=>e.textContent==="—") && [...document.querySelectorAll("#scoreBody .is-local-side .sb-money")].every(e=>e.textContent.startsWith("$"))');
  await key('keyUp','Tab','Tab',9);
  await check('release Tab hides scoreboard','!__DP.G.scoreOpen');
  await ev('__DP.openBuyMenu()');
+ await check('armory shows projected loss bonus','document.querySelector("#buyLossBonus").textContent.includes("$")');
  await ev('document.querySelector("#buyFilters button:nth-child(2)").click()');
  await check('armory category hides other cards','document.querySelector("#buyGrid").classList.contains("filtered") && document.querySelector("[data-id=flash]").closest(".buy-section").classList.contains("hidden")');
  await ev('document.querySelector("#buyFilters [data-buy-filter=all]").click();document.querySelector("[data-id=flash]").focus()');await tap('Enter','Enter',13);
@@ -59,6 +62,7 @@ try {
  await check('blur clears right-side modifiers/queued jump','!__DP.keys.ControlRight&&!__DP.keys.ShiftRight&&!__DP.keys.KeyC&&!__DP.input.jumpQueued');
  await check('blur pauses fallback session','__DP.G.paused');
  await ev('__DP.resumeGame();__DP.debug.give("m4a4",false);window.beforeSlot=__DP.player.slot;document.dispatchEvent(new WheelEvent("wheel",{deltaX:30,deltaY:0,bubbles:true,cancelable:true}));');
+ await check('own ammo displays partly filled reserve as one additional magazine','(()=>{const a=__DP.player.ammo.m4a4;const m=document.querySelector("#ammoMeter");a.reserve=31;a.mag=9;__DP.updateHUD(true);return document.querySelector("#ammoReserve").textContent==="2"&&m.max===30&&m.value===9&&m.hasAttribute("aria-label");})()');
  await check('horizontal wheel never changes gear','__DP.player.slot===window.beforeSlot');
 
  // Rebinding is tested through native keyboard events, while debug.start keeps headless pointer lock deterministic.
@@ -138,6 +142,9 @@ try {
 
  await ev('document.querySelector("#btnWatch").click();__DP.updateHUD(true);__DP.renderScoreboard()');
  await check('watch starts a neutral 5v5 without a fake player row','__DP.G.cpuOnly && !__DP.player.alive && __DP.bots.filter(b=>b.team==="CT"&&b.alive).length===5 && __DP.bots.filter(b=>b.team==="T"&&b.alive).length===5 && !document.querySelector("#scoreBody .me") && !document.querySelector("#topbar .is-local-side")');
+ await check('new exhibition has an empty round ledger','document.querySelector("#roundLedger li").classList.contains("round-ledger-empty")');
+ await ev('__DP.G.roundHistory=[{round:1,half:1,ot:0,winner:"T",site:"A",type:"explosion"},{round:13,half:2,ot:0,winner:"CT",type:"time"},{round:28,half:2,ot:1,otHalf:2,winner:"CT",site:"B",type:"defuse"}];__DP.renderScoreboard()');
+ await check('round ledger shows newest first with historical side, phase and outcome','(()=>{const cells=[...document.querySelectorAll("#roundLedger li")];return cells.map(e=>e.dataset.round).join(",")==="28,13,1"&&cells[0].textContent.includes("OT1")&&cells[0].textContent.includes("B")&&cells[0].querySelector(".ledger-winner.ct")&&cells[2].querySelector(".ledger-winner.t");})()');
  await check('exhibition displays the observer UI, not a buy prompt','document.querySelector("#hud").classList.contains("observer") && !document.querySelector("#phaseHint").textContent.includes("军火库")');
  await ev('window.initialObserverName = document.querySelector("#spectateBar .spec-top b").textContent');
  await tap(' ','Space',32);
@@ -145,6 +152,7 @@ try {
  await check('space selects a different living spectator target by id','window.observerTarget!=null && observerName!==initialObserverName');
  await ev('__DP.bots.find(b=>b.alive).alive=false;__DP.updateHUD(true)');
  await check('earlier roster death leaves the same spectator target selected','window.observerTarget===__DP.G.spectateTargetId && observerName===document.querySelector("#spectateBar .spec-top b").textContent');
+ await check('spectator ammo uses watched bot reserve and magazine fill','(()=>{const b=__DP.bots.find(b=>b.id===__DP.G.spectateTargetId);b.weapon="m4a4";b.ammoMag=5;b.ammoReserve=1;__DP.updateHUD(true);const m=document.querySelector("#ammoMeter");return document.querySelector("#ammoReserve").textContent==="1"&&m.value===5&&m.max===30;})()');
  await ev('__DP.G.spectateFP=false;__DP.updateHUD(true)');
  await check('third-person observer has no crosshair','getComputedStyle(document.querySelector("#crosshair")).visibility==="hidden"');
  await ev('__DP.G.spectateFP=true;__DP.G.cross.mode="dynamic";__DP.G.flashTimer=1;__DP.player.scoped=true;__DP.updateHUD(true)');

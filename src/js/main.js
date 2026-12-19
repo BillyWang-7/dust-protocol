@@ -223,6 +223,49 @@ function updateMenuCamera() {
   if (Math.abs(camera.fov - 52) > 0.01) { camera.fov = 52; camera.updateProjectionMatrix(); }
 }
 
+// CPU telemetry, not GPU timing: rAF interval also includes the display/browser
+// scheduler. Keep the last few seconds in typed rings and allocate only on read.
+function createFrameTimingSampler(size = 180) {
+  const spans = new Float64Array(size);
+  const sims = new Float64Array(size);
+  const huds = new Float64Array(size);
+  const submits = new Float64Array(size);
+  const ticks = new Uint8Array(size);
+  const shadows = new Uint8Array(size);
+  let cursor = 0, count = 0;
+  const avg = buffer => {
+    let sum = 0;
+    for (let i = 0; i < count; ++i) sum += buffer[i];
+    return count ? sum / count : 0;
+  };
+  return {
+    record(interval, sim, hud, submit, steps, shadow) {
+      if (!(interval > 0) || !Number.isFinite(interval)) return;
+      spans[cursor] = interval;
+      sims[cursor] = sim;
+      huds[cursor] = hud;
+      submits[cursor] = submit;
+      ticks[cursor] = steps;
+      shadows[cursor] = Number(shadow);
+      cursor = (cursor + 1) % size;
+      count = Math.min(count + 1, size);
+    },
+    reset() { cursor = count = 0; },
+    snapshot() {
+      const sorted = spans.slice(0, count).sort();
+      const percentile = at => count ? sorted[Math.ceil(count * at) - 1] : 0;
+      const frameMs = avg(spans);
+      return {
+        samples: count, estimatedFps: frameMs ? 1000 / frameMs : 0,
+        frameMs, medianMs: percentile(0.5), p95Ms: percentile(0.95),
+        simCpuMs: avg(sims), hudCpuMs: avg(huds), renderSubmitCpuMs: avg(submits),
+        simStepsPerFrame: avg(ticks), shadowFrames: Math.round(avg(shadows) * count)
+      };
+    }
+  };
+}
+const frameTiming = createFrameTimingSampler();
+
 function stepSim(dt) {
   G.time += dt;
   processTimers();
@@ -247,6 +290,7 @@ function stepSim(dt) {
 
 function renderScene() {
   if (!renderer) return;
+  if (G.state === 'playing' && !G.paused && !G.buyOpen && player?.alive) syncPlayerCameraAim();
   renderer.info.reset(); // Aggregate world, shadow, and first-person passes for this frame.
   renderer.clear();
   renderer.render(scene, camera);
@@ -264,14 +308,19 @@ function mainLoop(now) {
   lastFrameT = now;
   if (document.hidden) {
     simulationClock.reset();
+    frameTiming.reset();
     video.lastMode = '';
     video.windowMs = video.samples = video.fastWindows = video.slowWindows = 0;
     return;
   }
   const playing = G.state === 'playing' && !G.paused && !G.buyOpen;
+  const measureFrame = playing && video.lastMode === 'playing';
+  let steps = 0, simCpuMs = 0;
   if (playing) {
-    if (video.lastMode === 'playing') collectFrameTiming(rawDt);
-    simulationClock.advance(video.lastMode === 'playing' ? rawDt : 1 / 60, stepSim);
+    if (measureFrame) collectFrameTiming(rawDt);
+    const start = measureFrame ? performance.now() : 0;
+    steps = simulationClock.advance(measureFrame ? rawDt : 1 / 60, stepSim);
+    if (measureFrame) simCpuMs = performance.now() - start;
   } else {
     simulationClock.reset();
   }
@@ -293,13 +342,22 @@ function mainLoop(now) {
       updateDust(menuDt, camera.position);
     }
   }
-  if (G.state === 'playing' || G.state === 'matchEnd') updateHUD(changed);
+  const hudStart = measureFrame ? performance.now() : 0;
+  // Above 60 Hz a render-only frame normally has no new state for the HUD.
+  // Overlay callbacks still update their own UI immediately.
+  if ((steps || changed || video.dirty) && (G.state === 'playing' || G.state === 'matchEnd')) updateHUD(changed);
+  const submitStart = measureFrame ? performance.now() : 0;
   const shadowHz = graphicsTier().shadowHz;
-  if (shadowHz && (changed || now - video.lastShadow >= 1000 / (menu ? Math.min(15, shadowHz) : shadowHz) - 1)) {
+  // The menu camera moves but all sun casters are static; retain that shadow
+  // map through the decorative orbit. Gameplay casters advance only on ticks.
+  if (shadowHz && (changed || (steps && now - video.lastShadow >= 1000 / shadowHz - 1))) {
     renderer.shadowMap.needsUpdate = true;
-    video.lastShadow = now;
   }
+  const shadowFrame = renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate;
+  if (shadowFrame) video.lastShadow = now;
   renderScene();
+  if (measureFrame) frameTiming.record(rawDt * 1000, simCpuMs, submitStart - hudStart,
+    performance.now() - submitStart, steps, shadowFrame);
   video.lastMode = mode;
   video.lastDraw = now;
   video.dirty = false;
@@ -355,8 +413,8 @@ function setupDebugApi() {
     get projectiles() { return projectiles; },
     THREE, refreshBuyMenu, updatePickups, botConsiderGrenade, clearPickups, findPath, planPath,
     dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
-    groundHeightAt, launchGrenade, throwParamsFromCamera, updateProjectiles, botLobPlan, handleShooting, updatePlayer,
-    spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, updateBomb, get smokes() { return smokes; },
+    groundHeightAt, launchGrenade, throwParamsFromCamera, updateProjectiles, raycastBots, lossBonus, competitiveRoundIncome, botLobPlan, handleShooting, updatePlayer,
+    spawnSmoke, updateSmokes, disturbSmokeAt, smokeBlocksPoint, smokeBlocksSeg, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, updateBomb, get smokes() { return smokes; },
     botThink, botConsiderClutchWeapon, smokeCovers, defuseDecision, markWeaponKnown, renderScoreboard, showScoreboard,
     triggerCTRotation, updateSpotted,
     igniteFire, updateFires, clearFires, fireAt, get fires() { return fires; },
@@ -367,9 +425,11 @@ function setupDebugApi() {
     get simClock() { return simulationClock.snapshot(); },
     plantSiteAt, SITE_PLANT_RADIUS, interactPressed, issueOrders,
     get renderStats() { return getRenderStats(); },
+    get frameTiming() { return frameTiming.snapshot(); },
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
-    pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
+    pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, reviewRetakeClock, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {
+      resetFrameTiming() { frameTiming.reset(); },
       start(startingSide, exhibition = false) {
         startGameFromMenu(true, { startingSide, exhibition });
       },

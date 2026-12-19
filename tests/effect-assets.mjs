@@ -7,7 +7,7 @@ const ctx=vm.createContext({console,assert});
 vm.runInContext(read('vendor/three.min.js').replace(/^console\.warn\(/,'void ('),ctx,{filename:'three.min.js'});
 vm.runInContext([
   read('src/js/core.js'),
-  'const TEX={dust:new THREE.Texture(),hole:new THREE.Texture(),glow:new THREE.Texture()};',
+  'const TEX={dust:new THREE.Texture(),hole:new THREE.Texture(),glow:new THREE.Texture(),impactChip:new THREE.Texture(),scorch:new THREE.Texture()};',
   // A mock wall restricts the positive-X sector at 1.8 m; no DOM/GPU is needed for these tests.
   "const losClear=(_x,_z,x)=>x<=1.8;",
   read('src/js/fx.js'),
@@ -34,6 +34,16 @@ vm.runInContext([
     assert.equal(smoke.material.uniforms.uFade.value,.9);
     assert.equal(smoke.material.uniforms.uClipRatio.value,2.15/4.25);
     assert.equal(smoke.material.uniforms.uTime.value,9);
+    assert.equal(smoke.material.uniforms.uBreach.value.z,0);
+    updateSmokeVisual(smoke,{breach:{x:2.3,z:-1.1,radius:1.4}});
+    assert.equal(smoke.material.uniforms.uBreach.value.x,2.3);
+    assert.equal(smoke.material.uniforms.uBreach.value.y,-1.1);
+    assert.equal(smoke.material.uniforms.uBreach.value.z,1.4);
+    updateSmokeVisual(smoke,{breach:{x:2.3,z:-1.1,radius:NaN}});
+    assert.equal(smoke.material.uniforms.uBreach.value.z,0);
+    updateSmokeVisual(smoke,{breach:{x:2.3,z:-1.1,radius:1.4}});
+    updateSmokeVisual(smoke);
+    assert.equal(smoke.material.uniforms.uBreach.value.z,0);
     const probeCam=new THREE.PerspectiveCamera();
     probeCam.position.set(0,1,0);probeCam.updateMatrixWorld();
     smoke.onBeforeRender(null,null,probeCam);
@@ -61,6 +71,20 @@ vm.runInContext([
     updateFx(.05);
     assert.equal(tr.line.visible,false);
     assert.equal(tr.active,false);
+    const normal=new THREE.Vector3(1,0,0);
+    spawnDustPuff(origin,normal,2);
+    assert.equal(FX.particles[0].mat.map,TEX.impactChip,'directional chip precedes lingering dust');
+    assert.ok(FX.particles[0].vel.x>0 && FX.particles[0].life<FX.particles[1].life);
+    spawnDecal(origin,normal,.15);
+    spawnDecal(origin,normal,1.6);
+    const [surface,scorch]=FX.decals;
+    assert.equal(surface.mesh.material.map,TEX.hole);
+    assert.equal(scorch.mesh.material.map,TEX.scorch);
+    updateFx(7.8);
+    assert.ok(surface.mesh.material.opacity<.20 && surface.mesh.visible);
+    updateFx(.3);
+    assert.equal(surface.mesh.visible,false);
+    assert.equal(scorch.mesh.visible,true);
     console.log('FX checks passed: one mesh per area, radius/fade, wall footprint mask, inside smoke, disposal, tracer lifetime.');
   `
 ].join('\n'),ctx,{filename:'effect-assets'});

@@ -91,6 +91,7 @@ function itemState(item) {
     if (d.slot === 'secondary' && player.inv.secondary === item.id) return 'owned';
   } else if (item.type === 'nade') {
     if (player.inv.nades[item.id] >= (NADE_CAPS[item.id] || 1)) return 'owned';
+    if (countGrenades(player.inv.nades)>=NADE_TOTAL_CAP || (player.buyLog||[]).filter(p=>p.type==='nade').length>=NADE_TOTAL_CAP) return 'utilityLimit';
   } else if (item.type === 'kit') {
     if (player.defuseKit) return 'owned';
   }
@@ -102,6 +103,7 @@ function buyItem(itemId) {
   if (!item) return;
   const st = itemState(item);
   if (st === 'owned') { Sound.error(); showToast('已拥有该装备 · 点击卡片可退款'); return; }
+  if (st === 'utilityLimit') { Sound.error(); showToast('投掷物已达回合上限'); return; }
   if (st === 'cant') {
     Sound.error();
     if (G.phase !== 'buy') showToast('购买阶段已结束');
@@ -271,14 +273,14 @@ function setScoped(on) {
   const ch = $('crosshair');
   ch.classList.toggle('scoped', on);
   ch.classList.toggle('keep', on && !(G.cross && G.cross.hideScoped));
-  Sound.scope(on);
+  if (on) Sound.scope(true);
 }
 function startReload() {
   const d = curGunDef();
   if (!d || !player.alive) return;
   if (player.reloading || player.drawT > 0) return;
   const ammo = curAmmo();
-  if (!ammo || ammo.mag >= d.mag || ammo.reserve <= 0) return;
+  if (!ammo || ammo.mag >= d.mag || ammo.reserve < d.mag) return;
   if (player.scoped) setScoped(false);
   player.reloading = true;
   player.reloadT = d.reload; player.reloadDur = d.reload; player.reloadStage = 0;

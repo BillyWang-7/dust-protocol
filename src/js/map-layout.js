@@ -5,14 +5,15 @@
 // CS:GO-inspired 3-lane defuse map, not a direct copy: A long/short, mid dogleg, B tunnel/connector.
 const FLOOR_RECTS = [
   [23,4,32,10], [29,7,40,10], [15,7,25,10],             // CT spawn & rotations
+  [18,10,20,15], [16,13,20,15],                        // B retake elbow, separated from north gate
   [25,10,29,18], [26,17,34,19], [31,18,34,24],         // mid dogleg
   [21,23,34,32], [24,32,29,46], [22,45,34,51],         // market, T mid, T spawn
   [34,44,47,48], [46,31,50,45], [47,24,51,34],         // A long: offset entries
-  [44,19,49,26], [44,15,48,20], [39,8,50,17],          // A gate/site
+  [44,19,49,26], [42,24,45,26], [44,15,48,20], [39,8,50,17],          // A gate/site
   [33,19,42,22], [39,14,42,20],                        // A short
   [50,33,53,42], [48,41,53,44], [53,17,54,34], [49,14,54,17],                        // A courtyard loop
   [8,44,23,48], [8,37,12,46], [8,30,14,39],            // B approach
-  [11,23,16,31], [8,17,12,26], [5,8,16,18],            // B tunnels and site
+  [11,23,16,31], [8,17,12,26], [12,19,14,23], [5,8,16,18],            // B tunnels and site
   [14,23,23,27],                                       // B window/connector route (ground-level)
   [4,31,8,43], [7,30,11,33], [7,41,10,43], [4,18,6,32]             // B back-alley loop
 ];
@@ -29,9 +30,9 @@ const CRATE_PAIRS = [
   {id:'TX',tiles:[[33,49],[34,49]],dir:'h',type:'stackWood'}
 ];
 const CRATE_SINGLES = [
-  [24,5],[31,5],[36,9],[17,8],
-  [40,16],[49,15],[46,21],[50,29],[52,39],[36,21],[44,47],
-  [7,16],[14,11],[9,20],[15,26],[8,34],[5,37],[9,46],
+  [24,5],[31,5],[36,9],[17,8],[18,14],
+  [40,16],[43,24],[49,15],[46,21],[50,29],[52,39],[36,21],[44,47],
+  [7,16],[13,20],[14,11],[9,20],[15,26],[8,34],[5,37],[9,46],
   [28,15],[34,22],[22,30],[33,28],[28,35],[23,48],[31,50]
 ];
 const tilePairMid = (a,b) => {
@@ -53,6 +54,10 @@ const SPAWN_FLAGS = [
 ];
 const PLANT_TILES = {A:[45,13],B:[10,13]};
 const SITE_PLANT_RADIUS = 4.6;
+const PREP_LANES = {
+  A:{stage:[43,25],mouth:[47,19],entry:[46,16]},
+  B:{stage:[14,22],mouth:[10,20],entry:[10,17]}
+};
 const SITE_TILES = {
   A:[[44,14],[46,14],[45,15],[45,11]],
   B:[[9,13],[11,13],[10,15],[10,11]]
@@ -63,7 +68,7 @@ const CT_HOLDS = {
 };
 const CT_REINFORCE = {
   A:[[43,11],[46,12],[46,15],[42,16]],
-  B:[[11,10],[9,15],[12,13],[8,15]]
+  B:[[11,10],[9,15],[15,14],[8,15]]
 };
 const T_HOLDS = {
   A:[[47,13],[43,13],[45,10],[44,15],[48,16]],
@@ -71,7 +76,7 @@ const T_HOLDS = {
 };
 const SITE_THREATS = {
   A:{fromCT:[[38,10],[41,10],[38,9]], fromT:[[47,24],[38,20],[53,17]]},
-  B:{fromCT:[[16,9],[15,10],[14,9]], fromT:[[10,21],[5,21],[13,24]]}
+  B:{fromCT:[[16,9],[16,14],[14,9]], fromT:[[10,21],[5,21],[13,24]]}
 };
 function tacticalHoldYaw(site,side,hold,index=0) {
   const t=SITE_THREATS[site][side==='T'?'fromCT':'fromT'];
@@ -92,6 +97,7 @@ const T_ROUTES = {
 };
 // Specific places come first; everything outside the walkable grid is marked non-playable.
 const MAP_ZONES = [
+  ['B \u56de\u9632\u5eca',17,11,20,15,'ct'],
   ['A 东廊',53,17,54,34,'a'], ['B 西廊',4,18,6,32,'b'],
   ['CT 出生点',23,4,32,8,'ct'], ['T 出生点',22,46,34,51,'t'],
   ['A 爆破点',39,8,50,17,'a'], ['B 爆破点',5,8,16,18,'b'],
@@ -105,6 +111,9 @@ const MAP_ZONES = [
   ['B 警家通道',15,7,25,10,'ct']
 ];
 const MAP_WAYFINDING = [
+  ['A LONG','A \u957f\u9053',42,25,-1,0,'#eab77f'],
+  ['B SITE','B \u7206\u7834\u70b9',14,21,1,0,'#76d8cb'],
+  ['B ARCH','B \u56de\u9632\u5eca',20,14,1,0,'#76d8cb'],
   ['A EAST','A 东廊',54,25,1,0,'#eab77f'],
   ['B WEST','B 西廊',4,24,-1,0,'#76d8cb'],
   ['A LONG','A 大道',51,27,1,0,'#eab77f'],

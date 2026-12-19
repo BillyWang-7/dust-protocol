@@ -85,22 +85,69 @@
   const cash=d.player.money, score=G.tScore, phaseTime=G.phaseTime;
   d.bomb.state='carried';d.bomb.carrier=d.player;d.plantBombByPlayer('A');d.updateBomb(.5);
   must(G.phase==='roundEnd' && G.tScore===score && d.player.money===cash+300 && d.bomb.timer===39.5 && G.phaseTime===phaseTime,'post-round plant pays and ticks without modifying result');
-  fresh();Object.assign(G,{half:1,round:8,ctScore:3,tScore:4});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
-  must(G.half===2&&G.round===9&&d.player.team==='T'&&d.player.money===800,'eight rounds and halftime switch');
-  fresh();Object.assign(G,{half:2,round:16,ctScore:8,tScore:7});d.endRound('T','regression','elim');d.debug.simulate(6.08);
-  must(G.ot===1&&G.round===17&&d.player.money===10000,'8:8 opens MR3 overtime');
-  fresh();Object.assign(G,{half:2,round:14,ctScore:8,tScore:5});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
-  must(G.state==='matchEnd'&&G.ctScore===9,'nine rounds win in regulation');
-  fresh();Object.assign(G,{half:2,round:22,ot:1,otHalf:2,otRoundInHalf:3,otScore:{CT:3,T:2},ctScore:11,tScore:10});d.endRound('T','regression','elim');d.debug.simulate(6.08);
-  must(G.ot===2&&d.player.money===10000,'3:3 in overtime opens a new set');
-  fresh(); Object.assign(G,{half:2,round:21,ot:1,otHalf:2,otRoundInHalf:2,otScore:{CT:3,T:1},ctScore:11,tScore:9});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
+  fresh();Object.assign(G,{half:1,round:12,ctScore:5,tScore:6});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
+  must(G.half===2&&G.round===13&&d.player.team==='T'&&d.player.money===800,'12 rounds and halftime switch');
+  fresh();Object.assign(G,{half:2,round:24,ctScore:12,tScore:11});d.endRound('T','regression','elim');d.debug.simulate(6.08);
+  must(G.ot===1&&G.round===25&&d.player.money===12500&&d.player.team==='CT','12:12 opens tournament MR3 overtime');
+  fresh();Object.assign(G,{half:2,round:19,ctScore:12,tScore:6});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
+  must(G.state==='matchEnd'&&G.ctScore===13,'13 round wins win in regulation');
+  fresh();Object.assign(G,{half:2,round:30,ot:1,otHalf:2,otRoundInHalf:3,otScore:{CT:3,T:2},ctScore:11,tScore:10});d.endRound('T','regression','elim');d.debug.simulate(6.08);
+  must(G.ot===2&&d.player.money===12500,'3:3 in overtime opens a new set');
+  fresh(); Object.assign(G,{half:2,round:29,ot:1,otHalf:2,otRoundInHalf:2,otScore:{CT:3,T:1},ctScore:11,tScore:9});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
   must(G.state==='matchEnd'&&G.otScore.CT===4,'four overtime rounds win the match');
+  fresh();
+  must(G.buyDuration===20 && d.lossBonus('CT')===1900,'tournament freeze and pistol loss bonus');
+  const regular=d.player.money;
+  d.endRound('T','regression','elim');
+  must(d.player.money===regular+1900 && d.lossBonus('CT')===2400 && d.lossBonus('T')===1400 &&
+      G.roundHistory.at(-1)?.winner==='T','first pistol loss pays the pre-round tier and records faction history');
+  G.phase='live';d.endRound('CT','regression','defuse');
+  must(d.player.money===regular+5400 && d.lossBonus('CT')===1900,'defuse pays 3500 and one win only reduces loss one tier');
+  must(d.competitiveRoundIncome('T','CT','time',true)===0 && d.competitiveRoundIncome('T','CT','time',false)===1900 &&
+     d.competitiveRoundIncome('T','CT','defuse',true)===2700,'surviving time loss and losing planted payout separated');
+  fresh();d.player.money=16000;
+  for(const id of ['flash','flash','smoke','he','molotov'])d.buyItem(id);
+  must(Object.values(d.player.inv.nades).reduce((a,b)=>a+b,0)===4 && d.player.inv.nades.molotov===0,'per-round grenade budget stops fifth purchase');
+  fresh();d.beginLivePhase();
+  const pAmmo=d.player.ammo.usp;
+  pAmmo.mag=8;pAmmo.reserve=24;
+  d.player.drawT=0;d.startReload();d.updatePlayer(2.3);
+  must(pAmmo.mag===12 && pAmmo.reserve===12,'reload discards all eight old rounds and consumes one full reserve magazine');
+  fresh();d.beginLivePhase();
+  const stand=d.bots.find(b=>b.team==='T');const base=d.tileCenter(25,23);
+  stand.pos.copy(base);stand.crouchK=0;stand.state='hold';
+  const axis=new d.THREE.Vector3(0,0,-1);
+  const hi=new d.THREE.Vector3(base.x,1.66,base.z+2),lo=new d.THREE.Vector3(base.x,1.36,base.z+2);
+  const groundedHead=d.raycastBots(hi,axis,3,'T');
+  stand.crouchK=1;
+  must(groundedHead?.zone==='head' && !d.raycastBots(hi,axis,3,'T') && d.raycastBots(lo,axis,3,'T')?.zone==='head',
+    'crouched character head hit follows the visible model rather than standing air');
+  fresh();G.phase='planted';
+  const armedCT=d.bots.find(b=>b.team==='CT');const pt=atSite();
+  d.bomb.state='planted';d.bomb.site='A';d.bomb.pos.copy(pt);d.bomb.timer=8;
+  for(const b of d.bots.filter(b=>b.team==='CT')) b.pos.copy(d.tileCenter(27,8));
+  d.player.alive=false;
+  armedCT.pos.copy(pt);armedCT.defuseKit=true;
+  d.reviewRetakeClock();
+  must(!armedCT.saving,'nearby kit holds commitment while a defuse can still finish');
+  d.bomb.timer=3;d.reviewRetakeClock();
+  must(armedCT.saving && armedCT.retakeLane==='save' && armedCT.path.length>0,
+    'impossible retake routes the armed defender outside the blast radius');
   fresh();d.beginLivePhase();
   const f=d.igniteFire(atSite(),d.player);
   must((f||d.fires[0])?.radius===3.8&&d.C4_BLAST_LETHAL===11&&d.C4_BLAST_MAX===30,'fire and blast geometry unchanged');
   const smokePos=atSite();
   d.spawnSmoke(smokePos);d.updateSmokes(.6);d.updateFires(.02);
   must(d.fires.length===0,'established smoke extinguishes covered fire');
+  d.updateSmokes(.4);
+  must(d.smokeBlocksPoint(smokePos.x,smokePos.z),'full smoke occludes before HE');
+  d.disturbSmokeAt(smokePos);d.updateSmokes(.05);
+  const smoke=d.smokes[0], breach=smoke.visual.material.uniforms.uBreach.value;
+  must(breach.z>4 && !d.smokeBlocksPoint(smokePos.x,smokePos.z) &&
+    !d.smokeBlocksSeg(smokePos.x-1,smokePos.z,smokePos.x+1,smokePos.z),'HE opens the same gap in shader and operative sight');
+  d.updateSmokes(1.5);
+  must(d.smokeBlocksPoint(smokePos.x,smokePos.z) && smoke.visual.material.uniforms.uBreach.value.z===0,'the temporary gap fills back in');
+
   fresh();d.beginLivePhase();d.player.team='T';d.player.pos.copy(atSite());
   d.bomb.state='carried';d.bomb.carrier=d.player;
   const nearby=d.spawnPickup('nade','flash',d.player.pos,{count:1,delay:0});

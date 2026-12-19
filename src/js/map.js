@@ -347,11 +347,21 @@ function smokeBlockingRadius(s) {
   const growth = ramp * ramp * (3 - 2 * ramp);
   return s.t > 0.22 && clear > 0.06 ? s.radius * growth * Math.sqrt(clear) : 0;
 }
+function smokeBreachRadius(s) {
+  const b=s.breach;
+  if (!b) return 0;
+  const age=s.t-b.at;
+  const fade=clamp((1.45-age)/.69,0,1);
+  return b.r*fade*fade*(3-2*fade);
+}
+function smokePointInBreach(s,x,z,opening=smokeBreachRadius(s)) {
+  return opening>0 && (x-s.breach.x)**2+(z-s.breach.z)**2<=opening*opening;
+}
 function smokeBlocksPoint(x, z) {
   for (const s of smokes) {
     const radius = smokeBlockingRadius(s);
     const dx = x - s.pos.x, dz = z - s.pos.z;
-    if (dx * dx + dz * dz < radius * radius && losClear(s.pos.x, s.pos.z, x, z, true)) return true;
+    if (dx * dx + dz * dz < radius * radius && !smokePointInBreach(s,x,z) && losClear(s.pos.x, s.pos.z, x, z, true)) return true;
   }
   return false;
 }
@@ -364,7 +374,21 @@ function smokeBlocksSeg(x1, z1, x2, z2) {
     const t = clamp(((s.pos.x - x1) * vx + (s.pos.z - z1) * vz) / len2, 0, 1);
     const px = x1 + vx * t, pz = z1 + vz * t;
     const dx = px - s.pos.x, dz = pz - s.pos.z;
-    if (dx * dx + dz * dz < radius * radius && losClear(s.pos.x, s.pos.z, px, pz, true)) return true;
+    if (dx * dx + dz * dz >= radius * radius) continue;
+    const opening=smokeBreachRadius(s);
+    if (!opening) {
+      if (losClear(s.pos.x, s.pos.z, px, pz, true)) return true;
+      continue;
+    }
+    // A circular cutout is convex: if both ends of the cloud chord are inside it, the full ray clears.
+    const centerT=((s.pos.x-x1)*vx+(s.pos.z-z1)*vz)/len2;
+    const ex=s.pos.x-x1-vx*centerT,ez=s.pos.z-z1-vz*centerT;
+    const half=Math.sqrt(Math.max(0,radius*radius-ex*ex-ez*ez)/len2);
+    const lo=clamp(centerT-half,0,1),hi=clamp(centerT+half,0,1);
+    for(const q of [lo+(hi-lo)*.04,(lo+hi)*.5,hi-(hi-lo)*.04]){
+      const x=x1+vx*q,z=z1+vz*q;
+      if(!smokePointInBreach(s,x,z,opening) && losClear(s.pos.x,s.pos.z,x,z,true)) return true;
+    }
   }
   return false;
 }
@@ -989,7 +1013,7 @@ function addProps() {
 }
 
 function addMapFinish() {
-  const finishes={a:0xd1ab7e,b:0x9cb4a3,mid:0xbdb595,ct:0xacbec5,t:0xb98b66};
+  const finishes={a:0xd1ab7e,b:0x9cb4a3,mid:0xbdb595,ct:0xacbec5,t:0xb98b66,siteA:0xe0bf93,siteB:0xb1caba};
   const mats={};
   for(const [k,color] of Object.entries(finishes)) {
     const map=TEX.floor.clone();map.needsUpdate=true;map.repeat.set(1,1);
@@ -998,7 +1022,10 @@ function addMapFinish() {
   const merger=new MeshMerger();
   for(let r=0;r<GH;r++) for(let c=0;c<GW;c++) {
     if(!tileAt(c,r))continue;
-    const key=mapZoneAt(c,r)?.[5], mat=mats[key];
+    const area=mapZoneAt(c,r);
+    const insideA=c>=39&&c<=50&&r>=8&&r<=17;
+    const insideB=c>=5&&c<=16&&r>=8&&r<=18;
+    const key=insideA?'siteA':insideB?'siteB':area?.[5], mat=mats[key];
     if(!mat)continue;
     const p=tileCenter(c,r);
     merger.addGeo(new THREE.PlaneGeometry(TILE,TILE),mat,p.x,.003,p.z,-Math.PI/2);

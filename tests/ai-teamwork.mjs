@@ -109,6 +109,14 @@ G.time+=1;G.ctTacticalContacts={identified:{x:aContact.x,z:aContact.z,seenAt:G.t
 updateCTRotation();
 check(defense.some(b=>b.homeSite==='B'&&b.tacticalRole==='anchor'&&b.rotSite==='A'),
       'only verified fresh bomb sighting releases the opposite anchor');
+const oldRotation=defense.find(b=>b.homeSite==='B'&&b.tacticalRole==='anchor');
+const originalHold=oldRotation.rotationOrder.tile.join();
+oldRotation.target={alive:true};
+recoverCTRotation(0,0,'B');
+check(oldRotation.rotating,'fresh contradictory C4 does not pull a fighting defender from a duel');
+oldRotation.target=null;
+for(let i=0;i<5;i++) recoverCTRotation(0,0,'B');
+check(!oldRotation.rotating && oldRotation.holdTile.join()===originalHold,'credible opposite C4 call rebuilds the original guard position');
 Math.random=beforeSetupRandom;
 const normal=DIFFICULTY.normal;
 const shooter=createSide(CT)[0], opponent=createSide(TT)[0];
@@ -149,6 +157,15 @@ botThrowSetup=()=>{throw Error('invalid utility aimed at world origin')};
 const grenadeGuy=createSide(TT)[0]; grenadeGuy.pos.set(0,0,0);grenadeGuy.nades={he:1,molotov:1,flash:0,smoke:0};grenadeGuy.nadeCooldown=0;
 bomb={state:'carried'};bots=[grenadeGuy];
 check(!botConsiderGrenade(grenadeGuy,{alive:true,pos:new TestVector(0,0,-61)}),'out-of-range throw cannot target the world origin');
+const hurt=createSide(CT)[0], attacker=createSide(TT)[0];
+hurt.health=30; hurt.lastHitT=G.time;hurt.state='hold';
+attacker.pos.set(hurt.pos.x,0,hurt.pos.z+13);
+hurt.target=attacker;bots=[hurt,attacker];bomb={state:'carried',carrier:null};
+losClear=(ax,az)=>ax!==attacker.pos.x||az!==attacker.pos.z;
+check(tryBotDisengage(hurt,attacker)&&hurt.target===null&&hurt.disengageUntil>G.time&&hurt.path.length,
+  'injured bot without smoke can disengage only to an actual reachable covered tile');
+hurt.nextDisengage=0;hurt.target=attacker;bomb.carrier=hurt;
+check(!tryBotDisengage(hurt,attacker)&&hurt.target===attacker,'generic disengage does not overwrite an objective carry');
 losClear=oldLos;
 circleBlocked=()=>false;
 const a=createSide(CT)[0], b=createSide(CT)[1];

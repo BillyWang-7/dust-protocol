@@ -82,7 +82,7 @@ try {
  if(JSON.stringify(before)===JSON.stringify(after)){await press('keyDown','d','KeyD',68); await sleep(1100); await press('keyUp','d','KeyD',68); out.otherMove=await ev('__DP.debug.state().pos');}
  if(JSON.stringify(before)===JSON.stringify(out.otherMove||after))throw Error('Player did not move after keyboard input.');
  out.move={before,after};out.render=await ev('({calls:__DP.renderStats?.drawCalls??__DP.renderer.info.render.calls, triangles:__DP.renderStats?.triangles??__DP.renderer.info.render.triangles,frames:__DP.frameCount,webgl:__DP.renderer.capabilities.isWebGL2})');
- if(process.argv[3]){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.argv[3],Buffer.from(p.data,'base64'));}
+ if(process.argv[3] && process.argv[3]!=='--no-screenshot'){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.argv[3],Buffer.from(p.data,'base64'));}
  const tour=process.env.DUST_TOUR;
  if(tour){
   fs.mkdirSync(tour,{recursive:true});

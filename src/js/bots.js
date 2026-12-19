@@ -117,6 +117,7 @@ function pickBotPurchase(bot, roundNum, carryGear = false, carryGun = carryGear)
   const equipment = style === 'utility' ? ['smoke','flash','he','flash'] : (style === 'entry' ? ['flash','smoke','he'] : ['smoke','flash','molotov']);
   const minSave = stance === 'save' ? 900 : 0;
   for (const k of equipment) {
+    if (countGrenades(nades) >= NADE_TOTAL_CAP) break;
     if (cash - BOT_GEAR_COST[k] < minSave || nades[k] >= Math.min(NADE_CAPS[k], k === 'flash' && style === 'utility' ? 2 : 1)) continue;
     if (roundNum === 1 && style !== 'utility') break;
     cash -= BOT_GEAR_COST[k]; nades[k]++;
@@ -161,7 +162,7 @@ function setOrder(bot, path, goal) {
   bot.path = path || []; bot.pathIdx = 0; bot.goalTile = goal;
   bot.state = bot.path.length ? 'move' : 'hold';
   bot.holdReached = !bot.path.length; bot.target = null;
-  bot.rotating = false; bot.rotSite = null; bot.waitUntil = 0;
+  bot.rotating = false; bot.rotSite = null; bot.rotationOrder=null; bot.disengageUntil=0; bot.nextDisengage=0; bot.waitUntil = 0;
   bot.stageIndex = -1; bot.stageReleaseT = 0;
   bot.navReplans = 0; bot.stuckT = 0; bot.nextPlantRouteT = 0; bot.planUtilityUsed = false; bot.lastPos.copy(bot.pos);
 }
@@ -442,7 +443,7 @@ function botThink(bot, flashed) {
 }
 
 function botStartReload(bot, def) {
-  if (bot.reloading || !def || bot.ammoMag >= def.mag || bot.ammoReserve <= 0) return;
+  if (bot.reloading || !def || bot.ammoMag >= def.mag || bot.ammoReserve < def.mag) return;
   bot.reloading = true;
   bot.reloadT = def.reload || 2.3;
   bot.burstLeft = 0;
@@ -590,10 +591,7 @@ function botConsiderGrenade(bot, target) {
       bot.retreatUntil = G.time + 3.0; bot.retreatFrom = { x: target.pos.x, z: target.pos.z };
       return botThrowSetup(bot, 'smoke', { x: mx, z: mz, y: 0.12 }, clamp(dd * 0.42 / 13, 0.35, 0.95), 0.5);
     }
-    // no smoke? still break off when badly hurt so the bot doesn't stand in the open
-    if (!hasSmoke && dd > 9 && dd < 26 && bot.health <= 40 && (G.time - (bot.lastHitT || -10) < 1.5)) {
-      bot.retreatUntil = G.time + 2.2; bot.retreatFrom = { x: target.pos.x, z: target.pos.z };
-    }
+
   }
 
   // 4) FLASH — blind an angle before pushing: visible target, or a called-out / last-known enemy when attacking or retaking
@@ -981,15 +979,8 @@ function botTakeLoot(bot, p) {
     const oldId = bot.weapon, oldMag = bot.ammoMag, oldReserve = bot.ammoReserve;
     const incomingMag = p.ammo ? Math.max(0, Math.min(w.mag, p.ammo.mag | 0)) : w.mag;
     const incomingReserve = p.ammo ? Math.max(0, p.ammo.reserve | 0) : (w.reserve || 0);
-    if (oldId === p.weaponId) {
-      const nextMag = Math.max(oldMag, incomingMag);
-      bot.ammoMag = nextMag;
-      bot.ammoReserve = Math.min(Math.round((w.reserve || 0) * 1.5),
-        oldReserve + incomingReserve + oldMag + incomingMag - nextMag);
-      bot.lootedGun = true; bot.lootCooldown = G.time + 3;
-      removePickupFromWorld(p);
-      return true;
-    }
+    if (oldId === p.weaponId && typeof shouldSwapSameGun === 'function' &&
+        !shouldSwapSameGun(w,oldMag,oldReserve,incomingMag,incomingReserve)) return false;
     bot.weapon = p.weaponId;
     bot.ammoMag = incomingMag; bot.ammoReserve = incomingReserve;
     bot.reloading = false; bot.reloadT = 0;
@@ -1233,7 +1224,7 @@ function botStateUpdate(bot, dt, def) {
       if (gd > 1.2 && gd < 9 && !(bot.team === TT && G.tPlan === 'rush' && bot.routeSite && !bot.postPlant)) sneak = true;
     } else if (bot.state === 'retake_move' && bomb && bomb.state === 'planted') {
       const bd = Math.hypot(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
-      if (bd < 11) sneak = true;
+      if (!bot.saving && bd < 11 && (!bot.retakeDefuser || bomb.timer > (bot.defuseKit ? 10 : 15))) sneak = true;
     }
     bot.walking = sneak;
     if (sneak) speed *= 0.55;
@@ -1410,6 +1401,38 @@ function abortDefuse(bot, flashed) {
 }
 
 /* ---------------- per-bot update ---------------- */
+function tryBotDisengage(bot, threat) {
+  if (!threat || threat.isMemory || bot.health>38 || G.time-(bot.lastHitT ?? -10)>1.35 ||
+      G.time<(bot.nextDisengage || 0) || bot.state==='plant' || bot.state==='defuse' ||
+      (bomb?.state==='carried' && bomb.carrier===bot) ||
+      (bomb?.state==='planted' && bot.retakeDefuser && bomb.timer<(bot.defuseKit?7:12))) return false;
+  const {x,z}=bot.pos, e=threat.pos;
+  const range=Math.hypot(e.x-x,e.z-z);
+  if (range<8 || range>26) return false;
+  bot.nextDisengage=G.time+4;
+  const origin=worldToTile(x,z);
+  let chosen=null;
+  for (let dr=-2;dr<=2;dr++) for(let dc=-2;dc<=2;dc++) {
+    if (!(dc||dr)) continue;
+    const tile=[origin.c+dc,origin.r+dr];
+    if (tileAt(...tile)!==1 || tileOccupiedByAlly(bot,...tile)) continue;
+    const t=tileCenter(...tile);
+    if (Math.hypot(t.x-e.x,t.z-e.z)<range-1 || losClear(e.x,e.z,t.x,t.z,true) ||
+        !losClear(x,z,t.x,t.z,true) || (typeof fireAt==='function'&&fireAt(t.x,t.z))) continue;
+    const path=botPathFrom(bot,tile);
+    if (!path?.length || path.length>5) continue;
+    const cost=path.length*2+Math.hypot(t.x-x,t.z-z);
+    if (!chosen || cost<chosen.cost) chosen={tile,path,cost};
+  }
+  if (!chosen) return false;
+  bot.target=null; bot.disengageUntil=G.time+1.15;
+  bot.path=chosen.path; bot.pathIdx=0; bot.goalTile=chosen.tile;
+  bot.state=bomb?.state==='planted' && bot.team===CT?'retake_move':'move';
+  bot.holdReached=false;bot.moving=true;
+  bot.holdYaw=yawTo(e.x-x,e.z-z);
+  return true;
+}
+
 function updateBot(bot, dt) {
   const def = WEAPONS[bot.weapon];
   if (bot.flashT > 0) { bot.flashT -= dt; if (bot.flashT <= 0 && bot.mesh.flash) bot.mesh.flash.visible = false; }
@@ -1426,8 +1449,8 @@ function updateBot(bot, dt) {
     bot.reloadT -= dt;
     if (bot.reloadT <= 0) {
       bot.reloading = false;
-      const take = Math.min(def.mag - bot.ammoMag, bot.ammoReserve);
-      bot.ammoMag += take; bot.ammoReserve -= take;
+      const next = computeReloadAmmo(def, bot.ammoMag, bot.ammoReserve);
+      bot.ammoMag = next.mag; bot.ammoReserve = next.reserve;
     }
   }
   // planting
@@ -1486,6 +1509,9 @@ function updateBot(bot, dt) {
     }
   }
 
+  if (bot.target && G.time<(bot.disengageUntil || 0) &&
+      Math.hypot(bot.target.pos.x-bot.pos.x,bot.target.pos.z-bot.pos.z)>6) bot.target=null;
+  if (bot.target) tryBotDisengage(bot,bot.target);
   if (bot.target) {
     const target = bot.target;
     const tdist = Math.hypot(target.pos.x - bot.pos.x, target.pos.z - bot.pos.z);
@@ -1749,10 +1775,35 @@ function triggerCTRotation(site, reserveOnly = false, confirmCarrier = false) {
   }
   if (!chosen) return;
   const {b,tile,path}=chosen;
-  setOrder(b,path,tile);
+  const original={tile:(b.holdTile || b.goalTile)?.slice(), yaw:b.holdYaw, call:G.time};
+  setOrder(b,path,tile); b.rotationOrder=original;
   b.holdTile=tile; b.anchorTile=tile.slice(); b.holdT=rand(3.5,6.0);
   b.rotating=true; b.rotSite=site; b.holdYaw=tacticalHoldYaw(site,CT,tile,b.holdIdx||0);
   G.ctRotateSite=site; G.ctRotateT=G.time;
+}
+
+function recoverCTRotation(aPressure,bPressure,knownSite) {
+  const returns=[];
+  for (const b of bots) {
+    const order=b.rotationOrder;
+    if (!b.alive || b.team!==CT || !b.rotating || !order?.tile || b.target ||
+        G.time<(b.flashUntil || 0) || (b.state!=='hold' && b.state!=='move')) continue;
+    const current=b.rotSite==='A'?aPressure:bPressure;
+    const opposite=b.rotSite==='A'?bPressure:aPressure;
+    const oppositeC4=knownSite && knownSite!==b.rotSite;
+    if (knownSite===b.rotSite || current>=2 || (current>0 && !oppositeC4)) order.call=G.time;
+    if (!oppositeC4 && (G.time-order.call<12 || current>0 || opposite>1)) continue;
+    const tile=order.tile, path=botPathFrom(b,tile);
+    if (path) returns.push({b,tile,path,yaw:order.yaw});
+  }
+  // One recovery per team decision: don't send all defenders through the same
+  // connector at once. The others keep holding until the next decision tick.
+  if (!returns.length) return;
+  returns.sort((a,b)=>a.path.length-b.path.length || a.b.teamSlot-b.b.teamSlot);
+  const {b,tile,path,yaw}=returns[0];
+  setOrder(b,path,tile);
+  b.holdTile=tile; b.anchorTile=tile.slice(); b.holdYaw=yaw;
+  b.holdT=5;
 }
 
 function updateCTRotation() {
@@ -1770,6 +1821,8 @@ function updateCTRotation() {
   // Nearby reserve can shade a site from one confirmed sighting; a committed
   // site defender still needs multiple unique contacts. No reads of the T plan.
   const deepReserve=bots.some(b=>b.team===CT && b.alive && b.homeSite==='MID' && !b.rotating && !b.target);
+  const knownSite=confirmedA!==confirmedB ? (confirmedA?'A':'B') : null;
+  recoverCTRotation(pressureA,pressureB,knownSite);
   if (confirmedA && !confirmedB) triggerCTRotation('A',false,true);
   else if (confirmedB && !confirmedA) triggerCTRotation('B',false,true);
   else if (pressureA>pressureB && (pressureA>=2 || (pressureA>=1 && deepReserve))) triggerCTRotation('A',pressureA<2);

@@ -32,12 +32,21 @@ function initPlayer() {
 }
 
 /* ---------------- player update ---------------- */
+function syncPlayerCameraAim(roll = camera.rotation.z) {
+  // Raw pointer events can arrive between simulation ticks; consume the same
+  // live yaw/pitch for the next render and for the authoritative shot camera.
+  const sh = G.shake;
+  const yaw = player.yaw + player.recoilY + sh * 0.018 * Math.sin(G.time * 71.0 + 1.3);
+  const pitch = clamp(player.pitch + player.recoilP, -1.53, 1.53) + sh * 0.018 * Math.sin(G.time * 63.0);
+  camera.rotation.set(pitch, yaw, roll);
+}
+
 function updatePlayer(dt) {
   if (!player) return;
   // decay flash timer even when dead
   if (G.flashTimer > 0) G.flashTimer = Math.max(0, G.flashTimer - dt);
-  updateTrajPreview();
   if (!player.alive) {
+    hideTrajPreview();
     if (view.model) view.model.outer.visible = false;
     return;
   }
@@ -45,6 +54,15 @@ function updatePlayer(dt) {
   const active = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'roundEnd';
   // free movement continues through the 6s post-round looting window (live, planted and roundEnd)
   const canMove = G.state === 'playing' && !G.paused && !G.buyOpen && G.phase !== 'buy';
+  // On the fallback cursor edge, turn before deriving movement and weapon aim.
+  if (canMove && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY)) {
+    player.yaw -= pointerLook.edgeX * 2.1 * dt;
+    player.pitch = clamp(player.pitch - pointerLook.edgeY * 2.1 * 0.72 * dt, -1.5, 1.5);
+    player.swayX = clamp(player.swayX + pointerLook.edgeX * 30, -22, 22);
+  }
+  if (!G.locked && G.fallbackLock && (player.yaw > Math.PI || player.yaw < -Math.PI)) {
+    player.yaw = ((player.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  }
   const def = slotDef();
   const crouchHeld = !!(keys.ControlLeft || keys.ControlRight || keys.KeyC) && canMove;
   player.crouchK = damp(player.crouchK, crouchHeld ? 1 : 0, 12, dt);
@@ -166,7 +184,9 @@ function updatePlayer(dt) {
   }
   // bloom decay
   if (G.time - player.lastShotT > 0.24) {
-    player.bloom = damp(player.bloom, 0, 5.5, dt);
+    const shots = player.sprayCount || 0;
+    // A tap settles sooner than a long burst, regardless of render FPS.
+    player.bloom = damp(player.bloom, 0, shots < 3 ? 9.4 : (shots < 7 ? 6.4 : 4.1), dt);
     if (player.bloom < 0.0001) player.bloom = 0;
   }
   if (G.time - player.lastShotT > 0.45) player.sprayCount = 0;
@@ -174,28 +194,14 @@ function updatePlayer(dt) {
   // camera shake
   G.shake = damp(G.shake, 0, 7.5, dt);
   const sh = G.shake;
-  const shX = sh * 0.03 * Math.sin(G.time * 63.0), shY = sh * 0.03 * Math.sin(G.time * 71.0 + 1.3);
   camera.position.set(player.pos.x, player.pos.y + eye + bobY - player.landDip * 0.055, player.pos.z);
-  camera.rotation.y = player.yaw + player.recoilY + shY * 0.6;
-  camera.rotation.x = clamp(player.pitch + player.recoilP, -1.53, 1.53) + shX * 0.6;
-  camera.rotation.z = -ix * 0.012 * (player.onGround ? 1 : 0.3) + sh * 0.012 * Math.sin(G.time * 57);
+  syncPlayerCameraAim(-ix * 0.012 * (player.onGround ? 1 : 0.3) + sh * 0.012 * Math.sin(G.time * 57));
   // FOV
   const targetFov = player.scoped ? (player.scopeFov || 22) : 75;
   const newFov = damp(camera.fov, targetFov, 18, dt);
   if (Math.abs(newFov - camera.fov) > 0.005) {
     camera.fov = newFov;
     camera.updateProjectionMatrix();
-  }
-
-  // fallback pointer-look: if the cursor is parked against a window edge, keep turning (no dead stop)
-  if (player.alive && !G.locked && G.fallbackLock && typeof pointerLook !== 'undefined' && (pointerLook.edgeX || pointerLook.edgeY) && G.phase !== 'buy') {
-    const es = 2.1;
-    player.yaw -= pointerLook.edgeX * es * dt;
-    player.pitch = clamp(player.pitch - pointerLook.edgeY * es * 0.72 * dt, -1.5, 1.5);
-    player.swayX = clamp(player.swayX + pointerLook.edgeX * 30, -22, 22);
-  }
-  if (player.alive && !G.locked && G.fallbackLock && (player.yaw > Math.PI || player.yaw < -Math.PI)) {
-    player.yaw = ((player.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   }
 
   // defuse check
@@ -248,9 +254,7 @@ function updatePlayer(dt) {
       const d = curGunDef();
       const ammo = curAmmo();
       if (d && ammo) {
-        const need = d.mag - ammo.mag;
-        const take = Math.min(need, ammo.reserve);
-        ammo.mag += take; ammo.reserve -= take;
+        Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
       }
       player.reloading = false; player.reloadT = 0;
     }
@@ -260,6 +264,8 @@ function updatePlayer(dt) {
   }
 
   updateViewModel(dt, speedRatio, ix, walking);
+  // Probe the same current-tick release pose/velocity handleShooting uses.
+  updateTrajPreview();
 }
 
 function updateViewModel(dt, speedRatio, ix, walking) {
@@ -410,9 +416,17 @@ function cycleSpectatedBot() {
   G.spectateTargetId = roster[G.spectateIdx].id;
   G.specYaw = null;
 }
+const specDesired = new THREE.Vector3();
+const specFrom = new THREE.Vector3();
+const specArm = new THREE.Vector3();
+let lastSpectateMode = '';
+
 function updateSpectate(dt) {
   for (const b of bots) b.specHide = false;
   const b = getSpectatedBot();
+  const mode = b ? (G.spectateFP ? 'eyes' : 'orbit') : 'overview';
+  const cut = b !== G.spectateBot || lastSpectateMode !== mode;
+  lastSpectateMode = mode;
   G.spectateBot = b;
   if (b) {
     G.spectateTargetId = b.id;
@@ -433,24 +447,29 @@ function updateSpectate(dt) {
     const cp = Math.cos(G.specPitch), sp2 = Math.sin(G.specPitch);
     const cfx = -Math.sin(G.specYaw), cfz = -Math.cos(G.specYaw);
     const orbit = 4.1 * cp;
-    const desired = new THREE.Vector3(b.pos.x - cfx * orbit, 1.25 + 2.6 * sp2, b.pos.z - cfz * orbit);
+    const desired = specDesired.set(b.pos.x - cfx * orbit, b.pos.y + 1.25 + 2.6 * sp2, b.pos.z - cfz * orbit);
+    // Cut to a fresh target/view instead of gliding through the intervening
+    // map. When following, check the actual eased pose against the wall.
+    if (!cut) desired.lerpVectors(camera.position, desired, 1 - Math.exp(-9 * dt));
     // avoid camera going into walls — pull it toward the teammate
-    const from = new THREE.Vector3(b.pos.x, b.pos.y + 1.35, b.pos.z);
-    const arm = desired.clone().sub(from);
+    const from = specFrom.set(b.pos.x, b.pos.y + 1.35, b.pos.z);
+    const arm = specArm.copy(desired).sub(from);
     const maxArm = arm.length();
     if (maxArm > 0.01) {
       arm.multiplyScalar(1 / maxArm);
-      const wall = rayWorld(from, arm, maxArm);
-      if (wall) desired.copy(from).addScaledVector(arm, Math.max(0, wall.t - 0.18));
+      const reach = Math.min(4.35, maxArm);
+      const wall = rayWorld(from, arm, reach, 0.06);
+      desired.copy(from).addScaledVector(arm, wall ? Math.max(0, wall.t - 0.18) : reach);
     }
-    camera.position.lerp(desired, 1 - Math.exp(-9 * dt));
+    camera.position.copy(desired);
     camera.lookAt(b.pos.x, b.pos.y + 1.25, b.pos.z);
   } else {
     if (view.model) view.model.outer.visible = false;
-    const target = (bomb && (bomb.state === 'planted' || bomb.state === 'defused' || bomb.state === 'exploded')) ? bomb.pos : new THREE.Vector3(0, 0, 0);
+    const target = (bomb && (bomb.state === 'planted' || bomb.state === 'defused' || bomb.state === 'exploded')) ? bomb.pos : specFrom.set(0, 0, 0);
     const ang = G.time * 0.25;
-    const desired = new THREE.Vector3(target.x + Math.cos(ang) * 9, 9.5, target.z + Math.sin(ang) * 9);
-    camera.position.lerp(desired, 1 - Math.exp(-3 * dt));
+    const desired = specDesired.set(target.x + Math.cos(ang) * 9, 9.5, target.z + Math.sin(ang) * 9);
+    if (cut) camera.position.copy(desired);
+    else camera.position.lerp(desired, 1 - Math.exp(-3 * dt));
     camera.lookAt(target.x, 0.5, target.z);
   }
   const newFov = damp(camera.fov, 68, 8, dt);
