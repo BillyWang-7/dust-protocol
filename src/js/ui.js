@@ -674,7 +674,11 @@ function drawRadar() {
   ctx.clearRect(0, 0, S, S);
   ctx.drawImage(minimapBase, 0, 0, S, S);
   const toPx = (x, z) => [((x / TILE + HALF_W) / GW) * S, ((z / TILE + HALF_H) / GH) * S];
-  const [px, py] = toPx(player.pos.x, player.pos.z);
+  const free=!player.alive&&isFreeSpectator();
+  const watched=!player.alive&&!free?getSpectatedBot():null;
+  const pov=free?camera.position:(watched?.pos||player.pos);
+  const [px, py] = toPx(pov.x,pov.z);
+  const yaw=free?(G.specYaw??camera.rotation.y):(watched?.yaw??player.yaw);
   const myTeam = player.team;
   const allyColor = myTeam === CT ? '#6ed2ff' : '#ffb454';
   const allyShadow = myTeam === CT ? '#3fb8ff' : '#ff8d32';
@@ -703,8 +707,9 @@ function drawRadar() {
     }
   }
   // bomb
-  if (bomb && (bomb.state === 'planted' || bomb.state === 'dropped')) {
-    const [bx, by] = toPx(bomb.pos.x, bomb.pos.z);
+  const marker=ObjectiveHUD.marker();
+  if (marker) {
+    const [bx, by] = toPx(marker.x, marker.z);
     if (bomb.state === 'planted') {
       // blast radius: red circle = lethal zone, faint outer circle = falloff zone
       const mPx = S / (GW * TILE);
@@ -727,17 +732,17 @@ function drawRadar() {
   }
   // teammates (same side as the player)
   for (const b of bots) {
-    if (b.team !== myTeam || !b.alive) continue;
+    if ((!G.cpuOnly&&b.team !== myTeam) || !b.alive) continue;
     const [bx, by] = toPx(b.pos.x, b.pos.z);
-    ctx.fillStyle = allyColor;
-    ctx.shadowColor = allyShadow; ctx.shadowBlur = 6;
+    ctx.fillStyle = G.cpuOnly ? (b.team===CT?'#6ed2ff':'#ffb454') : allyColor;
+    ctx.shadowColor = G.cpuOnly ? ctx.fillStyle : allyShadow; ctx.shadowBlur = 6;
     ctx.beginPath(); ctx.arc(bx, by, 4.2, 0, 7); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(8,12,18,.8)'; ctx.lineWidth = 1.2; ctx.stroke();
   }
   // spotted enemies (the other side)
   for (const b of bots) {
-    if (b.team === myTeam || !b.alive) continue;
+    if (G.cpuOnly || b.team === myTeam || !b.alive) continue;
     if (G.time > b.spottedUntil) continue;
     const [bx, by] = toPx(b.pos.x, b.pos.z);
     const alpha = clamp((b.spottedUntil - G.time) / 0.5, 0, 1);
@@ -750,9 +755,9 @@ function drawRadar() {
   // player arrow
   ctx.save();
   ctx.translate(px, py);
-  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   ctx.rotate(Math.atan2(fx, -fz));
-  ctx.fillStyle = player.alive ? '#ffffff' : 'rgba(255,255,255,.35)';
+  ctx.fillStyle = player.alive||watched||free ? '#ffffff' : 'rgba(255,255,255,.42)';
   ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 2;
   ctx.shadowColor = allyColor; ctx.shadowBlur = player.alive ? 10 : 0;
   ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 7); ctx.lineTo(0, 3.6); ctx.lineTo(-6.5, 7); ctx.closePath();
@@ -827,12 +832,12 @@ function updateHUD(force) {
   const showBomb = phase === 'planted' && bomb.state === 'planted';
   setClass(UI.bombStrip, 'bombStrip', 'hidden', !showBomb);
   if (showBomb) {
-    setText(UI.bombStripText, 'bombStripText', `C4 已安放 · ${bomb.site} 点`);
+    setText(UI.bombStripText, 'bombStripText', ObjectiveHUD.plantNotice());
     setText(UI.bombStripTime, 'bombStripTime', fmtClock(bomb.timer));
     setStyle(UI.bombStripBar, 'bombStripBar', 'width', clamp(bomb.timer / BOMB_TIMER * 100, 0, 100).toFixed(1) + '%');
   }
   // location
-  const pt = player.alive ? player.pos : (bomb && bomb.state === 'planted' ? bomb.pos : player.pos);
+  const pt = freeSpec ? camera.position : (watching?.pos || player.pos);
   const wt = worldToTile(pt.x, pt.z);
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
   // vitals — while spectating, the panel follows the teammate currently being watched
@@ -973,11 +978,11 @@ function updateHUD(force) {
   let wpLabel = '', wpPct = 0, showWp = false;
   if (G.state === 'playing' && bomb.state === 'planted' && phase === 'planted') {
     const botDef = bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing;
-    if (bomb.defuseProgress > 0 && (player.defusing || botDef)) {
+    if (bomb.defuseProgress > 0 && (player.defusing || (botDef && (G.cpuOnly || (player.team===CT&&ObjectiveHUD.marker()))))) {
       showWp = true; wpLabel = '拆除炸弹'; wpPct = bomb.defuseProgress;
     }
   }
-  if (G.state === 'playing' && bomb.state === 'carried' && bomb.plantProgress > 0 && (phase === 'live' || phase === 'roundEnd')) {
+  if (G.state === 'playing' && (G.cpuOnly||player.team===TT) && bomb.state === 'carried' && bomb.plantProgress > 0 && (phase === 'live' || phase === 'roundEnd')) {
     showWp = true; wpLabel = '安放炸弹'; wpPct = bomb.plantProgress;
   }
   setClass(UI.worldProgress, 'worldProgress', 'hidden', !showWp);
@@ -988,6 +993,7 @@ function updateHUD(force) {
   // spectate bar
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
   setClass(UI.hud, 'hud', 'free-observer', freeSpec);
+  setClass(UI.hud, 'hud', 'is-spectating', showSpec);
   if (showSpec) {
     let txt;
     if (watching) {
@@ -1034,6 +1040,7 @@ function updateHUD(force) {
 
 /* ---------------- round UI hooks ---------------- */
 function onRoundStartUI(first) {
+  ObjectiveHUD.reset();
   blurActive();
   hideOverlaysForRound();
   UI.hud.classList.remove('hidden');
@@ -1089,14 +1096,15 @@ function hideOverlaysForRound() {
 
 function onLiveStartUI() {
   UI.phaseHint.classList.add('hidden');
-  showBanner(`ROUND ${G.round}`, '行动开始', teamObjective(), pTeamClass(), 1.7);
+  UI.banner.classList.add('hidden'); // The top timer says live; keep the aim area clear.
   updateHUD(true);
 }
 
-function onBombPlantedUI(site) {
-  UI.bombStrip.classList.remove('hidden');
+function onBombPlantedUI() {
   UI.phaseHint.classList.add('hidden');
-  showBanner('C4 PLANTED', '炸弹已安放', `${site} 点 · 40 秒内完成拆除`, 't', 2.4);
+  // The objective strip owns this persistent status; no duplicate center banner.
+  UI.banner.classList.add('hidden');
+  updateHUD(true);
 }
 
 function onRoundEndUI(winner, reason, reward, type) {
@@ -1436,12 +1444,13 @@ function bindEvents() {
     if (code === 'Tab') {
       if (pointerInputActive()) {
         e.preventDefault();
-        showScoreboard();
+        if (!e.repeat) showScoreboard();
       }
       return;
     }
     if (code === 'KeyB' && !e.repeat) {
       if (G.state !== 'playing' || G.cpuOnly) return;
+      e.preventDefault();
       if (G.buyOpen) { closeBuyMenu(); return; }
       if (G.phase === 'buy') { openBuyMenu(); return; }
       if (!G.paused) showToast('购买阶段已结束', 1.5);
@@ -1464,13 +1473,14 @@ function bindEvents() {
       }
       return;
     }
-    if (G.state !== 'playing' || G.paused) return;
+    if (!pointerInputActive() || isTypingTarget(e)) return;
     if (!G.locked && G.fallbackLock) tryRelock();
     if (code === 'Enter' && G.phase === 'buy' && !e.repeat) { e.preventDefault(); beginLivePhase(); return; }
-    if (isTypingTarget(e)) return;
-    holdGamePhysical(e.code, code);
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    // A bound game key belongs to play, including Ctrl+R while crouching.
+    // Auto-repeat must never re-arm a hold that an overlay or focus loss cleared.
+    e.preventDefault();
     if (e.repeat) return;
+    holdGamePhysical(e.code, code);
     if (!player.alive) {
       if (code === 'Space' && !isFreeSpectator()) cycleSpectatedBot();
       else if (code === 'KeyV') cycleSpectatePerspective();
@@ -1499,10 +1509,17 @@ function bindEvents() {
     if (!button || !G.paused) return;
     const id = button.dataset.rebind;
     if (captureBindingId === id) { stopBindingCapture('已取消本次修改。'); return; }
+    focusControl(button);
     captureBindingId = id;
     clearHeldInput();
     bindingStatus('设置「' + keyActionsById.get(id).label + '」：按下新键，Esc 取消。');
     syncBindingUI();
+  });
+  UI.bindingGrid.addEventListener('focusout', e => {
+    const row = e.target.closest('[data-rebind]');
+    if (row && row.dataset.rebind === captureBindingId && !row.contains(e.relatedTarget)) {
+      stopBindingCapture('已取消本次修改。');
+    }
   });
   UI.bindingReset.addEventListener('click', () => {
     stopBindingCapture();

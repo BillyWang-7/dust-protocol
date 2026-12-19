@@ -49,13 +49,18 @@ try {
  const click=async selector=>{const {x,y}=await ev('(()=>{const r=document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()');
  await call('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});await call('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});await call('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});};
  await Promise.all(['Page.enable','Runtime.enable','Network.enable'].map(m=>call(m)));
+ const size=/^(\d{3,4})x(\d{3,4})$/.exec(process.env.DUST_VIEWPORT||'');
+ if(size)await call('Emulation.setDeviceMetricsOverride',{width:+size[1],height:+size[2],deviceScaleFactor:1,mobile:false});
  await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  const dest=pathToFileURL(path.resolve(process.argv[2]||fileURLToPath(new URL('../index.html',import.meta.url)))).href;
  await call('Page.navigate',{url:dest});
  await retry(()=>ev('typeof __DP==="object" && document.getElementById("loading").classList.contains("hidden")'),40000);
  const out={at:dest,version:await ev('__DP.version'),title:await ev('document.title')};
+ const menuShot=process.env.DUST_MENU_CAPTURE;
+ if(menuShot){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(menuShot,Buffer.from(p.data,'base64'));}
+ const startBox=await ev('(r=>({x:r.x,y:r.y,w:r.width,h:r.height,top:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id||null,height:innerHeight}))(document.querySelector("#btnStart").getBoundingClientRect())');
  await click('#btnStart');
- await retry(()=>ev('__DP.G.state==="playing"'));
+ try { await retry(()=>ev('__DP.G.state==="playing"')); } catch(e) { throw Error(e.message+' starting game '+JSON.stringify({startBox,errors})); }
  await key('b','KeyB',66);
  await retry(()=>ev('__DP.G.buyOpen'));
  out.buyOpened=await ev('__DP.G.buyOpen');

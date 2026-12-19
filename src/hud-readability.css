@@ -1,0 +1,116 @@
+/* Match HUD: finite safe areas instead of stacked center plates. */
+#hud {
+  --hud-edge:clamp(9px,1.6vw,22px);
+  --hud-floor:clamp(9px,1.5vw,19px);
+  --hud-ink:#ecf4ef;
+  --hud-muted:#b5cbc7;
+  --hud-shell:#0d2025ef;
+  --hud-border:#456268;
+  --hud-mint:#b7e1d0;
+}
+#hud::after {opacity:.42}
+#hud #topbar {top:var(--hud-edge);gap:3px}
+#hud #topbar .team-panel {
+  width:clamp(106px,12vw,156px);height:49px;box-shadow:0 4px 12px #08131780;
+  border-radius:4px;padding:0 8px;background:var(--hud-shell);
+}
+#hud #topbar .ct {border-top-color:#78c8e9}
+#hud #topbar .t {border-top-color:#e4a172}
+#hud .team-score {color:var(--hud-ink);font:800 27px/1 var(--display)}
+#hud .team-name {letter-spacing:.05em;color:var(--hud-muted)}
+#hud .pips {gap:4px;margin-top:5px}
+#hud .pip {height:4px;width:9px;border-radius:1px;box-shadow:none;transform:none}
+#hud .pip.dead {opacity:.22}
+#hud .pip.watched {outline:1px solid #e5fff0;outline-offset:1px}
+#hud .timer-panel {width:102px;height:53px;margin:-2px 0 0;border-radius:4px;box-shadow:0 4px 12px #08131780}
+#hud .timer-panel.alert {background:#3b2326;border-color:#ca7a79}
+#hud .timer-panel.alert #roundTimer {color:#ffb1a1;animation:none}
+#hud #roundTimer {font-size:27px;font-variant-numeric:tabular-nums}
+#hud #phaseLabel {font-size:9px;letter-spacing:.10em}
+#hud #radarWrap {top:var(--hud-edge);left:var(--hud-edge)}
+#hud .radar-meta {gap:4px;max-width:100%;align-items:flex-start}
+#hud #locLabel {min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud .major-round-badge {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#hud #bombStrip {
+  top:calc(var(--hud-edge) + 59px);min-width:0;max-width:46vw;
+  gap:7px;padding:5px 9px;border-radius:4px;background:#361f26ee;
+  border-color:#b56f72;letter-spacing:.025em;
+}
+#hud #bombStripText {font-size:11px}
+#hud #bombStripTime {display:none} /* The countdown already owns the central timer. */
+#hud .bomb-dot {height:6px;width:6px;flex:0 0 6px}
+#hud #phaseHint {top:calc(var(--hud-edge) + 59px);border-radius:4px;white-space:normal;text-align:center;max-width:48vw}
+#hud #killfeed {top:var(--hud-edge);right:var(--hud-edge);max-width:min(350px,calc((100% - 420px)/2 - 24px));gap:4px}
+#hud #killfeed .kf {max-width:100%;border-radius:3px;box-shadow:0 3px 7px #07161c94}
+#hud #killfeed .kf .k,#hud #killfeed .kf .v,#hud #killfeed .kf .sys {min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hud #killfeed .kf .w {flex:none}
+#hud #banner {top:clamp(99px,17vh,132px);min-width:0;width:max-content;max-width:min(79vw,500px);padding:9px 19px}
+#hud #bannerTitle {font-size:clamp(24px,4vw,44px)}
+#hud #bannerEyebrow {font-size:10px;letter-spacing:.15em}
+#hud #bannerSub {font-size:12px;line-height:1.45;letter-spacing:.04em}
+#hud #vitals {left:var(--hud-edge);bottom:var(--hud-floor);width:clamp(170px,25vw,268px)}
+#hud #ammoBox {
+  right:var(--hud-edge);bottom:var(--hud-floor);width:max-content;max-width:calc(50vw - 14px);
+  min-width:244px;
+}
+#hud .vital-row,#hud #ammoBox {border-radius:4px;background:var(--hud-shell);border-top-color:var(--hud-border);border-bottom-color:var(--hud-border)}
+#hud .vital-label,#hud #weaponSub,#hud #ammoReserve {color:var(--hud-muted)}
+#hud .vital-label {white-space:nowrap}
+#hud .vital-head {gap:4px;min-height:16px}
+#hud .ammo-top {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 11px;align-items:center}
+#hud .weapon-meta {min-width:0}
+#hud #weaponSub {max-width:31ch;overflow:hidden;text-overflow:ellipsis}
+#hud #weaponName {font-size:18px;letter-spacing:.035em;white-space:nowrap}
+#hud .weapon-title {line-height:1.2;justify-content:flex-end}
+#hud #ammoMeter {grid-column:1/-1;width:100%;max-width:none;margin:1px 0 0}
+#hud .slot-chip {border-radius:2px}
+#hud .slot-chip.empty {opacity:.38}
+#hud #spectateBar,#hud #actionHint,#hud #worldProgress {border-radius:4px;background:var(--hud-shell);border-color:var(--hud-border)}
+#hud #spectateBar {bottom:var(--hud-floor);width:max-content;max-width:calc(100vw - 2 * var(--hud-edge));white-space:normal;line-height:1.45;padding:8px 11px}
+#hud #spectateBar .spec-top {display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+#hud #spectateBar .spec-controls {margin-top:4px;font-size:10px;color:var(--hud-muted);line-height:1.8}
+#hud #spectateBar .spec-hp {margin-top:4px;flex-wrap:wrap}
+#hud #spectateBar .spec-bar {width:clamp(46px,13vw,134px)}
+#hud #spectateBar .spec-team.ct {color:#a4def7}
+#hud #spectateBar .spec-team.t {color:#ffd2ad}
+#hud.is-spectating #vitals,#hud.is-spectating #ammoBox {display:none}
+#hud #actionHint {bottom:calc(var(--hud-floor) + 109px);width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+#hud #worldProgress {top:60%}
+#teamRadioCaption {inset:auto 14px max(132px,23%) !important;max-width:min(32rem,calc(100vw - 28px)) !important;font-size:13px !important}
+body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17%) !important}
+@media(max-width:1020px) {
+  #hud #killfeed {top:calc(var(--hud-edge) + 57px);max-width:min(225px,29vw)}
+  #hud #radarWrap {width:128px}
+  #hud #radarWrap .radar-frame {width:128px;height:128px}
+  #hud #radar {width:116px;height:116px}
+  #hud .vital-icon {width:17px;height:17px}
+  #hud .vital-row {gap:5px;padding:8px}
+  #hud .vital-main.small {flex-basis:48px}
+}
+@media(max-width:720px) {
+  #hud #topbar .team-panel {width:90px;height:43px;padding:0 5px}
+  #hud .team-score {font-size:22px}
+  #hud .timer-panel {width:74px;height:46px}
+  #hud #roundTimer {font-size:22px}
+  #hud .pip {width:6px}
+  #hud #radarWrap {top:calc(var(--hud-edge) + 53px);width:102px}
+  #hud #radarWrap .radar-frame {width:102px;height:102px}
+  #hud #radar {width:90px;height:90px}
+  #hud #killfeed {top:calc(var(--hud-edge) + 97px);max-width:min(235px,62vw)}
+  #hud #bombStrip {top:calc(var(--hud-edge) + 54px);left:auto;right:var(--hud-edge);transform:none;max-width:calc(100vw - 126px)}
+  #hud #phaseHint {left:auto;right:var(--hud-edge);transform:none;max-width:calc(100vw - 126px)}
+  #hud #ammoBox {min-width:0;width:min(246px,49vw)}
+  #hud #weaponSub {display:none}
+  #hud #vitals {width:min(230px,43vw)}
+  #hud #ammoMag {font-size:30px}
+}
+@media(max-height:495px) {
+  #hud #killfeed .kf:nth-child(n+4) {display:none}
+  #hud #banner {top:97px;padding:4px 12px}
+  #hud #bannerTitle {font-size:25px}
+  #hud #worldProgress {top:auto;bottom:94px}
+  #teamRadioCaption {inset:auto 14px 120px !important}
+}
+@media(prefers-reduced-motion:reduce) {
+  #hud .kf,#hud #banner,#hud .team-score.bump,#hud .bomb-dot,#hud .slot-chip.c4,#hud .ammo-nums.critical #ammoMag {animation:none!important}
+}

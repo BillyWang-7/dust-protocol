@@ -1,12 +1,12 @@
 {
   "name": "dust-protocol",
   "productName": "沙城协议 DUST PROTOCOL",
-  "version": "0.1.3.0",
+  "version": "0.1.3.1",
   "private": true,
   "description": "单文件 5v5 3D 战术爆破射击游戏（Three.js，全程序化资源，离线可玩）",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/runtime-clock.mjs && node tests/frame-pacing.mjs && node tests/map-audit.mjs && node tests/map-contact.mjs && node tests/gameplay-rules.mjs && node tests/trajectory.mjs && node tests/ai-teamwork.mjs && node tests/model-assets.mjs && node tests/effect-assets.mjs && node tests/graphics-policy.mjs && node tests/body-penetration.mjs && node tests/team-radio.mjs && node tests/team-radio-audio.mjs",
+    "test": "node tests/runtime-clock.mjs && node tests/frame-pacing.mjs && node tests/map-audit.mjs && node tests/map-contact.mjs && node tests/gameplay-rules.mjs && node tests/trajectory.mjs && node tests/ai-teamwork.mjs && node tests/model-assets.mjs && node tests/effect-assets.mjs && node tests/graphics-policy.mjs && node tests/body-penetration.mjs && node tests/team-radio.mjs && node tests/team-radio-audio.mjs && node tests/objective-hud.mjs",
     "test:browser": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs && node tests/browser-ui.mjs && node tests/audio-mix.mjs && node tests/browser.mjs index.html --no-screenshot tests/browser-graphics.js",
     "test:match": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs index.html --no-screenshot tests/browser-soak.js",
     "test:faction": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs index.html --no-screenshot tests/browser-faction.js",

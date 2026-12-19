@@ -173,7 +173,7 @@
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V__VERSION__</button></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 本地离线版 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V__VERSION__</button></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -188,12 +188,8 @@
           <div><b>A / B 双爆破点</b><span>A 长短路 · 市集 · B 隧道</span></div>
         </div>
         <div class="menu-actions">
-          <div class="menu-launch">
-            <button id="btnStart" class="btn-primary"><span>开始行动</span><i aria-hidden="true">›</i></button>
-            <button id="btnWatch" type="button" class="btn-ghost watch-launch">观摩 5v5 <span>AI 对局</span></button>
-            <button id="btnMajor" type="button" class="btn-ghost major-launch">Major 锦标赛 <span aria-hidden="true">◆</span></button>
-            <span class="menu-launch-note">本地单人 · 键鼠操作 · 无需联网</span>
-          </div>
+          <section class="launch-primary" aria-labelledby="quickPlayTitle">
+            <header><div><span class="mode-kicker">本地对局</span><h2 id="quickPlayTitle">快速对局</h2></div><span class="mode-format">5v5 · 爆破</span></header>
           <div class="menu-settings">
             <div class="setting-row">
               <label>起始阵营</label>
@@ -214,17 +210,23 @@
                 <button type="button" data-diff="elite">精英</button>
               </div>
             </div>
-            <div class="setting-row">
-              <label>鼠标灵敏度 <b id="sensVal">1.20</b></label>
+          </div>
+            <button type="button" id="btnStart" class="btn-primary"><span>开始对局</span><i aria-hidden="true">›</i></button>
+          </section>
+          <div class="menu-mode-stack">
+            <button id="btnMajor" type="button" class="major-launch"><span class="mode-kicker">巡回赛事</span><strong>Major 锦标赛</strong><small>从小组赛开始，逐轮争冠</small><i aria-hidden="true">↗</i></button>
+            <button id="btnWatch" type="button" class="watch-launch"><strong>观摩 5v5</strong><small>AI 对局 · 不占玩家位置</small><i aria-hidden="true">→</i></button>
+          </div>
+        </div>
+        <details class="menu-device"><summary>画面、音量和鼠标 <span>设备设置</span></summary><div class="menu-device-body"><div class="menu-device-input">            <div class="setting-row">
+              <label for="sensRange">鼠标灵敏度 <b id="sensVal">1.20</b></label>
               <input id="sensRange" type="range" min="0.4" max="2.6" step="0.05" value="1.2">
             </div>
             <div class="setting-row">
-              <label>主音量 <b id="volVal">70</b></label>
+              <label for="volRange">主音量 <b id="volVal">70</b></label>
               <input id="volRange" type="range" min="0" max="100" step="1" value="70">
             </div>
-          </div>
-        </div>
-          <div class="video-settings" id="videoMenu">
+          </div><div class="video-settings" id="videoMenu">
             <div class="setting-row">
               <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
               <div class="seg five-options" role="group" aria-label="渲染模式">
@@ -243,6 +245,7 @@
               </div>
             </div>
           </div>
+        </div></details>
         <details class="controls-brief">
           <summary>键位手册 <span>移动 / 鼠标 / 互动</span></summary>
           <div class="controls-grid">
@@ -339,7 +342,7 @@
       <div class="eyebrow">OPERATION PAUSED</div>
       <h2 id="pauseTitle">行动暂停</h2>
       <p class="pause-sub">回合计时与所有单位已冻结</p>
-      <div class="pause-nav" id="pauseTabs" role="group" aria-label="设置分类">
+      <div class="pause-workspace"><div class="pause-nav" id="pauseTabs" role="group" aria-label="设置分类">
         <button class="active" type="button" data-pause-tab="controls" aria-controls="pauseControls" aria-pressed="true">01 · 操控</button>
         <button type="button" data-pause-tab="display" aria-controls="pauseDisplay" aria-pressed="false">02 · 画面</button>
         <button type="button" data-pause-tab="aim" aria-controls="pauseAim" aria-pressed="false">03 · 准星</button>
@@ -348,11 +351,11 @@
       <div class="pause-settings">
         <div class="pause-section" id="pauseControls" data-pause-panel="controls">
         <div class="setting-row">
-          <label>鼠标灵敏度 <b id="pauseSensVal">1.20</b></label>
+          <label for="pauseSens">鼠标灵敏度 <b id="pauseSensVal">1.20</b></label>
           <input id="pauseSens" type="range" min="0.4" max="2.6" step="0.05" value="1.2">
         </div>
         <div class="setting-row">
-          <label>主音量 <b id="pauseVolVal">70</b></label>
+          <label for="pauseVol">主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
         </div>
@@ -424,7 +427,7 @@
           <p class="binding-note">固定键：Esc 暂停、Tab 战绩、Enter 开始、1–7 武器。支持字母、方向键、空格、Shift / Ctrl。</p>
         </div>
       </div>
-      <div class="pause-actions">
+      </div><div class="pause-actions">
         <button id="btnResume" class="btn-primary"><span>继续行动</span><i>›</i></button>
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>

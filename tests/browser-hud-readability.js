@@ -1,0 +1,33 @@
+(() => {
+  const d=__DP,G=d.G, E=id=>document.getElementById(id),checks=[];
+  const must=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
+  d.startMatch({startingSide:'CT'});d.beginLivePhase();
+  const target=d.tileCenter(...d.PLANT_TILES.B), opposite=d.tileCenter(...d.PLANT_TILES.A);
+  const allies=d.bots.filter(b=>b.team==='CT');
+  for(const b of allies)b.alive=false;
+  d.bomb.state='planted';d.bomb.site='B';d.bomb.pos.copy(target);d.bomb.timer=31;
+  G.phase='planted';d.updateHUD(true);d.updateBomb(0);
+  const bombText=()=>E('bombStripText').textContent;
+  must(bombText()==='C4 已安放' && !d.bomb.ring.visible,'a distant CT sees activation but not hidden site or world ring');
+  must(E('banner').classList.contains('hidden'),'live start does not paint a redundant banner over the play lane');
+  const box=id=>E(id).getBoundingClientRect(), intersects=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+  must(!intersects(box('radarWrap'),box('topbar'))&&!intersects(box('radarWrap'),box('bombStrip')),'radar, score and objective do not compete for the same pixels');
+  const original={x:d.player.pos.x,y:d.player.pos.y,z:d.player.pos.z};
+  d.player.pos.set(target.x+.7,target.y,target.z);d.player.yaw=Math.PI/2;
+  G.flashTimer=.9;G.time+=.3;d.updateHUD(true);
+  must(bombText()==='C4 已安放','flashed CT cannot confirm the marker through the overlay');
+  G.flashTimer=0;G.time+=.3;d.updateHUD(true);d.updateBomb(0);
+  must(bombText().includes('B 点')&&d.bomb.ring.visible,'direct sight reveals the actual B marker');
+  const watched=allies[0];watched.alive=true;watched.pos.copy(opposite);d.player.pos.set(original.x,original.y,original.z);d.player.alive=false;
+  G.spectateFP=true;G.spectateFree=false;G.spectateIdx=0;d.updateHUD(true);
+  must(E('locLabel').textContent.includes('A')&&!E('locLabel').textContent.includes('B'),'following a teammate labels their location instead of the device');
+  must(E('hud').classList.contains('is-spectating')&&getComputedStyle(E('ammoBox')).display==='none'&&getComputedStyle(E('vitals')).display==='none','observer card replaces duplicate combat HUD');
+  const spec=box('spectateBar');
+  must(spec.left>=0&&spec.right<=innerWidth&&spec.bottom<=innerHeight,'observer control card fits the viewport');
+  d.startMatch({startingSide:'CT'});d.beginLivePhase();for(const b of d.bots)if(b.team==='CT')b.alive=false;
+  d.bomb.state='planted';d.bomb.site='B';d.bomb.pos.copy(target);G.phase='planted';G.time+=.3;d.updateHUD(true);
+  must(bombText()==='C4 已安放','new match clears previous planted-device knowledge');
+  d.startMatch({startingSide:'T'});d.beginLivePhase();d.bomb.state='planted';d.bomb.site='B';d.bomb.pos.copy(target);G.phase='planted';d.updateHUD(true);
+  must(bombText().includes('B 点'),'planting team knows its own device location');
+  return {viewport:[innerWidth,innerHeight],passed:checks.length,checks};
+})()

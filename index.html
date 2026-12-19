@@ -1035,6 +1035,194 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
 .release-body li + li{margin-top:.35em;}
 @media(max-width:480px){.release-head,.release-picker,.release-body{padding-inline:12px;}.release-picker{align-items:flex-start;flex-direction:column;}.release-picker select{width:100%;}}
 
+/* DUST menu / pause redesign. Deliberately scoped away from in-round HUD. */
+#menu{overflow:auto;background:#06111638}
+#menu .menu-bg,#menu::before{position:fixed}
+#menu .menu-top{position:relative;height:56px;padding-inline:clamp(16px,4vw,74px)}
+#menu .menu-main{position:relative;inset:auto;display:grid;grid-template-columns:minmax(0,725px) minmax(200px,320px);align-items:start;justify-content:space-between;gap:clamp(16px,4vw,74px);padding:clamp(14px,3vh,36px) clamp(16px,4vw,74px) 22px}
+#menu .menu-left{max-width:none}
+#menu .title{margin-bottom:3px;font-size:clamp(28px,5.2vw,84px)}
+#menu .menu-desc{margin-block:8px 12px}
+#menu .menu-stats{margin-block:0 12px;max-width:none}
+#menu .menu-actions{display:grid;grid-template-columns:minmax(260px,1.4fr) minmax(138px,.75fr);gap:12px;margin:0 0 10px}
+#menu .launch-primary{min-width:0;display:grid;gap:10px;border:1px solid #5c897b;border-radius:8px;background:linear-gradient(148deg,#24443f,#13292dee 60%);padding:12px}
+#menu .launch-primary header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-inline:2px}
+#menu .launch-primary h2{font-size:20px;line-height:1.2;margin:2px 0;color:#f3f6ed}
+#menu .mode-kicker{font:700 10px var(--mono);letter-spacing:.12em;color:#a8d6c8}
+#menu .mode-format{font:700 10px var(--mono);color:#d8ecd9;padding:5px 8px;border:1px solid #54766c;border-radius:4px;white-space:nowrap}
+#menu .launch-primary .menu-settings{width:100%;max-width:none}
+#menu .launch-primary .btn-primary{justify-self:stretch;justify-content:space-between;font-size:16px;padding:10px 13px;min-height:44px}
+#menu .menu-mode-stack{display:grid;grid-template-rows:minmax(90px,1fr) auto;gap:10px;min-width:0}
+#menu .menu-mode-stack button{display:grid;position:relative;text-align:left;align-content:center;justify-content:start;gap:4px;min-width:0;min-height:51px;padding:10px 26px 10px 12px;border-radius:8px;border:1px solid #507573;background:#13292dec;color:#eef5ef;cursor:pointer}
+#menu .menu-mode-stack .major-launch{background:linear-gradient(135deg,#463524,#17272b 85%);border-color:#a88a5a}
+#menu .menu-mode-stack .major-launch .mode-kicker{color:#f1c88e}
+#menu .menu-mode-stack strong{font-size:15px;line-height:1.25}
+#menu .menu-mode-stack .watch-launch strong{font-size:13px}
+#menu .menu-mode-stack button small{color:#c1d1cc;font-size:11px;line-height:1.45}
+#menu .menu-mode-stack button i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.8}
+#menu .menu-mode-stack button:hover{border-color:#e6d4a5;filter:brightness(1.13)}
+#menu .menu-mode-stack button:focus-visible{outline:2px solid #f1d3a0;outline-offset:-3px}
+#menu .menu-device{margin:8px 0 0;color:#c4d8d4}
+#menu .menu-device summary{cursor:pointer;font-weight:700;font-size:12px;padding:8px 11px;border:1px solid var(--ops-stroke);background:#10272dd6;border-radius:6px}
+#menu .menu-device summary span{float:right;font:400 10px var(--mono);color:var(--ops-muted)}
+#menu .menu-device-body{display:grid;grid-template-columns:minmax(120px,.8fr) minmax(0,1.2fr);gap:12px;padding:10px;border:1px solid #37535c;border-top:0;background:#0c1b20e8}
+#menu .menu-device:not([open]) > .menu-device-body{display:none}
+#menu .menu-device-input{display:grid;align-content:start;gap:8px}
+#menu .controls-brief{max-width:none}
+#menu .menu-right{width:auto;align-self:center}
+#menu .menu-footer{position:relative;inset:auto;padding-inline:clamp(16px,4vw,74px);min-height:34px}
+#pause .pause-panel{width:min(760px,94vw);max-height:94dvh;padding:clamp(14px,2.5vw,28px);overscroll-behavior:contain}
+#pause .pause-workspace{display:grid;grid-template-columns:minmax(126px,.32fr) minmax(0,1fr);gap:12px;margin-top:14px}
+#pause .pause-nav{display:grid;grid-template-columns:1fr;align-content:start;gap:7px;margin:0}
+#pause .pause-nav button{min-height:40px;text-align:left;white-space:nowrap}
+#pause .pause-settings{margin:0;min-height:150px;max-height:52vh;overflow:auto;padding:12px;border:1px solid var(--ops-stroke);border-radius:6px;background:#0d2029}
+#pause .pause-actions{margin-top:16px;display:flex;gap:8px}
+#pause .pause-actions .btn-primary{flex:1;justify-content:space-between;font-size:17px}
+@media(max-width:820px){#menu .menu-main{grid-template-columns:minmax(0,1fr)}#menu .menu-right{display:none}#menu .menu-stats{width:100%}}
+@media(max-width:520px){
+ #menu .menu-top-right{letter-spacing:0;gap:4px}
+ #menu .menu-stats{display:none}
+ #menu .menu-actions{grid-template-columns:1fr}
+ #menu .menu-mode-stack{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+ #menu .menu-device-body{grid-template-columns:1fr}
+ #menu .menu-mode-stack button{min-height:64px}
+ #pause .pause-workspace{grid-template-columns:1fr}
+ #pause .pause-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #pause .pause-nav button{padding:5px 4px;text-align:center;font-size:10px}
+ #pause .pause-settings{min-height:110px;max-height:45vh}
+ #pause .pause-actions{flex-wrap:wrap}
+ #pause .pause-actions .btn-primary{flex:1 0 100%}
+}
+
+@media(min-width:821px){#menu .menu-right{display:block}}
+@media(max-height:680px){#menu .menu-main{padding-top:12px}#menu .menu-top{height:48px}#menu .menu-desc{margin-block:6px 9px}}
+@media(max-height:635px){
+ #menu .menu-main{overflow:visible;padding-block:9px 13px}
+ #menu .title{flex-direction:row;align-items:baseline;gap:.16em;line-height:1.04}
+ #menu .title-dust,#menu .title-proto{font-size:clamp(24px,5.5vw,60px)}
+ #menu .menu-stats{display:none}
+ #menu .menu-left .eyebrow{margin-bottom:2px}
+ #menu .launch-primary{gap:7px;padding:9px}
+ #menu .launch-primary .menu-settings{gap:4px}
+}
+
+/* Match HUD: finite safe areas instead of stacked center plates. */
+#hud {
+  --hud-edge:clamp(9px,1.6vw,22px);
+  --hud-floor:clamp(9px,1.5vw,19px);
+  --hud-ink:#ecf4ef;
+  --hud-muted:#b5cbc7;
+  --hud-shell:#0d2025ef;
+  --hud-border:#456268;
+  --hud-mint:#b7e1d0;
+}
+#hud::after {opacity:.42}
+#hud #topbar {top:var(--hud-edge);gap:3px}
+#hud #topbar .team-panel {
+  width:clamp(106px,12vw,156px);height:49px;box-shadow:0 4px 12px #08131780;
+  border-radius:4px;padding:0 8px;background:var(--hud-shell);
+}
+#hud #topbar .ct {border-top-color:#78c8e9}
+#hud #topbar .t {border-top-color:#e4a172}
+#hud .team-score {color:var(--hud-ink);font:800 27px/1 var(--display)}
+#hud .team-name {letter-spacing:.05em;color:var(--hud-muted)}
+#hud .pips {gap:4px;margin-top:5px}
+#hud .pip {height:4px;width:9px;border-radius:1px;box-shadow:none;transform:none}
+#hud .pip.dead {opacity:.22}
+#hud .pip.watched {outline:1px solid #e5fff0;outline-offset:1px}
+#hud .timer-panel {width:102px;height:53px;margin:-2px 0 0;border-radius:4px;box-shadow:0 4px 12px #08131780}
+#hud .timer-panel.alert {background:#3b2326;border-color:#ca7a79}
+#hud .timer-panel.alert #roundTimer {color:#ffb1a1;animation:none}
+#hud #roundTimer {font-size:27px;font-variant-numeric:tabular-nums}
+#hud #phaseLabel {font-size:9px;letter-spacing:.10em}
+#hud #radarWrap {top:var(--hud-edge);left:var(--hud-edge)}
+#hud .radar-meta {gap:4px;max-width:100%;align-items:flex-start}
+#hud #locLabel {min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud .major-round-badge {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#hud #bombStrip {
+  top:calc(var(--hud-edge) + 59px);min-width:0;max-width:46vw;
+  gap:7px;padding:5px 9px;border-radius:4px;background:#361f26ee;
+  border-color:#b56f72;letter-spacing:.025em;
+}
+#hud #bombStripText {font-size:11px}
+#hud #bombStripTime {display:none} /* The countdown already owns the central timer. */
+#hud .bomb-dot {height:6px;width:6px;flex:0 0 6px}
+#hud #phaseHint {top:calc(var(--hud-edge) + 59px);border-radius:4px;white-space:normal;text-align:center;max-width:48vw}
+#hud #killfeed {top:var(--hud-edge);right:var(--hud-edge);max-width:min(350px,calc((100% - 420px)/2 - 24px));gap:4px}
+#hud #killfeed .kf {max-width:100%;border-radius:3px;box-shadow:0 3px 7px #07161c94}
+#hud #killfeed .kf .k,#hud #killfeed .kf .v,#hud #killfeed .kf .sys {min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hud #killfeed .kf .w {flex:none}
+#hud #banner {top:clamp(99px,17vh,132px);min-width:0;width:max-content;max-width:min(79vw,500px);padding:9px 19px}
+#hud #bannerTitle {font-size:clamp(24px,4vw,44px)}
+#hud #bannerEyebrow {font-size:10px;letter-spacing:.15em}
+#hud #bannerSub {font-size:12px;line-height:1.45;letter-spacing:.04em}
+#hud #vitals {left:var(--hud-edge);bottom:var(--hud-floor);width:clamp(170px,25vw,268px)}
+#hud #ammoBox {
+  right:var(--hud-edge);bottom:var(--hud-floor);width:max-content;max-width:calc(50vw - 14px);
+  min-width:244px;
+}
+#hud .vital-row,#hud #ammoBox {border-radius:4px;background:var(--hud-shell);border-top-color:var(--hud-border);border-bottom-color:var(--hud-border)}
+#hud .vital-label,#hud #weaponSub,#hud #ammoReserve {color:var(--hud-muted)}
+#hud .vital-label {white-space:nowrap}
+#hud .vital-head {gap:4px;min-height:16px}
+#hud .ammo-top {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 11px;align-items:center}
+#hud .weapon-meta {min-width:0}
+#hud #weaponSub {max-width:31ch;overflow:hidden;text-overflow:ellipsis}
+#hud #weaponName {font-size:18px;letter-spacing:.035em;white-space:nowrap}
+#hud .weapon-title {line-height:1.2;justify-content:flex-end}
+#hud #ammoMeter {grid-column:1/-1;width:100%;max-width:none;margin:1px 0 0}
+#hud .slot-chip {border-radius:2px}
+#hud .slot-chip.empty {opacity:.38}
+#hud #spectateBar,#hud #actionHint,#hud #worldProgress {border-radius:4px;background:var(--hud-shell);border-color:var(--hud-border)}
+#hud #spectateBar {bottom:var(--hud-floor);width:max-content;max-width:calc(100vw - 2 * var(--hud-edge));white-space:normal;line-height:1.45;padding:8px 11px}
+#hud #spectateBar .spec-top {display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+#hud #spectateBar .spec-controls {margin-top:4px;font-size:10px;color:var(--hud-muted);line-height:1.8}
+#hud #spectateBar .spec-hp {margin-top:4px;flex-wrap:wrap}
+#hud #spectateBar .spec-bar {width:clamp(46px,13vw,134px)}
+#hud #spectateBar .spec-team.ct {color:#a4def7}
+#hud #spectateBar .spec-team.t {color:#ffd2ad}
+#hud.is-spectating #vitals,#hud.is-spectating #ammoBox {display:none}
+#hud #actionHint {bottom:calc(var(--hud-floor) + 109px);width:max-content;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+#hud #worldProgress {top:60%}
+#teamRadioCaption {inset:auto 14px max(132px,23%) !important;max-width:min(32rem,calc(100vw - 28px)) !important;font-size:13px !important}
+body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17%) !important}
+@media(max-width:1020px) {
+  #hud #killfeed {top:calc(var(--hud-edge) + 57px);max-width:min(225px,29vw)}
+  #hud #radarWrap {width:128px}
+  #hud #radarWrap .radar-frame {width:128px;height:128px}
+  #hud #radar {width:116px;height:116px}
+  #hud .vital-icon {width:17px;height:17px}
+  #hud .vital-row {gap:5px;padding:8px}
+  #hud .vital-main.small {flex-basis:48px}
+}
+@media(max-width:720px) {
+  #hud #topbar .team-panel {width:90px;height:43px;padding:0 5px}
+  #hud .team-score {font-size:22px}
+  #hud .timer-panel {width:74px;height:46px}
+  #hud #roundTimer {font-size:22px}
+  #hud .pip {width:6px}
+  #hud #radarWrap {top:calc(var(--hud-edge) + 53px);width:102px}
+  #hud #radarWrap .radar-frame {width:102px;height:102px}
+  #hud #radar {width:90px;height:90px}
+  #hud #killfeed {top:calc(var(--hud-edge) + 97px);max-width:min(235px,62vw)}
+  #hud #bombStrip {top:calc(var(--hud-edge) + 54px);left:auto;right:var(--hud-edge);transform:none;max-width:calc(100vw - 126px)}
+  #hud #phaseHint {left:auto;right:var(--hud-edge);transform:none;max-width:calc(100vw - 126px)}
+  #hud #ammoBox {min-width:0;width:min(246px,49vw)}
+  #hud #weaponSub {display:none}
+  #hud #vitals {width:min(230px,43vw)}
+  #hud #ammoMag {font-size:30px}
+}
+@media(max-height:495px) {
+  #hud #killfeed .kf:nth-child(n+4) {display:none}
+  #hud #banner {top:97px;padding:4px 12px}
+  #hud #bannerTitle {font-size:25px}
+  #hud #worldProgress {top:auto;bottom:94px}
+  #teamRadioCaption {inset:auto 14px 120px !important}
+}
+@media(prefers-reduced-motion:reduce) {
+  #hud .kf,#hud #banner,#hud .team-score.bump,#hud .bomb-dot,#hud .slot-chip.c4,#hud .ammo-nums.critical #ammoMag {animation:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1202,7 +1390,7 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.0</button></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 本地离线版 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.1</button></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -1217,12 +1405,8 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
           <div><b>A / B 双爆破点</b><span>A 长短路 · 市集 · B 隧道</span></div>
         </div>
         <div class="menu-actions">
-          <div class="menu-launch">
-            <button id="btnStart" class="btn-primary"><span>开始行动</span><i aria-hidden="true">›</i></button>
-            <button id="btnWatch" type="button" class="btn-ghost watch-launch">观摩 5v5 <span>AI 对局</span></button>
-            <button id="btnMajor" type="button" class="btn-ghost major-launch">Major 锦标赛 <span aria-hidden="true">◆</span></button>
-            <span class="menu-launch-note">本地单人 · 键鼠操作 · 无需联网</span>
-          </div>
+          <section class="launch-primary" aria-labelledby="quickPlayTitle">
+            <header><div><span class="mode-kicker">本地对局</span><h2 id="quickPlayTitle">快速对局</h2></div><span class="mode-format">5v5 · 爆破</span></header>
           <div class="menu-settings">
             <div class="setting-row">
               <label>起始阵营</label>
@@ -1243,17 +1427,23 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
                 <button type="button" data-diff="elite">精英</button>
               </div>
             </div>
-            <div class="setting-row">
-              <label>鼠标灵敏度 <b id="sensVal">1.20</b></label>
+          </div>
+            <button type="button" id="btnStart" class="btn-primary"><span>开始对局</span><i aria-hidden="true">›</i></button>
+          </section>
+          <div class="menu-mode-stack">
+            <button id="btnMajor" type="button" class="major-launch"><span class="mode-kicker">巡回赛事</span><strong>Major 锦标赛</strong><small>从小组赛开始，逐轮争冠</small><i aria-hidden="true">↗</i></button>
+            <button id="btnWatch" type="button" class="watch-launch"><strong>观摩 5v5</strong><small>AI 对局 · 不占玩家位置</small><i aria-hidden="true">→</i></button>
+          </div>
+        </div>
+        <details class="menu-device"><summary>画面、音量和鼠标 <span>设备设置</span></summary><div class="menu-device-body"><div class="menu-device-input">            <div class="setting-row">
+              <label for="sensRange">鼠标灵敏度 <b id="sensVal">1.20</b></label>
               <input id="sensRange" type="range" min="0.4" max="2.6" step="0.05" value="1.2">
             </div>
             <div class="setting-row">
-              <label>主音量 <b id="volVal">70</b></label>
+              <label for="volRange">主音量 <b id="volVal">70</b></label>
               <input id="volRange" type="range" min="0" max="100" step="1" value="70">
             </div>
-          </div>
-        </div>
-          <div class="video-settings" id="videoMenu">
+          </div><div class="video-settings" id="videoMenu">
             <div class="setting-row">
               <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
               <div class="seg five-options" role="group" aria-label="渲染模式">
@@ -1272,6 +1462,7 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
               </div>
             </div>
           </div>
+        </div></details>
         <details class="controls-brief">
           <summary>键位手册 <span>移动 / 鼠标 / 互动</span></summary>
           <div class="controls-grid">
@@ -1305,7 +1496,7 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、准星和键位。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.0</button> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.1</button> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -1368,7 +1559,7 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
       <div class="eyebrow">OPERATION PAUSED</div>
       <h2 id="pauseTitle">行动暂停</h2>
       <p class="pause-sub">回合计时与所有单位已冻结</p>
-      <div class="pause-nav" id="pauseTabs" role="group" aria-label="设置分类">
+      <div class="pause-workspace"><div class="pause-nav" id="pauseTabs" role="group" aria-label="设置分类">
         <button class="active" type="button" data-pause-tab="controls" aria-controls="pauseControls" aria-pressed="true">01 · 操控</button>
         <button type="button" data-pause-tab="display" aria-controls="pauseDisplay" aria-pressed="false">02 · 画面</button>
         <button type="button" data-pause-tab="aim" aria-controls="pauseAim" aria-pressed="false">03 · 准星</button>
@@ -1377,11 +1568,11 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
       <div class="pause-settings">
         <div class="pause-section" id="pauseControls" data-pause-panel="controls">
         <div class="setting-row">
-          <label>鼠标灵敏度 <b id="pauseSensVal">1.20</b></label>
+          <label for="pauseSens">鼠标灵敏度 <b id="pauseSensVal">1.20</b></label>
           <input id="pauseSens" type="range" min="0.4" max="2.6" step="0.05" value="1.2">
         </div>
         <div class="setting-row">
-          <label>主音量 <b id="pauseVolVal">70</b></label>
+          <label for="pauseVol">主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
         </div>
@@ -1453,12 +1644,12 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
           <p class="binding-note">固定键：Esc 暂停、Tab 战绩、Enter 开始、1–7 武器。支持字母、方向键、空格、Shift / Ctrl。</p>
         </div>
       </div>
-      <div class="pause-actions">
+      </div><div class="pause-actions">
         <button id="btnResume" class="btn-primary"><span>继续行动</span><i>›</i></button>
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.0</button> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.3.1</button> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 
@@ -1484,7 +1675,8 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
     </div>
     <div class="release-picker">
       <label for="releaseVersion">查看版本</label>
-      <select id="releaseVersion"><option value="V0.1.3.0">V0.1.3.0 · 2026-12-19 — A 点高廊、队内协作与英文胜方播报</option>
+      <select id="releaseVersion"><option value="V0.1.3.1">V0.1.3.1 · 2026-12-19 — 菜单、对局界面与操控细修</option>
+<option value="V0.1.3.0">V0.1.3.0 · 2026-12-19 — A 点高廊、队内协作与英文胜方播报</option>
 <option value="V0.1.2.2">V0.1.2.2 · 2026-12-19 — 版本档案与赛制提示</option>
 <option value="V0.1.2.1">V0.1.2.1 · 2026-12-19 — 贯穿反馈小修</option>
 <option value="V0.1.2.0">V0.1.2.0 · 2026-12-19 — B 点重划、贯穿与离线电台</option>
@@ -1500,7 +1692,8 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
 <option value="V0.0.0.2">V0.0.0.2 · 2026-12-17 · 48×48 大地图 / 20 把枪械 / 精细化建模（回溯记录）</option>
 <option value="V0.0.0.1">V0.0.0.1 · 2026-12-17 · 初版（回溯记录）</option></select>
     </div>
-    <div id="releaseBody" class="release-body" tabindex="0" aria-label="当前版本更新内容"><article data-release="V0.1.3.0" hidden><h3>V0.1.3.0 · 2026-12-19 — A 点高廊、队内协作与英文胜方播报</h3><ul><li><strong>地图</strong>：A 货台从出生区单独分流，东廊新增最高 1.28 米的真实可走坡面。五个进攻出生位的新外路首次暴露均与 A 长道不同；中央出生位的路线比旧外路长 24 米。坡面材质、磨损标线和轮廓与实际碰撞对齐。保留原 A 长道、中路以及 B 点。</li><li><strong>AI</strong>：双方传递带时效的敌情快照，不共享敌方实体或持续位置。进攻方可从同路队友里派一人绕至可达的侧角接应，随后恢复原线路；不强行拉走持包、绕后或还在集结的角色。守方支援与归位按实际接单播报。敌方信息不会被广播给玩家，队友通报也不会直接赋予射击目标。</li><li><strong>电台</strong>：14 条普通话队友短句重新录制并减轻滤波，增加 A/B 支援、同路掩护和归位。回合最后按实际胜方播两条原创英文口播（“Counter-Terrorists win.” 或 “Terrorists win.”），中立观战也能听到；中文提示、语音开关、字幕开关独立。</li><li><strong>验收</strong>：主菜单、对局实际开火、地图坡面与反弹、队友接受命令并移动、双方英文胜方播报和版本页均从离线 HTML 单独核对。AI 对局模拟验证换边与重开；版本日志入口列出了全部保留版本。</li><li><strong>自查</strong>：仍没有可在同一水平位置通行的重叠楼层与多层雷达，早先的下包后回防仍非完全逐步确认。不同采样设置下阵营胜率并不稳定：首次连续小样本新稿守方 2/16；固定点位与种子、每局重置装备的 8 次开局对照，旧版守方 4/8，新增有时效警觉的新稿 6/8。两组不能直接合并，也不足以证明地图已平衡。下一版优先多种子、前后半场和路线选择验证。</li></ul></article>
+    <div id="releaseBody" class="release-body" tabindex="0" aria-label="当前版本更新内容"><article data-release="V0.1.3.1" hidden><h3>V0.1.3.1 · 2026-12-19 — 菜单、对局界面与操控细修</h3><ul><li><strong>主菜单与暂停</strong>：重新排列快速对局、Major 和观摩入口。开局阵营与难度贴近开始按钮，设备设置折叠收纳。暂停页按类别分区，窄窗口转成一列，保留继续对局按钮。</li><li><strong>对局界面</strong>：集中显示比分、存活与主倒计时，简化行动开始、弹量、击杀提示与观战卡；观战的雷达箭头和区名跟随当前视角，不再把炸弹位置误写为你所在区域。</li><li><strong>公平呈现</strong>：防守方收到下包提示后，要靠自己或队友目击才能看到确切包点和雷达标记；隐藏敌方下包进度。进攻方和中立观摩仍显示各自该知道的信息。不更改实际爆破规则和 AI 回防计算。</li><li><strong>操作修复</strong>：按住 Tab 不会在关闭计分板后重新弹开；暂停前按住的方向键不会自动接着走；离开键位按钮就结束改键；游戏中蹲下并按换弹不触发浏览器组合键的默认处理。</li><li><strong>自查</strong>：从离线入口核对主菜单、暂停、观战、包点显示及快捷键。实体鼠标的系统级指针锁、真正上下叠层以及多种子地图平衡尚不在本轮验收范围。后续方向见 路线图。</li></ul></article>
+<article data-release="V0.1.3.0" hidden><h3>V0.1.3.0 · 2026-12-19 — A 点高廊、队内协作与英文胜方播报</h3><ul><li><strong>地图</strong>：A 货台从出生区单独分流，东廊新增最高 1.28 米的真实可走坡面。五个进攻出生位的新外路首次暴露均与 A 长道不同；中央出生位的路线比旧外路长 24 米。坡面材质、磨损标线和轮廓与实际碰撞对齐。保留原 A 长道、中路以及 B 点。</li><li><strong>AI</strong>：双方传递带时效的敌情快照，不共享敌方实体或持续位置。进攻方可从同路队友里派一人绕至可达的侧角接应，随后恢复原线路；不强行拉走持包、绕后或还在集结的角色。守方支援与归位按实际接单播报。敌方信息不会被广播给玩家，队友通报也不会直接赋予射击目标。</li><li><strong>电台</strong>：14 条普通话队友短句重新录制并减轻滤波，增加 A/B 支援、同路掩护和归位。回合最后按实际胜方播两条原创英文口播（“Counter-Terrorists win.” 或 “Terrorists win.”），中立观战也能听到；中文提示、语音开关、字幕开关独立。</li><li><strong>验收</strong>：主菜单、对局实际开火、地图坡面与反弹、队友接受命令并移动、双方英文胜方播报和版本页均从离线 HTML 单独核对。AI 对局模拟验证换边与重开；版本日志入口列出了全部保留版本。</li><li><strong>自查</strong>：仍没有可在同一水平位置通行的重叠楼层与多层雷达，早先的下包后回防仍非完全逐步确认。不同采样设置下阵营胜率并不稳定：首次连续小样本新稿守方 2/16；固定点位与种子、每局重置装备的 8 次开局对照，旧版守方 4/8，新增有时效警觉的新稿 6/8。两组不能直接合并，也不足以证明地图已平衡。下一版优先多种子、前后半场和路线选择验证。</li></ul></article>
 <article data-release="V0.1.2.2" hidden><h3>V0.1.2.2 · 2026-12-19 — 版本档案与赛制提示</h3><ul><li><strong>版本档案</strong>：点击主菜单或暂停页的版本号，可以离线查看所有已记录版本的更新说明。可用键盘选择版本，关闭后焦点回到刚才的入口。</li><li><strong>赛制文案</strong>：首页和任务简报读取实际规则，常规赛 12 回合换边，先到 13 分获胜；12:12 进入加时。不改比赛判定或旧版本的历史文本。</li><li><strong>自查</strong>：旧版记录的规则仅对应旧快照；可点开的日志不等于切换到那个版本。后续版本计划见 路线图。</li></ul></article>
 <article data-release="V0.1.2.1" hidden><h3>V0.1.2.1 · 2026-12-19 — 贯穿反馈小修</h3><ul><li><strong>反馈</strong>：不再把武器穿透力显示为固定的穿墙层数。同一颗子弹在明视条件下实际命中多人才提示；不把多颗霰弹算成一发贯穿，不借此透露隔墙、隔烟或被闪白时的敌情。</li><li><strong>判定不变</strong>：保留业已实现的血量、护甲、材质与剩余穿透力规则，不强行限制为双杀。</li><li><strong>验收</strong>：离线 Edge 的 10 项针对用例通过，满甲胸口队列实测剩余血量 0/0/4/11/17，后排血量足够低时可一发全部击倒；友军和实墙停止续击。</li><li><strong>自查</strong>：一次穿透的人数不代表击倒数；比赛精彩片段也不能用来倒得全套伤害参数。下几版计划见 路线图。</li></ul></article>
 <article data-release="V0.1.2.0" hidden><h3>V0.1.2.0 · 2026-12-19 — B 点重划、贯穿与离线电台</h3><ul><li><strong>地图</strong>：B 外环在出生区附近即与主路分开，沿受掩护路线从另一侧进 B；中路、主路及两条 CT 回防入口保留。B 连接道新增 0.66 米真实缓坡；角色、AI、镜头、掉落物、C4、烟火和弹道共享地表。原型没有叠加楼层，也没有重画完整 A 区。见 地图设计。</li><li><strong>枪械</strong>：20 把枪均可在剩余能量允许时贯穿敌人；续击伤害递减，无法保证连续击倒。离线模式保持枪械不伤队友，队友身体会挡弹。曳光仅为画面提示，和实际伤害判定分开，普通枪与消音枪视觉反馈有所区别。</li><li><strong>电台</strong>：内置 12 条原创普通话语音，报告确实看见的敌情或 C4、时间和回合结果。防守方不因公共下包声提前得知点位；语音与字幕各自可关，全程离线。</li><li><strong>观战与投掷物</strong>：你阵亡且场上只剩 AI 时可切自由镜头；若有真人存活则锁回跟随，复活自动恢复正常操作。HE 能短暂打开烟雾视线，但不会让烟中的火重新烧起。</li><li><strong>Major</strong>：有公开依据的选手打法偏好扩至 141/160；其余 19 人未添加猜测性能力。原存档可继续用。</li><li><strong>验收</strong>：真实离线 HTML 验证两名满甲敌人连续被 AWP 击倒、第三人衰减存活、手枪续击及友军遮挡；验证浏览器实际启动内置电台音频、字幕开关、退菜单清场。立体坡、自由观战和含加时的 5v5 重开已另验收。</li></ul></article>
@@ -1525,7 +1718,7 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.1.3.0</div>
+      <div class="load-ver">V0.1.3.1</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -1584,7 +1777,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.1.3.0';
+const GAME_VERSION = 'V0.1.3.1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -10902,7 +11095,7 @@ function plantBomb(bot) {
   bot.holdTile = T_HOLDS[bomb.site][bot.teamSlot % 5];
   bot.holdYaw = tacticalHoldYaw(bomb.site, TT, bot.holdTile, bot.teamSlot);
   Sound.bombPlanted();
-  addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
+  addKillfeed({ sys:true, text:typeof ObjectiveHUD==='undefined' ? 'C4 planted' : ObjectiveHUD.plantNotice() });
   onBombPlantedUI(bomb.site);
   if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
@@ -11170,7 +11363,8 @@ function updateBomb(dt) {
   // blast radius rings: shown while the C4 is planted, pulsing faster as the timer runs down
   const plantedNow = bomb.state === 'planted';
   if (bomb.ring) {
-    bomb.ring.visible = plantedNow; bomb.outerRing.visible = plantedNow;
+    const showRings=plantedNow&&(typeof ObjectiveHUD==='undefined'||!!ObjectiveHUD.marker());
+    bomb.ring.visible=showRings;bomb.outerRing.visible=showRings;
     if (plantedNow) {
       bomb.ring.position.set(bomb.pos.x, 0.045, bomb.pos.z);
       bomb.outerRing.position.set(bomb.pos.x, 0.04, bomb.pos.z);
@@ -11239,6 +11433,45 @@ function explodeBomb() {
   addKillfeed({ sys: true, text: 'C4 已引爆' });
   endRound(TT, '炸弹已引爆', 'explosion');
 }
+
+
+/* ===== src/js/objective-hud.js ===== */
+// Display-only intel. Never feed HUD visibility or spectator state back to AI.
+const ObjectiveHUD = (() => {
+  let snapshot=null, nextScan=0, state='';
+  function reset(){snapshot=null;nextScan=0;state='';}
+  function visibleTo(viewer,pos){
+    if(!viewer.alive||Math.hypot(pos.x-viewer.pos.x,pos.z-viewer.pos.z)>20) return false;
+    if(viewer.isPlayer ? G.flashTimer>.28 : G.time<(viewer.flashUntil||0)) return false;
+    if(!botSeenBy({pos},viewer))return false;
+    const eye=new THREE.Vector3(viewer.pos.x,viewer.pos.y+1.62-(viewer.crouchK||0)*.44,viewer.pos.z);
+    const delta=new THREE.Vector3(pos.x-eye.x,pos.y+.15-eye.y,pos.z-eye.z);
+    const d=delta.length();
+    return d<.08||!rayWorld(eye,delta.divideScalar(d),d-.04);
+  }
+  function marker(){
+    if(!player||!bomb)return null;
+    const mode=bomb.state;
+    if(state!==mode){snapshot=null;nextScan=0;state=mode;}
+    if(mode!=='dropped'&&mode!=='planted')return null;
+    const current=()=>({site:mode==='planted'?bomb.site:null,x:bomb.pos.x,z:bomb.pos.z});
+    if(G.cpuOnly||player.team===TT)return current();
+    // A local or allied line of sight can confirm the device even if the radio
+    // audio/subtitles are muted. A drop expires; a planted device cannot move.
+    if(G.time>=nextScan){
+      nextScan=G.time+.20;
+      if(visibleTo(player,bomb.pos)||bots.some(b=>b.team===player.team&&visibleTo(b,bomb.pos))){
+        snapshot={...current(),until:mode==='planted'?Infinity:G.time+2.6};
+      }
+    }
+    return snapshot&&G.time<snapshot.until?snapshot:null;
+  }
+  function plantNotice(){
+    const point=marker()?.site;
+    return point==='A'||point==='B'?`C4 已在 ${point} 点安放`:'C4 已安放';
+  }
+  return Object.freeze({marker,reset,plantNotice});
+})();
 
 
 /* ===== src/js/combat.js ===== */
@@ -14347,7 +14580,11 @@ function drawRadar() {
   ctx.clearRect(0, 0, S, S);
   ctx.drawImage(minimapBase, 0, 0, S, S);
   const toPx = (x, z) => [((x / TILE + HALF_W) / GW) * S, ((z / TILE + HALF_H) / GH) * S];
-  const [px, py] = toPx(player.pos.x, player.pos.z);
+  const free=!player.alive&&isFreeSpectator();
+  const watched=!player.alive&&!free?getSpectatedBot():null;
+  const pov=free?camera.position:(watched?.pos||player.pos);
+  const [px, py] = toPx(pov.x,pov.z);
+  const yaw=free?(G.specYaw??camera.rotation.y):(watched?.yaw??player.yaw);
   const myTeam = player.team;
   const allyColor = myTeam === CT ? '#6ed2ff' : '#ffb454';
   const allyShadow = myTeam === CT ? '#3fb8ff' : '#ff8d32';
@@ -14376,8 +14613,9 @@ function drawRadar() {
     }
   }
   // bomb
-  if (bomb && (bomb.state === 'planted' || bomb.state === 'dropped')) {
-    const [bx, by] = toPx(bomb.pos.x, bomb.pos.z);
+  const marker=ObjectiveHUD.marker();
+  if (marker) {
+    const [bx, by] = toPx(marker.x, marker.z);
     if (bomb.state === 'planted') {
       // blast radius: red circle = lethal zone, faint outer circle = falloff zone
       const mPx = S / (GW * TILE);
@@ -14400,17 +14638,17 @@ function drawRadar() {
   }
   // teammates (same side as the player)
   for (const b of bots) {
-    if (b.team !== myTeam || !b.alive) continue;
+    if ((!G.cpuOnly&&b.team !== myTeam) || !b.alive) continue;
     const [bx, by] = toPx(b.pos.x, b.pos.z);
-    ctx.fillStyle = allyColor;
-    ctx.shadowColor = allyShadow; ctx.shadowBlur = 6;
+    ctx.fillStyle = G.cpuOnly ? (b.team===CT?'#6ed2ff':'#ffb454') : allyColor;
+    ctx.shadowColor = G.cpuOnly ? ctx.fillStyle : allyShadow; ctx.shadowBlur = 6;
     ctx.beginPath(); ctx.arc(bx, by, 4.2, 0, 7); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(8,12,18,.8)'; ctx.lineWidth = 1.2; ctx.stroke();
   }
   // spotted enemies (the other side)
   for (const b of bots) {
-    if (b.team === myTeam || !b.alive) continue;
+    if (G.cpuOnly || b.team === myTeam || !b.alive) continue;
     if (G.time > b.spottedUntil) continue;
     const [bx, by] = toPx(b.pos.x, b.pos.z);
     const alpha = clamp((b.spottedUntil - G.time) / 0.5, 0, 1);
@@ -14423,9 +14661,9 @@ function drawRadar() {
   // player arrow
   ctx.save();
   ctx.translate(px, py);
-  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   ctx.rotate(Math.atan2(fx, -fz));
-  ctx.fillStyle = player.alive ? '#ffffff' : 'rgba(255,255,255,.35)';
+  ctx.fillStyle = player.alive||watched||free ? '#ffffff' : 'rgba(255,255,255,.42)';
   ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 2;
   ctx.shadowColor = allyColor; ctx.shadowBlur = player.alive ? 10 : 0;
   ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 7); ctx.lineTo(0, 3.6); ctx.lineTo(-6.5, 7); ctx.closePath();
@@ -14500,12 +14738,12 @@ function updateHUD(force) {
   const showBomb = phase === 'planted' && bomb.state === 'planted';
   setClass(UI.bombStrip, 'bombStrip', 'hidden', !showBomb);
   if (showBomb) {
-    setText(UI.bombStripText, 'bombStripText', `C4 已安放 · ${bomb.site} 点`);
+    setText(UI.bombStripText, 'bombStripText', ObjectiveHUD.plantNotice());
     setText(UI.bombStripTime, 'bombStripTime', fmtClock(bomb.timer));
     setStyle(UI.bombStripBar, 'bombStripBar', 'width', clamp(bomb.timer / BOMB_TIMER * 100, 0, 100).toFixed(1) + '%');
   }
   // location
-  const pt = player.alive ? player.pos : (bomb && bomb.state === 'planted' ? bomb.pos : player.pos);
+  const pt = freeSpec ? camera.position : (watching?.pos || player.pos);
   const wt = worldToTile(pt.x, pt.z);
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
   // vitals — while spectating, the panel follows the teammate currently being watched
@@ -14646,11 +14884,11 @@ function updateHUD(force) {
   let wpLabel = '', wpPct = 0, showWp = false;
   if (G.state === 'playing' && bomb.state === 'planted' && phase === 'planted') {
     const botDef = bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing;
-    if (bomb.defuseProgress > 0 && (player.defusing || botDef)) {
+    if (bomb.defuseProgress > 0 && (player.defusing || (botDef && (G.cpuOnly || (player.team===CT&&ObjectiveHUD.marker()))))) {
       showWp = true; wpLabel = '拆除炸弹'; wpPct = bomb.defuseProgress;
     }
   }
-  if (G.state === 'playing' && bomb.state === 'carried' && bomb.plantProgress > 0 && (phase === 'live' || phase === 'roundEnd')) {
+  if (G.state === 'playing' && (G.cpuOnly||player.team===TT) && bomb.state === 'carried' && bomb.plantProgress > 0 && (phase === 'live' || phase === 'roundEnd')) {
     showWp = true; wpLabel = '安放炸弹'; wpPct = bomb.plantProgress;
   }
   setClass(UI.worldProgress, 'worldProgress', 'hidden', !showWp);
@@ -14661,6 +14899,7 @@ function updateHUD(force) {
   // spectate bar
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
   setClass(UI.hud, 'hud', 'free-observer', freeSpec);
+  setClass(UI.hud, 'hud', 'is-spectating', showSpec);
   if (showSpec) {
     let txt;
     if (watching) {
@@ -14707,6 +14946,7 @@ function updateHUD(force) {
 
 /* ---------------- round UI hooks ---------------- */
 function onRoundStartUI(first) {
+  ObjectiveHUD.reset();
   blurActive();
   hideOverlaysForRound();
   UI.hud.classList.remove('hidden');
@@ -14762,14 +15002,15 @@ function hideOverlaysForRound() {
 
 function onLiveStartUI() {
   UI.phaseHint.classList.add('hidden');
-  showBanner(`ROUND ${G.round}`, '行动开始', teamObjective(), pTeamClass(), 1.7);
+  UI.banner.classList.add('hidden'); // The top timer says live; keep the aim area clear.
   updateHUD(true);
 }
 
-function onBombPlantedUI(site) {
-  UI.bombStrip.classList.remove('hidden');
+function onBombPlantedUI() {
   UI.phaseHint.classList.add('hidden');
-  showBanner('C4 PLANTED', '炸弹已安放', `${site} 点 · 40 秒内完成拆除`, 't', 2.4);
+  // The objective strip owns this persistent status; no duplicate center banner.
+  UI.banner.classList.add('hidden');
+  updateHUD(true);
 }
 
 function onRoundEndUI(winner, reason, reward, type) {
@@ -15109,12 +15350,13 @@ function bindEvents() {
     if (code === 'Tab') {
       if (pointerInputActive()) {
         e.preventDefault();
-        showScoreboard();
+        if (!e.repeat) showScoreboard();
       }
       return;
     }
     if (code === 'KeyB' && !e.repeat) {
       if (G.state !== 'playing' || G.cpuOnly) return;
+      e.preventDefault();
       if (G.buyOpen) { closeBuyMenu(); return; }
       if (G.phase === 'buy') { openBuyMenu(); return; }
       if (!G.paused) showToast('购买阶段已结束', 1.5);
@@ -15137,13 +15379,14 @@ function bindEvents() {
       }
       return;
     }
-    if (G.state !== 'playing' || G.paused) return;
+    if (!pointerInputActive() || isTypingTarget(e)) return;
     if (!G.locked && G.fallbackLock) tryRelock();
     if (code === 'Enter' && G.phase === 'buy' && !e.repeat) { e.preventDefault(); beginLivePhase(); return; }
-    if (isTypingTarget(e)) return;
-    holdGamePhysical(e.code, code);
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    // A bound game key belongs to play, including Ctrl+R while crouching.
+    // Auto-repeat must never re-arm a hold that an overlay or focus loss cleared.
+    e.preventDefault();
     if (e.repeat) return;
+    holdGamePhysical(e.code, code);
     if (!player.alive) {
       if (code === 'Space' && !isFreeSpectator()) cycleSpectatedBot();
       else if (code === 'KeyV') cycleSpectatePerspective();
@@ -15172,10 +15415,17 @@ function bindEvents() {
     if (!button || !G.paused) return;
     const id = button.dataset.rebind;
     if (captureBindingId === id) { stopBindingCapture('已取消本次修改。'); return; }
+    focusControl(button);
     captureBindingId = id;
     clearHeldInput();
     bindingStatus('设置「' + keyActionsById.get(id).label + '」：按下新键，Esc 取消。');
     syncBindingUI();
+  });
+  UI.bindingGrid.addEventListener('focusout', e => {
+    const row = e.target.closest('[data-rebind]');
+    if (row && row.dataset.rebind === captureBindingId && !row.contains(e.relatedTarget)) {
+      stopBindingCapture('已取消本次修改。');
+    }
   });
   UI.bindingReset.addEventListener('click', () => {
     stopBindingCapture();

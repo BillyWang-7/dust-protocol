@@ -95,7 +95,7 @@ function plantBomb(bot) {
   bot.holdTile = T_HOLDS[bomb.site][bot.teamSlot % 5];
   bot.holdYaw = tacticalHoldYaw(bomb.site, TT, bot.holdTile, bot.teamSlot);
   Sound.bombPlanted();
-  addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
+  addKillfeed({ sys:true, text:typeof ObjectiveHUD==='undefined' ? 'C4 planted' : ObjectiveHUD.plantNotice() });
   onBombPlantedUI(bomb.site);
   if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
@@ -363,7 +363,8 @@ function updateBomb(dt) {
   // blast radius rings: shown while the C4 is planted, pulsing faster as the timer runs down
   const plantedNow = bomb.state === 'planted';
   if (bomb.ring) {
-    bomb.ring.visible = plantedNow; bomb.outerRing.visible = plantedNow;
+    const showRings=plantedNow&&(typeof ObjectiveHUD==='undefined'||!!ObjectiveHUD.marker());
+    bomb.ring.visible=showRings;bomb.outerRing.visible=showRings;
     if (plantedNow) {
       bomb.ring.position.set(bomb.pos.x, 0.045, bomb.pos.z);
       bomb.outerRing.position.set(bomb.pos.x, 0.04, bomb.pos.z);

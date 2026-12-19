@@ -69,3 +69,9 @@
 ### AWP 贯穿复核（V0.1.2.1）
 
 [Valve 2014 说明](https://blog.counter-strike.net/2014/07/9892/)确认撞击和介质会消耗贯穿能力；[2015 修订](https://blog.counter-strike.net/2015/12/13409/)提到最大穿透距离相关的命中分类。[HLTV 的 CS:GO 比赛片段](https://www.hltv.org/news/32492/video-zywoo-defends-banana-with-collateral)和 [ESL 的 CS2 双杀片段](https://www.youtube.com/watch?v=-gt0glgGiG8)作为案例索引，不用于推定原版精确伤害或上限；后者标题的三杀包含下一发，不能把整个片段算成一发。离线实测沙城五名满血有甲胸口对齐，单发后血量 0/0/4/11/17：一次命中五人不等于五人都被击倒。此版保留原有游戏伤害表，只调整 HUD，使它报告实际的单发命中人数，不承诺固定能穿几层。
+
+## V0.1.3.1：界面读数、个人视角和观摩
+
+[Valve Panorama 发布](https://blog.counter-strike.net/2018/06/20482/)记录了主菜单到计分板的统一改版。[Valve 观战 UI 说明](https://blog.counter-strike.net/2012/08/4839/)区分被观察玩家的武器、生命与护甲和观察者权限；[2018 年 HUD 更新](https://blog.counter-strike.net/cs/2018/07/22342/)把钱、血量与弹药分别做成可辨识的面板。参考这些设计目标，不复制素材或照搬比赛转播的全知信息。已抽看的 [ESL Cologne Major Mirage](https://www.twitch.tv/videos/2793944191?t=2h22m19s) 与 [Ancient](https://www.twitch.tv/videos/2793944191?t=3h16m47s) 供对照：转播计时固定在上方，切视角时更新持枪状态，选手自己的提示不应等同转播层。
+
+本地对照以 V0.1.3.0 的出生点/下包雷达真实截图和离线输入回归为证据：CT 出生点旧图会显示 B 点和危险圈，短枪名在大弹药栏内会断成两行；旧版关掉计分板仍可能因长按 Tab 再弹、暂停前的长按移动会残留，离开改键控件会误改。修改后用同一实际入口验证；未解码的旧赛事视频不声称看过。
