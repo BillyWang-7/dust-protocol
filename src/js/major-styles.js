@@ -43,7 +43,12 @@ const MajorStyles = (() => {
     ctRoam:   {buy:null,anchor:-5,reserve:10},
     lurkIgl:  {buy:'utility',entry:-4,support:3,lurk:12,reserve:4},
     roamIgl:  {buy:'utility',support:4,anchor:-4,reserve:11},
-    flex:     {buy:null}
+    flex:     {buy:null},
+    secondVoice:{buy:null,support:2,reserve:3},
+    opening:{buy:null,entry:4},
+    utilityFlex:{buy:'utility',support:5},
+    lateSupport:{buy:null,entry:-2,support:6},
+    extremity:{buy:null,entry:-1,lurk:5}
   });
   const groups={
     vitality:[['apEX','igl','vitality'],['ZywOo','awp','vitality'],['ropz','lurk','vitality'],['flameZ','entry','vitality'],['mezii','support','vitality']],
@@ -115,6 +120,30 @@ const MajorStyles = (() => {
     if(labels.includes('support')||handle==='VINI'){pref.buy='utility';pref.support=tPosition==='lurker'?2:8;}
     profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source:refs.stage1,
       ctPosition,tPosition,labels:Object.freeze(labels),...pref}));
+  }
+  // Same-lineup testimony and event observations. Lower confidence means smaller
+  // map-role preferences, never a performance or fragging modifier.
+  const researched=[
+    ['fut_esports','dziugss','ctAnchor','https://www.hltv.org/news/45285/xfl0ud-i-think-this-team-can-reach-top-five-in-the-long-term','direct',{}],
+    ['fut_esports','xfl0ud','secondVoice','https://www.hltv.org/news/45476/krabeni-pens-contract-extension-with-fut','direct',{}],
+    ['the_one','BELCHONOKK','opening','https://www.hltv.org/news/45632/belchonokk-i-feel-much-more-comfortable-now-in-parivision-we-had-high-expectations','direct',{}],
+    ['astralis','ryu','lurk','https://www.hltv.org/news/46088/neo-on-finding-a-fifth-for-singapore-full-chaos','direct',{anchor:0}],
+    ['astralis','Staehr','secondVoice','https://www.hltv.org/news/46112/siuhy-now-im-able-to-lead-the-team-in-a-way-where-i-know-that-i-can-be-very-effective','direct',{}],
+    ['mouz','PR','lateSupport','https://www.hltv.org/news/45527/torzsi-on-mouzs-new-structure-xertion-and-sycrone-want-the-best-out-of-me','partial',{}],
+    ['furia','YEKINDAR','secondVoice','https://www.hltv.org/news/45997/kscerato-we-need-to-be-humble-and-go-to-the-major-with-the-mentality-that-we-need-to-show-our-best','partial',{reserve:0}],
+    ['aurora_gaming','Jimpphat','ctAnchor','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{}],
+    ['aurora_gaming','Wicadia','utilityFlex','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{}],
+    ['aurora_gaming','XANTARES','secondVoice','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{support:0}],
+    ['bb_team','Boombl4','igl','https://www.hltv.org/news/45636/boombl4-on-veto-mind-games-we-were-16-4-on-dust2-and-its-0-maps-played-last-3-months','direct',{}],
+    ['spirit','magixx','igl','https://www.hltv.org/news/43475/magixx-and-zont1x-return-to-spirit-roster-as-chopper-and-zweih-are-benched','direct',{}],
+    ['falcons','NiKo','extremity','https://www.hltv.org/news/46217/why-falcons-failed-to-recapture-the-cologne-magic-in-singapore','event',{}],
+    ['falcons','TeSeS','ctAnchor','https://www.hltv.org/news/42338/zonic-disappointed-but-you-can-see-a-change-of-roles-a-new-player-even-if-hes-doing-amazing','partial',{anchor:5,reserve:-2}],
+    ['falcons','kyousuke','opening','https://www.hltv.org/news/42338/zonic-disappointed-but-you-can-see-a-change-of-roles-a-new-player-even-if-hes-doing-amazing','partial',{entry:3}],
+    ['legacy','ksloks','ctAnchor','https://www.hltv.org/news/46194/dumau-on-missing-playoffs-it-was-a-very-big-deal-personally-its-like-the-second-step-to-be-a-major-champion-but-i-believe-one-day-i-will-make-it','direct',{anchor:7,support:4}],
+    ['legacy','dumau','opening','https://www.hltv.org/news/46194/dumau-on-missing-playoffs-it-was-a-very-big-deal-personally-its-like-the-second-step-to-be-a-major-champion-but-i-believe-one-day-i-will-make-it','direct',{}]
+  ];
+  for(const [team,handle,role,source,confidence,bias] of researched){
+    profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source,confidence,...neutral,...weights[role],...bias}));
   }
   return Object.freeze({get:(team,handle)=>typeof handle==='string'?profiles.get(team+'/'+handle.toLowerCase())||null:null,
     profiles:Object.freeze([...profiles.values()])});

@@ -114,12 +114,16 @@ function updatePlayer(dt) {
       Sound.jump();
     }
   }
+  const prevX=player.pos.x,prevZ=player.pos.z;
+  moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
+  const terrainY=terrainHeightAt(player.pos.x,player.pos.z);
+  if(player.onGround) player.pos.y=terrainY;
   // gravity & vertical
   if (!player.onGround) {
     player.vel.y -= 15.5 * dt;
     player.pos.y += player.vel.y * dt;
-    if (player.pos.y <= 0) {
-      player.pos.y = 0;
+    if (player.pos.y <= terrainY) {
+      player.pos.y = terrainY;
       if (player.vel.y < -2.2) {
         const v = clamp(-player.vel.y / 7, 0.3, 1);
         Sound.land(v);
@@ -130,9 +134,6 @@ function updatePlayer(dt) {
       player.vel.y = 0; player.onGround = true;
     }
   }
-  // horizontal move & collision
-  const prevX = player.pos.x, prevZ = player.pos.z;
-  moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
   const worldLim = GW * TILE / 2 - 0.6;
   player.pos.x = clamp(player.pos.x, -worldLim, worldLim);
   player.pos.z = clamp(player.pos.z, -worldLim, worldLim);
@@ -411,16 +412,24 @@ const specDesired = new THREE.Vector3();
 const specFrom = new THREE.Vector3();
 const specArm = new THREE.Vector3();
 let lastSpectateMode = '';
-function isFreeSpectator() { return !!(G.cpuOnly && G.spectateFree); }
+function canFreeSpectate() {
+  if (!player || player.alive || G.state !== 'playing') return false;
+  const alive = bots.filter(seat => seat.alive);
+  return (G.cpuOnly || alive.length > 0) && alive.every(seat => seat.isBot === true);
+}
+function isFreeSpectator() { return !!G.spectateFree && canFreeSpectate(); }
 function cycleSpectatePerspective() {
+  if (!player || player.alive || G.state !== 'playing') return;
+  if (!canFreeSpectate()) G.spectateFree = false;
   if (isFreeSpectator()) { G.spectateFree = false; G.spectateFP = false; G.specYaw = null; }
-  else if (G.cpuOnly && G.spectateFP) {
+  else if (canFreeSpectate() && (G.spectateFP || !getSpectateRoster().length)) {
     G.spectateFP = false; G.spectateFree = true;
     G.specYaw = camera.rotation.y; G.specPitch = camera.rotation.x;
   } else G.spectateFP = !G.spectateFP;
 }
 
 function updateSpectate(dt) {
+  if (G.spectateFree && !canFreeSpectate()) { G.spectateFree = false; G.specYaw = null; }
   for (const b of bots) b.specHide = false;
   if (isFreeSpectator()) {
     lastSpectateMode = 'free';

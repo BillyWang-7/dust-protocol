@@ -62,10 +62,16 @@ vm.runInContext([
     assert.equal(fire.parent,null);
     assert.equal(createFireVisual(origin,2).geometry,effectGeo,'static topology survives prior zone cleanup');
     assert.equal(FX.tracers.length,26);
+    const normalShooter={},quietShooter={};
+    assert.deepEqual([0,.1,.2,.3,.4].map(t=>weaponTracerStyle(normalShooter,'ak47',t)),[1,0,0,1,0]);
+    assert.deepEqual([0,.1,.2,.3,.4].map(t=>weaponTracerStyle(quietShooter,'m4a1s',t)),[2,0,0,0,2]);
+    assert.equal(weaponTracerStyle(normalShooter,'ak47',1),1,'first shot after pause');
+    assert.equal(weaponTracerStyle(normalShooter,'usp',1.01),2,'first shot after weapon switch');
     spawnTracer(origin,end,0xffe2a0,.06);
     const tr=FX.tracers[0];
     assert.ok(tr.active&&tr.line.visible);
     assert.equal(tr.line.material.uniforms.uTo.value.z,10);
+    assert.ok(tr.line.material.uniforms.uLaunch.value<=.53&&tr.line.material.uniforms.uLaunch.value<tr.line.material.uniforms.uSegment.value,'initial ribbon begins at muzzle');
     updateFx(.028);
     assert.ok(tr.line.material.uniforms.uProgress.value>.4);
     updateFx(.05);

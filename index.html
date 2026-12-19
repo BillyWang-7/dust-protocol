@@ -6102,8 +6102,11 @@ const FLOOR_RECTS = [
   [8,44,23,48], [8,37,12,46], [8,30,14,39],            // B approach
   [11,23,16,31], [8,17,12,26], [12,19,14,23], [5,8,16,18],            // B tunnels and site
   [14,23,23,27],                                       // B window/connector route (ground-level)
-  [4,31,8,43], [7,30,11,33], [7,41,10,43], [4,18,6,32]             // B back-alley loop
+  [4,31,8,43], [7,30,11,33], [7,41,10,43], [4,18,6,32],            // B back alley
+  [4,51,23,52], [4,42,6,52]                             // independent B bypass, behind the southern wall
 ];
+// Low stone rise in B connector: no ledges, dead ends or changed route grid.
+const TERRAIN_RISES = [{id:'b-connector-rise',c0:17,r0:23,c1:20,r1:25,rise:.66,slopeRun:1.5}];
 const CRATE_PAIRS = [
   {id:'A1',tiles:[[47,10],[48,10]],dir:'h',type:'containerRed'},
   {id:'A2',tiles:[[41,11],[41,12]],dir:'v',type:'stackWood'},
@@ -6119,7 +6122,7 @@ const CRATE_PAIRS = [
 const CRATE_SINGLES = [
   [24,5],[31,5],[36,9],[17,8],[18,14],
   [40,16],[43,24],[49,15],[46,21],[50,29],[52,39],[36,21],[44,47],
-  [7,16],[13,20],[14,11],[9,20],[15,26],[8,34],[5,37],[9,46],
+  [7,16],[13,20],[14,11],[9,20],[15,26],[8,34],[5,37],[9,46],[13,52],[4,46],
   [28,15],[34,22],[22,30],[33,28],[28,35],[23,48],[31,50]
 ];
 const tilePairMid = (a,b) => {
@@ -6179,11 +6182,12 @@ const T_ROUTES = {
   B:[
     [[18,46],[11,45],[10,39],[10,33],[13,30],[12,25],[10,22],[10,17]],
     [[27,40],[26,34],[24,29],[23,26],[18,25],[14,25],[11,24],[10,19],[9,17]],
-    [[18,46],[10,45],[8,42],[6,40],[6,34],[5,28],[5,22],[6,18],[7,15]]
+    [[22,51],[15,51],[7,51],[5,49],[5,43],[6,40],[6,34],[5,28],[5,22],[6,18],[7,15]]
   ]
 };
 // Specific places come first; everything outside the walkable grid is marked non-playable.
 const MAP_ZONES = [
+  ['B \u5916\u73af',4,51,22,52,'b'], ['B \u5916\u73af',4,43,6,50,'b'],
   ['B \u56de\u9632\u5eca',17,11,20,15,'ct'],
   ['A 东廊',53,17,54,34,'a'], ['B 西廊',4,18,6,32,'b'],
   ['CT 出生点',23,4,32,8,'ct'], ['T 出生点',22,46,34,51,'t'],
@@ -6198,6 +6202,7 @@ const MAP_ZONES = [
   ['B 警家通道',15,7,25,10,'ct']
 ];
 const MAP_WAYFINDING = [
+  ['B BYPASS','B \u5916\u73af',16,52,0,1,'#76d8cb'],
   ['A LONG','A \u957f\u9053',42,25,-1,0,'#eab77f'],
   ['B SITE','B \u7206\u7834\u70b9',14,21,1,0,'#76d8cb'],
   ['B ARCH','B \u56de\u9632\u5eca',20,14,1,0,'#76d8cb'],
@@ -6247,6 +6252,7 @@ function buildGrid() {
   for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) if (grid[r][c] === 1) staticWorld.floorTiles.push({ c, r });
   staticWorld.crateDefs = { pairs: CRATE_PAIRS, singles: CRATE_SINGLES };
   buildBlockers();
+  buildTerrainSupports();
 }
 
 // Tight physical footprints for obstacles. The navigation grid still treats every obstacle tile as blocked
@@ -6535,15 +6541,35 @@ function physicalBlockedAt(x, z, r = 0.06, y = 0) {
 }
 
 // Highest obstacle top under a point (0 on open floor; WALL_H inside a wall tile) — lets grenades land on crate tops.
+const terrainRises = [];
+function buildTerrainSupports() {
+  terrainRises.length=0;
+  for(const def of TERRAIN_RISES) {
+    const minX=tileEdgeX(def.c0),maxX=tileEdgeX(def.c1+1),minZ=tileEdgeZ(def.r0),maxZ=tileEdgeZ(def.r1+1);
+    const rise=def.rise,k=rise/def.slopeRun,scale=Math.hypot(1,k);
+    const planes=[[0,1,0,rise],[0,-1,0,0],[-k/scale,1/scale,0,0],[k/scale,1/scale,0,k*(maxX-minX)/scale],
+      [0,1/scale,-k/scale,0],[0,1/scale,k/scale,k*(maxZ-minZ)/scale]];
+    terrainRises.push({...def,minX,maxX,minZ,maxZ,minY:0,maxY:rise,kind:'frustum',x:minX,z:minZ,planes,mat:'stone',isTerrain:true});
+  }
+}
+function terrainHeightAt(x,z) {
+  let best=0;
+  for(const t of terrainRises) {
+    const inset=Math.min(x-t.minX,t.maxX-x,z-t.minZ,t.maxZ-z);
+    if(inset>0)best=Math.max(best,Math.min(t.rise,t.rise*inset/t.slopeRun));
+  }
+  return best;
+}
+
 function groundHeightAt(x, z) {
   const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
   if (tileAt(cc, rr) === 0) return wallTopAt(cc, rr);
   const grid = staticWorld.blockerGrid;
-  if (!grid) return 0;
+  if (!grid) return terrainHeightAt(x,z);
   const list = grid[rr * GW + cc];
-  if (!list) return 0;
+  if (!list) return terrainHeightAt(x,z);
   const blockers = staticWorld.blockers;
-  let h = 0;
+  let h = terrainHeightAt(x,z);
   for (let k = 0; k < list.length; k++) {
     const b = blockers[list[k]];
     if (!pointInBlocker(b, x, z, 0.02)) continue;
@@ -6568,6 +6594,12 @@ function moveEntity(pos, dx, dz, radius) {
       if (!circleBlocked(pos.x, nz, radius)) pos.z = nz; else hit = true;
     }
   }
+  return hit;
+}
+
+function moveGroundedEntity(pos,dx,dz,radius) {
+  const hit=moveEntity(pos,dx,dz,radius);
+  pos.y=terrainHeightAt(pos.x,pos.z);
   return hit;
 }
 
@@ -6859,7 +6891,7 @@ function rayWorld(origin, dir, maxDist = 240, radius = 0) {
     if (radius) {
       if ((hit.t<1e-6 && hit.enteredAt < -1e-5) || hit.normal.x*dir.x+hit.normal.y*dir.y+hit.normal.z*dir.z >= 0) continue;
     } else if (hit.t<=.01) continue;
-    best={t:hit.t,tmax:hit.tmax ?? hit.t,normal:hit.normal,pen:s.pen||0,penCost:s.penCost||.8,isGround:false,solid:s};
+    best={t:hit.t,tmax:hit.tmax ?? hit.t,normal:hit.normal,pen:s.pen||0,penCost:s.penCost||.8,isGround:!!s.isTerrain,solid:s};
   }
   if (!best) return null;
   best.point = origin.clone().addScaledVector(dir, best.t);
@@ -7339,6 +7371,22 @@ function mergeStaticWorld(root) {
   }
 }
 
+function addWalkableTerrain(solids) {
+  const mat=new THREE.MeshStandardMaterial({map:TEX.floor,color:0x9eb1a4,roughness:.96,polygonOffset:true,polygonOffsetFactor:-1});
+  for(const t of terrainRises) {
+    const {minX:x,maxX:X,minZ:z,maxZ:Z,rise:h,slopeRun:r}=t;
+    const points=[[x,0,z],[X,0,z],[X,0,Z],[x,0,Z],[x+r,h,z+r],[X-r,h,z+r],[X-r,h,Z-r],[x+r,h,Z-r]];
+    const indices=[4,7,6,4,6,5,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(points.flatMap(([x,,z])=>[x/2,z/2]),2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo,mat);
+    mesh.name=t.id;mesh.receiveShadow=true;mesh.castShadow=true;
+    worldGroup.add(mesh);solids.push(t);
+  }
+}
+
 function buildWorld() {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
@@ -7361,6 +7409,7 @@ function buildWorld() {
   floor.rotation.x = -Math.PI / 2; floor.position.y = 0.0; floor.receiveShadow = true;
   worldGroup.add(floor);
   addMapFinish();
+  addWalkableTerrain(solids);
 
   // boundary walls (merged by material for performance)
   const grid = staticWorld.grid;
@@ -7612,16 +7661,30 @@ function initFx() {
   scene.add(FX.muzzleLight);
 }
 
-function spawnTracer(from, to, color = 0xffe2a0, dur = 0.075) {
+// Fictional game-art cadence: first shot is legible; repeated fire does not flood the reticle.
+const TRACER_QUIET=new Set(['usp','m4a1s','mp5sd']);
+const TRACER_STREAK=new WeakMap();
+function weaponTracerStyle(shooter,id,time){
+  let s=TRACER_STREAK.get(shooter);
+  if(!s){s={id,time,count:0};TRACER_STREAK.set(shooter,s);}
+  else if(s.id!==id||time<s.time||time-s.time>.39){s.id=id;s.count=0;}
+  const quiet=TRACER_QUIET.has(id);
+  s.time=time;
+  const stride=quiet?4:(WEAPONS[id]?.auto?3:2);
+  return s.count++%stride===0?(quiet?2:1):0;
+}
+function spawnTracer(from, to, color = 0xffe2a0, dur = 0.075, style = 1) {
   const distance=from.distanceTo(to);
   if(distance<.03)return;
   const tr=FX.tracers[FX.tracerIdx++%FX.tracers.length];
   const u=tr.line.material.uniforms;
   u.uFrom.value.copy(from);u.uTo.value.copy(to);
   u.uColor.value.setHex(color);
-  u.uProgress.value=0;u.uOpacity.value=.84;
-  u.uSegment.value=clamp(distance*.23,.48,3.2);
-  u.uWidth.value=.018;
+  tr.intensity=style===2?.48:.84;
+  u.uProgress.value=0;u.uOpacity.value=tr.intensity;
+  u.uSegment.value=clamp(distance*.23,.48,style===2?1.72:3.2);
+  u.uLaunch.value=Math.min(.53,u.uSegment.value*.65,distance);
+  u.uWidth.value=style===2?.012:.018;
   tr.line.visible = true;
   tr.t = 0; tr.dur = dur; tr.active = true;
 }
@@ -7731,7 +7794,7 @@ function updateFx(dt) {
     else {
       const u=tr.line.material.uniforms;
       u.uProgress.value=1-k;
-      u.uOpacity.value=.82*Math.pow(k,.64);
+      u.uOpacity.value=tr.intensity*Math.pow(k,.64);
     }
   }
   // particles
@@ -8026,14 +8089,14 @@ function disposeAreaFx(mesh){
 const FX_TRACER_GEO=new THREE.PlaneGeometry(1,2);
 const TRACER_VERTEX=`
   uniform vec3 uFrom,uTo;
-  uniform float uProgress,uWidth,uSegment;
+  uniform float uProgress,uWidth,uSegment,uLaunch;
   varying vec2 vUv;
   void main(){
     vUv=uv;
     vec3 d=uTo-uFrom;
     float distance=max(length(d),.0001);
     vec3 dir=d/distance;
-    float head=min(1.0,mix(.21,1.0,uProgress));
+    float head=mix(uLaunch/distance,1.0,uProgress);
     float tail=max(.0,head-uSegment/distance);
     vec3 point=uFrom+d*mix(tail,head,uv.x);
     vec3 cameraDir=normalize(cameraPosition-point);
@@ -8067,7 +8130,7 @@ function createTracerVisual(){
     vertexShader:TRACER_VERTEX,fragmentShader:TRACER_FRAGMENT,
     uniforms:{uFrom:{value:new THREE.Vector3()},uTo:{value:new THREE.Vector3()},
       uColor:{value:new THREE.Color()},uProgress:{value:0},uOpacity:{value:0},
-      uWidth:{value:.021},uSegment:{value:2.7}},
+      uWidth:{value:.021},uSegment:{value:2.7},uLaunch:{value:.53}},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     forceSinglePass:true,blending:THREE.AdditiveBlending
   });
@@ -8576,11 +8639,11 @@ function fireGun() {
   const maxD = 190;
 
   let anyHit = false, anyKill = false, anyHead = false;
+  const tracerStyle=weaponTracerStyle(player,def.id,G.time);
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
     const ang = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * sp;
     dir.addScaledVector(right, Math.cos(ang) * rr).addScaledVector(up, Math.sin(ang) * rr).normalize();
-    const doTracer = pellets === 1 || pi < 3;
     let o = origin.clone();
     let remaining = maxD;
     let dmgMult = 1;
@@ -8659,7 +8722,16 @@ function fireGun() {
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
-    if (doTracer && endPoint) spawnTracer(muzzleWorld, endPoint, 0xffe2a0, 0.06);
+    if(tracerStyle&&pi===0&&endPoint){
+      // Decorative muzzle-to-impact line can disagree with the crosshair ray at a tight corner.
+      const visualRay=endPoint.clone().sub(muzzleWorld), visualDist=visualRay.length();
+      if(visualDist>.03){
+        visualRay.divideScalar(visualDist);
+        const block=rayWorld(muzzleWorld,visualRay,visualDist);
+        const visualEnd=block&&block.t+.06<visualDist?muzzleWorld.clone().addScaledVector(visualRay,block.t):endPoint;
+        spawnTracer(muzzleWorld,visualEnd,0xffe2a0,.06,tracerStyle);
+      }
+    }
   }
   if (anyHit) {
     G.stats.hits++;
@@ -8994,11 +9066,19 @@ function detonateNade(p) {
 
 /* ---------------- incendiary fire zones (molotov) ---------------- */
 const fires = [];
+function areaGroundY(x,z) { return typeof terrainHeightAt === 'function' ? terrainHeightAt(x,z) : 0; }
+function smokeSmothersFire(x,z) {
+  // A temporary visibility gap does not remove the underlying smoke suppression.
+  return smokes.some(s=>{
+    const radius=smokeBlockingRadius(s);
+    return radius>0 && (x-s.pos.x)**2+(z-s.pos.z)**2<radius*radius && losClear(s.pos.x,s.pos.z,x,z,true);
+  });
+}
 function igniteFire(pos, owner) {
   let x = pos.x, z = pos.z;
   if (isBlockedAt(x, z)) { const wt = worldToTile(x, z); const t = nearestFloorTile(wt.c, wt.r); const c = tileCenter(t.c, t.r); x = c.x; z = c.z; }
   // CS2-style molotov footprint: ~150 units ≈ 3.8 m radius, 7 s burn. Large enough to deny a site corner or a doorway.
-  const f = { pos: new THREE.Vector3(x, 0.03, z), t: 0, dur: 7, radius: 3.8, tickT: 0.1, owner: owner || null, visual: null };
+  const f = { pos: new THREE.Vector3(x, areaGroundY(x,z)+0.03, z), t: 0, dur: 7, radius: 3.8, tickT: 0.1, owner: owner || null, visual: null };
   f.visual = createFireVisual(f.pos, f.radius);
   scene.add(f.visual);
   fires.push(f);
@@ -9012,7 +9092,7 @@ function updateFires(dt) {
   for (let i = fires.length - 1; i >= 0; i--) {
     const f = fires[i];
     f.t += dt;
-    const smothered = f.t < f.dur && smokeBlocksPoint(f.pos.x,f.pos.z);
+    const smothered = f.t < f.dur && smokeSmothersFire(f.pos.x,f.pos.z);
     if (f.t >= f.dur || smothered) {
       if(smothered) Sound.fireOut(clamp(1 / (1 + f.pos.distanceTo(camera.position) * .075),.08,1), spatialPan(f.pos));
       disposeThrowableVisual(f);
@@ -9031,7 +9111,7 @@ function updateFires(dt) {
         // friendly fire is on: fire burns teammates too
         const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
         if (d > f.radius) continue; // use the same radius as the HUD/radar ring
-        if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
+        if (e.pos.y-areaGroundY(e.pos.x,e.pos.z) > 1.5) continue;                       // jumping over the flames avoids the tick
         if (!losClear(f.pos.x, f.pos.z, e.pos.x, e.pos.z, true)) continue;
         applyDamage(e, 12, 'legs', f.owner, 'molotov');
       }
@@ -9057,7 +9137,7 @@ function spawnSmoke(pos) {
     const w = worldToTile(x, z), t = nearestFloorTile(w.c, w.r), c = tileCenter(t.c, t.r);
     x = c.x; z = c.z;
   }
-  const center = new THREE.Vector3(x, 0.06, z);
+  const center = new THREE.Vector3(x, areaGroundY(x,z)+0.06, z);
   const s = {pos:center, t:0, dur:16, radius:4.25, visual:createSmokeVisual(center,4.25)};
   scene.add(s.visual);
   smokes.push(s);
@@ -9140,7 +9220,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   let fx = pos.x + rand(-0.3, 0.3), fz = pos.z + rand(-0.3, 0.3);
   if (isBlockedAt(fx, fz) || circleBlocked(fx, fz, 0.3)) { fx = pos.x; fz = pos.z; }
   const g = new THREE.Group();
-  g.position.set(fx, 0, fz);
+  g.position.set(fx, terrainHeightAt(fx,fz), fz);
   const color = kind === 'weapon' ? 0xffc069 : kind === 'kit' ? 0x77deff : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
   const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 26), ringMat);
@@ -9522,12 +9602,16 @@ function updatePlayer(dt) {
       Sound.jump();
     }
   }
+  const prevX=player.pos.x,prevZ=player.pos.z;
+  moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
+  const terrainY=terrainHeightAt(player.pos.x,player.pos.z);
+  if(player.onGround) player.pos.y=terrainY;
   // gravity & vertical
   if (!player.onGround) {
     player.vel.y -= 15.5 * dt;
     player.pos.y += player.vel.y * dt;
-    if (player.pos.y <= 0) {
-      player.pos.y = 0;
+    if (player.pos.y <= terrainY) {
+      player.pos.y = terrainY;
       if (player.vel.y < -2.2) {
         const v = clamp(-player.vel.y / 7, 0.3, 1);
         Sound.land(v);
@@ -9538,9 +9622,6 @@ function updatePlayer(dt) {
       player.vel.y = 0; player.onGround = true;
     }
   }
-  // horizontal move & collision
-  const prevX = player.pos.x, prevZ = player.pos.z;
-  moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
   const worldLim = GW * TILE / 2 - 0.6;
   player.pos.x = clamp(player.pos.x, -worldLim, worldLim);
   player.pos.z = clamp(player.pos.z, -worldLim, worldLim);
@@ -9819,16 +9900,24 @@ const specDesired = new THREE.Vector3();
 const specFrom = new THREE.Vector3();
 const specArm = new THREE.Vector3();
 let lastSpectateMode = '';
-function isFreeSpectator() { return !!(G.cpuOnly && G.spectateFree); }
+function canFreeSpectate() {
+  if (!player || player.alive || G.state !== 'playing') return false;
+  const alive = bots.filter(seat => seat.alive);
+  return (G.cpuOnly || alive.length > 0) && alive.every(seat => seat.isBot === true);
+}
+function isFreeSpectator() { return !!G.spectateFree && canFreeSpectate(); }
 function cycleSpectatePerspective() {
+  if (!player || player.alive || G.state !== 'playing') return;
+  if (!canFreeSpectate()) G.spectateFree = false;
   if (isFreeSpectator()) { G.spectateFree = false; G.spectateFP = false; G.specYaw = null; }
-  else if (G.cpuOnly && G.spectateFP) {
+  else if (canFreeSpectate() && (G.spectateFP || !getSpectateRoster().length)) {
     G.spectateFP = false; G.spectateFree = true;
     G.specYaw = camera.rotation.y; G.specPitch = camera.rotation.x;
   } else G.spectateFP = !G.spectateFP;
 }
 
 function updateSpectate(dt) {
+  if (G.spectateFree && !canFreeSpectate()) { G.spectateFree = false; G.specYaw = null; }
   for (const b of bots) b.specHide = false;
   if (isFreeSpectator()) {
     lastSpectateMode = 'free';
@@ -9998,6 +10087,7 @@ function startRound(first) {
   G.ctRotateSite = ''; G.ctRotateT = 0;
   G.roundStartT = G.time;
   G.tSite = Math.random() < 0.5 ? 'A' : 'B';
+  if (!G.cpuOnly) { G.spectateFree = false; G.spectateFP = false; }
   G.specYaw = null; G.specPitch = 0.22; G.spectateBot = null; G.spectateIdx = 0; G.spectateTargetId = null;
   // player
   if (player.wasDead) resetLoadoutAfterDeath();
@@ -10320,6 +10410,7 @@ function dropBomb(pos) {
   const wt = worldToTile(pos.x, pos.z);
   const nt = nearestFloorTile(wt.c, wt.r);
   bomb.pos.copy(tileCenter(nt.c, nt.r));
+  bomb.pos.y=terrainHeightAt(bomb.pos.x,bomb.pos.z);
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
   if (wasCarried) addKillfeed({ sys: true, text: 'C4 掉落' });
@@ -10367,7 +10458,7 @@ function plantBomb(bot) {
   bomb.site = G.tSite;
   bomb.carrier = null; bomb.planter = null; bomb.plantProgress = 0;
   bomb.pos.copy(plantSiteAt(bot.pos.x,bot.pos.z) === bomb.site ? bot.pos : tileCenter(...PLANT_TILES[bomb.site]));
-  bomb.pos.y = 0;
+  bomb.pos.y = terrainHeightAt(bomb.pos.x,bomb.pos.z);
   bot.money = Math.min(MAX_MONEY, bot.money + 300);
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
@@ -10395,7 +10486,7 @@ function plantBombByPlayer(site) {
   bomb.site = s;
   G.tSite = s;
   const pos = plantSiteAt(player.pos.x,player.pos.z) === s ? player.pos : tileCenter(...PLANT_TILES[s]);
-  bomb.pos.set(pos.x,0,pos.z);
+  bomb.pos.set(pos.x,terrainHeightAt(pos.x,pos.z),pos.z);
   bomb.carrier = null; bomb.planter = player; bomb.plantProgress = 0;
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
@@ -11475,7 +11566,7 @@ function botThrowSetup(bot, type, aim, t, err) {
   const fuse = type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : (type === 'molotov' ? 1.3 : 1.6));
   const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
   const sx2 = Math.cos(bot.yaw), sz2 = -Math.sin(bot.yaw);
-  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx2 * 0.2, 1.42, bot.pos.z + fz * 0.42 + sz2 * 0.2);
+  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx2 * 0.2, bot.pos.y + 1.42, bot.pos.z + fz * 0.42 + sz2 * 0.2);
   // skill-scaled aim jitter first, then a bounce-compensated lob so the grenade really comes to rest on the aim point
   const ax = aim.x + rand(-1, 1) * (err || 0), az = aim.z + rand(-1, 1) * (err || 0);
   const plan = botLobPlan(origin, ax, az, fuse);
@@ -11658,7 +11749,7 @@ function botAccuracy(bot, target, diff, dist) {
   return acc;
 }
 
-function botShotAimY(target) { return target.isPlayer ? (target.eye + target.pos.y - 0.12) : 1.22; }
+function botShotAimY(target) { return target.isPlayer ? (target.eye + target.pos.y - 0.12) : (target.pos.y || 0) + 1.22; }
 
 function botTraceSegment(from, to) {
   const dx=to.x-from.x, dy=to.y-from.y, dz=to.z-from.z;
@@ -11753,9 +11844,10 @@ function botFire(bot, def, dt) {
   const cover = hit && victim ? botTraceSegment(eye,endPoint) : null;
   const memoryBlocked = hit && victim && target.isMemory && !cover &&
     botTraceSegment(eye,new THREE.Vector3(victim.pos.x,botShotAimY(victim),victim.pos.z));
+  const tracerStyle=weaponTracerStyle(bot,bot.weapon,G.time);
   if (hit && victim && !cover && !memoryBlocked) {
     const muzzleCover = tracerStart === eye ? null : botTraceSegment(muzzle,endPoint);
-    spawnTracer(muzzleCover ? eye : tracerStart,endPoint,0xffd49a,0.07);
+    if(tracerStyle)spawnTracer(muzzleCover ? eye : tracerStart,endPoint,0xffd49a,.07,tracerStyle);
     let zone = 'body';
     const r = Math.random();
     const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2);
@@ -11779,7 +11871,7 @@ function botFire(bot, def, dt) {
     const blocked = cover || botTraceSegment(eye,endPoint);
     if (blocked) endPoint.copy(blocked.point);
     const muzzleCover = tracerStart === eye ? null : botTraceSegment(muzzle,endPoint);
-    spawnTracer(muzzleCover ? eye : tracerStart,muzzleCover ? muzzleCover.point : endPoint,0xffd49a,0.07);
+    if(tracerStyle)spawnTracer(muzzleCover ? eye : tracerStart,muzzleCover ? muzzleCover.point : endPoint,0xffd49a,.07,tracerStyle);
     if (!blocked && !muzzleCover && victim && victim.isPlayer && off < 1.2) {
       Sound._noise({ type: 'bandpass', freq: 2600, q: 2.2, vol: 0.13, dur: 0.07, pan });
     }
@@ -12100,7 +12192,7 @@ function botFollowPath(bot, dt, speed) {
     else if (room(-desired)) side = -desired * speed * dt * 0.43;
     break;
   }
-  moveEntity(bot.pos, ux*forward - uz*side, uz*forward + ux*side, 0.36);
+  moveGroundedEntity(bot.pos, ux*forward - uz*side, uz*forward + ux*side, 0.36);
   if (bot.walking || bot.crouch) bot.stepDist = 0;
   else {
     bot.stepDist = (bot.stepDist || 0) + Math.hypot(bot.pos.x - prevX, bot.pos.z - prevZ);
@@ -12451,7 +12543,7 @@ function updateBot(bot, dt) {
     if (fire && bot.state !== 'plant' && bot.state !== 'defuse') {
       let ax = bot.pos.x - fire.pos.x, az = bot.pos.z - fire.pos.z;
       const al = Math.hypot(ax, az) || 1;
-      moveEntity(bot.pos, ax / al * 2.8 * dt, az / al * 2.8 * dt, 0.36);
+      moveGroundedEntity(bot.pos, ax / al * 2.8 * dt, az / al * 2.8 * dt, 0.36);
       if (!bot.target) { bot.moving = true; bot.speedNow = 2.8; }
     }
   }
@@ -12521,7 +12613,7 @@ function updateBot(bot, dt) {
       if (bot.strafeT <= 0) { bot.strafeT = rand(0.45, 1.05); bot.strafeDir = Math.random() < 0.5 ? -1 : 1; }
       const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
       const sx = -fz * bot.strafeDir, sz = fx * bot.strafeDir;
-      moveEntity(bot.pos, sx * 1.7 * dt, sz * 1.7 * dt, 0.36);
+      moveGroundedEntity(bot.pos, sx * 1.7 * dt, sz * 1.7 * dt, 0.36);
       bot.strafeMoving = true;
     }
     updateBotVisual(bot, dt);
@@ -13988,15 +14080,16 @@ function updateHUD(force) {
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
       const perspective = G.spectateFP ? '第一人称' : '跟随环绕';
-      const nextMode = G.spectateFP ? (G.cpuOnly ? '自由飞行' : '跟随环绕') : '第一人称';
+      const nextMode = G.spectateFP ? (canFreeSpectate() ? '自由飞行' : '跟随环绕') : '第一人称';
       const controls = `${G.spectateFP ? '' : '鼠标旋转 · '}${bindingBadge('jump')} 切换目标 · ${bindingBadge('spectate')} ${nextMode}`;
       txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
         `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${watchedThrow ? '投掷道具' : (wd?.name || b.weapon || '')}${showGunNumbers ? ' · ' + (b.ammoMag | 0) : ''}</span><span class="spec-state">${act}</span></div>`;
     } else if (freeSpec) {
-      txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
-    } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 场上只剩 AI'} <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
+    } else if (canFreeSpectate()) txt = `已阵亡 · 场上只剩 AI · ${bindingBadge('spectate')} 自由飞行`;
+    else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
   updateCrosshair(def, watching);
@@ -14662,7 +14755,12 @@ const MajorStyles = (() => {
     ctRoam:   {buy:null,anchor:-5,reserve:10},
     lurkIgl:  {buy:'utility',entry:-4,support:3,lurk:12,reserve:4},
     roamIgl:  {buy:'utility',support:4,anchor:-4,reserve:11},
-    flex:     {buy:null}
+    flex:     {buy:null},
+    secondVoice:{buy:null,support:2,reserve:3},
+    opening:{buy:null,entry:4},
+    utilityFlex:{buy:'utility',support:5},
+    lateSupport:{buy:null,entry:-2,support:6},
+    extremity:{buy:null,entry:-1,lurk:5}
   });
   const groups={
     vitality:[['apEX','igl','vitality'],['ZywOo','awp','vitality'],['ropz','lurk','vitality'],['flameZ','entry','vitality'],['mezii','support','vitality']],
@@ -14734,6 +14832,30 @@ const MajorStyles = (() => {
     if(labels.includes('support')||handle==='VINI'){pref.buy='utility';pref.support=tPosition==='lurker'?2:8;}
     profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source:refs.stage1,
       ctPosition,tPosition,labels:Object.freeze(labels),...pref}));
+  }
+  // Same-lineup testimony and event observations. Lower confidence means smaller
+  // map-role preferences, never a performance or fragging modifier.
+  const researched=[
+    ['fut_esports','dziugss','ctAnchor','https://www.hltv.org/news/45285/xfl0ud-i-think-this-team-can-reach-top-five-in-the-long-term','direct',{}],
+    ['fut_esports','xfl0ud','secondVoice','https://www.hltv.org/news/45476/krabeni-pens-contract-extension-with-fut','direct',{}],
+    ['the_one','BELCHONOKK','opening','https://www.hltv.org/news/45632/belchonokk-i-feel-much-more-comfortable-now-in-parivision-we-had-high-expectations','direct',{}],
+    ['astralis','ryu','lurk','https://www.hltv.org/news/46088/neo-on-finding-a-fifth-for-singapore-full-chaos','direct',{anchor:0}],
+    ['astralis','Staehr','secondVoice','https://www.hltv.org/news/46112/siuhy-now-im-able-to-lead-the-team-in-a-way-where-i-know-that-i-can-be-very-effective','direct',{}],
+    ['mouz','PR','lateSupport','https://www.hltv.org/news/45527/torzsi-on-mouzs-new-structure-xertion-and-sycrone-want-the-best-out-of-me','partial',{}],
+    ['furia','YEKINDAR','secondVoice','https://www.hltv.org/news/45997/kscerato-we-need-to-be-humble-and-go-to-the-major-with-the-mentality-that-we-need-to-show-our-best','partial',{reserve:0}],
+    ['aurora_gaming','Jimpphat','ctAnchor','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{}],
+    ['aurora_gaming','Wicadia','utilityFlex','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{}],
+    ['aurora_gaming','XANTARES','secondVoice','https://www.hltv.org/news/45624/ash-on-wicadia-he-pays-so-much-attention-in-prep-now-im-blown-away-as-a-guy-that-wasnt-throwing-any-grenades-he-knows-them-all-now','direct',{support:0}],
+    ['bb_team','Boombl4','igl','https://www.hltv.org/news/45636/boombl4-on-veto-mind-games-we-were-16-4-on-dust2-and-its-0-maps-played-last-3-months','direct',{}],
+    ['spirit','magixx','igl','https://www.hltv.org/news/43475/magixx-and-zont1x-return-to-spirit-roster-as-chopper-and-zweih-are-benched','direct',{}],
+    ['falcons','NiKo','extremity','https://www.hltv.org/news/46217/why-falcons-failed-to-recapture-the-cologne-magic-in-singapore','event',{}],
+    ['falcons','TeSeS','ctAnchor','https://www.hltv.org/news/42338/zonic-disappointed-but-you-can-see-a-change-of-roles-a-new-player-even-if-hes-doing-amazing','partial',{anchor:5,reserve:-2}],
+    ['falcons','kyousuke','opening','https://www.hltv.org/news/42338/zonic-disappointed-but-you-can-see-a-change-of-roles-a-new-player-even-if-hes-doing-amazing','partial',{entry:3}],
+    ['legacy','ksloks','ctAnchor','https://www.hltv.org/news/46194/dumau-on-missing-playoffs-it-was-a-very-big-deal-personally-its-like-the-second-step-to-be-a-major-champion-but-i-believe-one-day-i-will-make-it','direct',{anchor:7,support:4}],
+    ['legacy','dumau','opening','https://www.hltv.org/news/46194/dumau-on-missing-playoffs-it-was-a-very-big-deal-personally-its-like-the-second-step-to-be-a-major-champion-but-i-believe-one-day-i-will-make-it','direct',{}]
+  ];
+  for(const [team,handle,role,source,confidence,bias] of researched){
+    profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source,confidence,...neutral,...weights[role],...bias}));
   }
   return Object.freeze({get:(team,handle)=>typeof handle==='string'?profiles.get(team+'/'+handle.toLowerCase())||null:null,
     profiles:Object.freeze([...profiles.values()])});

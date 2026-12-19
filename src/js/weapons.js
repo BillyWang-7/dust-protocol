@@ -143,11 +143,11 @@ function fireGun() {
   const maxD = 190;
 
   let anyHit = false, anyKill = false, anyHead = false;
+  const tracerStyle=weaponTracerStyle(player,def.id,G.time);
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
     const ang = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * sp;
     dir.addScaledVector(right, Math.cos(ang) * rr).addScaledVector(up, Math.sin(ang) * rr).normalize();
-    const doTracer = pellets === 1 || pi < 3;
     let o = origin.clone();
     let remaining = maxD;
     let dmgMult = 1;
@@ -226,7 +226,16 @@ function fireGun() {
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
-    if (doTracer && endPoint) spawnTracer(muzzleWorld, endPoint, 0xffe2a0, 0.06);
+    if(tracerStyle&&pi===0&&endPoint){
+      // Decorative muzzle-to-impact line can disagree with the crosshair ray at a tight corner.
+      const visualRay=endPoint.clone().sub(muzzleWorld), visualDist=visualRay.length();
+      if(visualDist>.03){
+        visualRay.divideScalar(visualDist);
+        const block=rayWorld(muzzleWorld,visualRay,visualDist);
+        const visualEnd=block&&block.t+.06<visualDist?muzzleWorld.clone().addScaledVector(visualRay,block.t):endPoint;
+        spawnTracer(muzzleWorld,visualEnd,0xffe2a0,.06,tracerStyle);
+      }
+    }
   }
   if (anyHit) {
     G.stats.hits++;

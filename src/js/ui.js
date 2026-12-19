@@ -995,15 +995,16 @@ function updateHUD(force) {
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
       const perspective = G.spectateFP ? '第一人称' : '跟随环绕';
-      const nextMode = G.spectateFP ? (G.cpuOnly ? '自由飞行' : '跟随环绕') : '第一人称';
+      const nextMode = G.spectateFP ? (canFreeSpectate() ? '自由飞行' : '跟随环绕') : '第一人称';
       const controls = `${G.spectateFP ? '' : '鼠标旋转 · '}${bindingBadge('jump')} 切换目标 · ${bindingBadge('spectate')} ${nextMode}`;
       txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
         `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${watchedThrow ? '投掷道具' : (wd?.name || b.weapon || '')}${showGunNumbers ? ' · ' + (b.ammoMag | 0) : ''}</span><span class="spec-state">${act}</span></div>`;
     } else if (freeSpec) {
-      txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
-    } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 场上只剩 AI'} <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
+    } else if (canFreeSpectate()) txt = `已阵亡 · 场上只剩 AI · ${bindingBadge('spectate')} 自由飞行`;
+    else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
   updateCrosshair(def, watching);

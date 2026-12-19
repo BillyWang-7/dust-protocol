@@ -145,8 +145,20 @@
   const smoke=d.smokes[0], breach=smoke.visual.material.uniforms.uBreach.value;
   must(breach.z>4 && !d.smokeBlocksPoint(smokePos.x,smokePos.z) &&
     !d.smokeBlocksSeg(smokePos.x-1,smokePos.z,smokePos.x+1,smokePos.z),'HE opens the same gap in shader and operative sight');
+  d.igniteFire(smokePos,d.player);d.updateFires(.02);
+  must(!d.fires.length && !d.smokeBlocksPoint(smokePos.x,smokePos.z),'HE visibility gap does not undo the smoke extinguishing a fire');
   d.updateSmokes(1.5);
   must(d.smokeBlocksPoint(smokePos.x,smokePos.z) && smoke.visual.material.uniforms.uBreach.value.z===0,'the temporary gap fills back in');
+  const separate=d.staticWorld.floorTiles.map(({c,r})=>d.tileCenter(c,r)).find(p=>{
+    const distance=Math.hypot(p.x-smokePos.x,p.z-smokePos.z);
+    return distance>5.15&&distance<7&&d.losClear(smokePos.x,smokePos.z,p.x,p.z,true);
+  });
+  must(!!separate,'a separate fire footprint fits near the smoked lane on the actual map');
+  d.igniteFire(separate,d.player);d.updateFires(.08);
+  must(d.fires.length===1 && d.fires[0].visual.visible && d.smokes[0].visual.visible &&
+    d.smokeBlocksPoint(smokePos.x,smokePos.z) && !d.smokeBlocksPoint(separate.x,separate.z),
+  'adjacent smoke and fire keep separate visible areas and gameplay effects');
+
 
   fresh();d.beginLivePhase();d.player.team='T';d.player.pos.copy(atSite());
   d.bomb.state='carried';d.bomb.carrier=d.player;

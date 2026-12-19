@@ -257,11 +257,19 @@ function detonateNade(p) {
 
 /* ---------------- incendiary fire zones (molotov) ---------------- */
 const fires = [];
+function areaGroundY(x,z) { return typeof terrainHeightAt === 'function' ? terrainHeightAt(x,z) : 0; }
+function smokeSmothersFire(x,z) {
+  // A temporary visibility gap does not remove the underlying smoke suppression.
+  return smokes.some(s=>{
+    const radius=smokeBlockingRadius(s);
+    return radius>0 && (x-s.pos.x)**2+(z-s.pos.z)**2<radius*radius && losClear(s.pos.x,s.pos.z,x,z,true);
+  });
+}
 function igniteFire(pos, owner) {
   let x = pos.x, z = pos.z;
   if (isBlockedAt(x, z)) { const wt = worldToTile(x, z); const t = nearestFloorTile(wt.c, wt.r); const c = tileCenter(t.c, t.r); x = c.x; z = c.z; }
   // CS2-style molotov footprint: ~150 units ≈ 3.8 m radius, 7 s burn. Large enough to deny a site corner or a doorway.
-  const f = { pos: new THREE.Vector3(x, 0.03, z), t: 0, dur: 7, radius: 3.8, tickT: 0.1, owner: owner || null, visual: null };
+  const f = { pos: new THREE.Vector3(x, areaGroundY(x,z)+0.03, z), t: 0, dur: 7, radius: 3.8, tickT: 0.1, owner: owner || null, visual: null };
   f.visual = createFireVisual(f.pos, f.radius);
   scene.add(f.visual);
   fires.push(f);
@@ -275,7 +283,7 @@ function updateFires(dt) {
   for (let i = fires.length - 1; i >= 0; i--) {
     const f = fires[i];
     f.t += dt;
-    const smothered = f.t < f.dur && smokeBlocksPoint(f.pos.x,f.pos.z);
+    const smothered = f.t < f.dur && smokeSmothersFire(f.pos.x,f.pos.z);
     if (f.t >= f.dur || smothered) {
       if(smothered) Sound.fireOut(clamp(1 / (1 + f.pos.distanceTo(camera.position) * .075),.08,1), spatialPan(f.pos));
       disposeThrowableVisual(f);
@@ -294,7 +302,7 @@ function updateFires(dt) {
         // friendly fire is on: fire burns teammates too
         const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
         if (d > f.radius) continue; // use the same radius as the HUD/radar ring
-        if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
+        if (e.pos.y-areaGroundY(e.pos.x,e.pos.z) > 1.5) continue;                       // jumping over the flames avoids the tick
         if (!losClear(f.pos.x, f.pos.z, e.pos.x, e.pos.z, true)) continue;
         applyDamage(e, 12, 'legs', f.owner, 'molotov');
       }
@@ -320,7 +328,7 @@ function spawnSmoke(pos) {
     const w = worldToTile(x, z), t = nearestFloorTile(w.c, w.r), c = tileCenter(t.c, t.r);
     x = c.x; z = c.z;
   }
-  const center = new THREE.Vector3(x, 0.06, z);
+  const center = new THREE.Vector3(x, areaGroundY(x,z)+0.06, z);
   const s = {pos:center, t:0, dur:16, radius:4.25, visual:createSmokeVisual(center,4.25)};
   scene.add(s.visual);
   smokes.push(s);

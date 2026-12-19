@@ -40,16 +40,30 @@ function initFx() {
   scene.add(FX.muzzleLight);
 }
 
-function spawnTracer(from, to, color = 0xffe2a0, dur = 0.075) {
+// Fictional game-art cadence: first shot is legible; repeated fire does not flood the reticle.
+const TRACER_QUIET=new Set(['usp','m4a1s','mp5sd']);
+const TRACER_STREAK=new WeakMap();
+function weaponTracerStyle(shooter,id,time){
+  let s=TRACER_STREAK.get(shooter);
+  if(!s){s={id,time,count:0};TRACER_STREAK.set(shooter,s);}
+  else if(s.id!==id||time<s.time||time-s.time>.39){s.id=id;s.count=0;}
+  const quiet=TRACER_QUIET.has(id);
+  s.time=time;
+  const stride=quiet?4:(WEAPONS[id]?.auto?3:2);
+  return s.count++%stride===0?(quiet?2:1):0;
+}
+function spawnTracer(from, to, color = 0xffe2a0, dur = 0.075, style = 1) {
   const distance=from.distanceTo(to);
   if(distance<.03)return;
   const tr=FX.tracers[FX.tracerIdx++%FX.tracers.length];
   const u=tr.line.material.uniforms;
   u.uFrom.value.copy(from);u.uTo.value.copy(to);
   u.uColor.value.setHex(color);
-  u.uProgress.value=0;u.uOpacity.value=.84;
-  u.uSegment.value=clamp(distance*.23,.48,3.2);
-  u.uWidth.value=.018;
+  tr.intensity=style===2?.48:.84;
+  u.uProgress.value=0;u.uOpacity.value=tr.intensity;
+  u.uSegment.value=clamp(distance*.23,.48,style===2?1.72:3.2);
+  u.uLaunch.value=Math.min(.53,u.uSegment.value*.65,distance);
+  u.uWidth.value=style===2?.012:.018;
   tr.line.visible = true;
   tr.t = 0; tr.dur = dur; tr.active = true;
 }
@@ -159,7 +173,7 @@ function updateFx(dt) {
     else {
       const u=tr.line.material.uniforms;
       u.uProgress.value=1-k;
-      u.uOpacity.value=.82*Math.pow(k,.64);
+      u.uOpacity.value=tr.intensity*Math.pow(k,.64);
     }
   }
   // particles
@@ -454,14 +468,14 @@ function disposeAreaFx(mesh){
 const FX_TRACER_GEO=new THREE.PlaneGeometry(1,2);
 const TRACER_VERTEX=`
   uniform vec3 uFrom,uTo;
-  uniform float uProgress,uWidth,uSegment;
+  uniform float uProgress,uWidth,uSegment,uLaunch;
   varying vec2 vUv;
   void main(){
     vUv=uv;
     vec3 d=uTo-uFrom;
     float distance=max(length(d),.0001);
     vec3 dir=d/distance;
-    float head=min(1.0,mix(.21,1.0,uProgress));
+    float head=mix(uLaunch/distance,1.0,uProgress);
     float tail=max(.0,head-uSegment/distance);
     vec3 point=uFrom+d*mix(tail,head,uv.x);
     vec3 cameraDir=normalize(cameraPosition-point);
@@ -495,7 +509,7 @@ function createTracerVisual(){
     vertexShader:TRACER_VERTEX,fragmentShader:TRACER_FRAGMENT,
     uniforms:{uFrom:{value:new THREE.Vector3()},uTo:{value:new THREE.Vector3()},
       uColor:{value:new THREE.Color()},uProgress:{value:0},uOpacity:{value:0},
-      uWidth:{value:.021},uSegment:{value:2.7}},
+      uWidth:{value:.021},uSegment:{value:2.7},uLaunch:{value:.53}},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     forceSinglePass:true,blending:THREE.AdditiveBlending
   });

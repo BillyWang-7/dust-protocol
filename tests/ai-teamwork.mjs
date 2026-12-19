@@ -17,7 +17,7 @@ let seed=20261219;
 Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
 const localStorage = { v:null,setItem(k,v){this.v=v;},getItem(){return this.v;} };
 const Sound = {gun(){},_noise(){}};
-const spatialPan=()=>0;let tracer;const spawnTracer=(from,to)=>{tracer={from:from.clone(),to:to.clone()};};
+const spatialPan=()=>0;const weaponTracerStyle=()=>1;let tracer;const spawnTracer=(from,to)=>{tracer={from:from.clone(),to:to.clone()};};
 let shot = null;
 function applyDamage(target,raw,zone){shot={raw,zone};}
 `+source+`

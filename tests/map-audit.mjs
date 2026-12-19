@@ -130,5 +130,38 @@ for(const [site,{stage,mouth,entry}] of Object.entries(m.PREP_LANES)){
   check(firstContact.every(x=>Number.isFinite(x)),site+' has no measurable first contact for one spawn');
   approachQA[site]={prepAngles,mouthAngles,entryAngles:hold.filter(h=>sight(entry,h)).length,crossLane,firstContactLaneMeters:firstContact};
 }
-console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,checkedLabels:labels.length},null,2));
+// Independent B approach: prove a different first-contact tile/angle, not
+// merely a waypoint name. The old route is retained here only for comparison.
+const previousBOutside=[[18,46],[10,45],[8,42],[6,40],[6,34],[5,28],[5,22],[6,18],[7,15]];
+const contactReport=(path,start)=>{
+  let total=0,prev=m.tileCenter(...start);
+  for(const p of path){
+    total+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p;
+    const seen=m.CT_HOLDS.B.map((h,i)=>{
+      const hPos=m.tileCenter(...h);
+      return m.losClear(p.x,p.z,hPos.x,hPos.z,true)?i:null;
+    }).filter(v=>v!==null);
+    if(seen.length)return {at:[p.x/2+27.5,p.z/2+27.5],meters:Math.round(total*10)/10,seen};
+  }
+  return null;
+};
+const dividerInner=m.tileCenter(15,47),dividerOuter=m.tileCenter(15,51);
+check(!m.losClear(dividerInner.x,dividerInner.z,dividerOuter.x,dividerOuter.z,true),'B bypass divider does not break crossfire');
+const bBypass=m.SPAWN_TILES.T.map(start=>{
+  const get=route=>m.planPath([start,...route,m.PLANT_TILES.B]);
+  const main=get(m.T_ROUTES.B[0]), old=get(previousBOutside), outer=get(m.T_ROUTES.B[2]);
+  const shared=(a,b)=>{const set=new Set(a.map(p=>p.x+','+p.z));return b.filter(p=>set.has(p.x+','+p.z)).length;};
+  const commonBefore=shared(main,old),commonNow=shared(main,outer);
+  const mainSight=contactReport(main,start), oldSight=contactReport(old,start), outsideSight=contactReport(outer,start);
+  const firstFork=main.findIndex((p,i)=>!outer[i]||p.x!==outer[i].x||p.z!==outer[i].z);
+  check(firstFork>=0 && firstFork<10 && (firstFork+1)*2<mainSight?.meters, 'B main/bypass split too late');
+  check(commonNow<commonBefore*.5,'B bypass still shares most of its center line with main');
+  check(passes(outer,m.tileCenter(15,51))&&!passes(outer,m.tileCenter(12,46)),'B bypass still passes through old exposure');
+  check(mainSight&&outsideSight&&mainSight.at.join()!==outsideSight.at.join(),'B routes see a defender from the same first-contact tile');
+  check(outsideSight?.seen.every(i=>!mainSight?.seen.includes(i)), 'B outside first-contact angle overlaps main');
+  check(outsideSight?.meters>mainSight?.meters+12,'B protected route does not defer first contact');
+  check(outer.length<=main.length+18,'B bypass detour is too long for a practical alternate');
+  return {start,firstFork,commonBefore,commonNow,mainTiles:main.length,oldTiles:old.length,outsideTiles:outer.length,mainSight,oldSight,outsideSight};
+});
+console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,bBypass,checkedLabels:labels.length},null,2));
 assert.equal(errs,0,'map audit failures');

@@ -28,7 +28,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   let fx = pos.x + rand(-0.3, 0.3), fz = pos.z + rand(-0.3, 0.3);
   if (isBlockedAt(fx, fz) || circleBlocked(fx, fz, 0.3)) { fx = pos.x; fz = pos.z; }
   const g = new THREE.Group();
-  g.position.set(fx, 0, fz);
+  g.position.set(fx, terrainHeightAt(fx,fz), fz);
   const color = kind === 'weapon' ? 0xffc069 : kind === 'kit' ? 0x77deff : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
   const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 26), ringMat);

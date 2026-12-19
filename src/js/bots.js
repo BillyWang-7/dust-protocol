@@ -500,7 +500,7 @@ function botThrowSetup(bot, type, aim, t, err) {
   const fuse = type === 'he' ? 1.7 : (type === 'flash' ? 1.45 : (type === 'molotov' ? 1.3 : 1.6));
   const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
   const sx2 = Math.cos(bot.yaw), sz2 = -Math.sin(bot.yaw);
-  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx2 * 0.2, 1.42, bot.pos.z + fz * 0.42 + sz2 * 0.2);
+  const origin = new THREE.Vector3(bot.pos.x + fx * 0.42 + sx2 * 0.2, bot.pos.y + 1.42, bot.pos.z + fz * 0.42 + sz2 * 0.2);
   // skill-scaled aim jitter first, then a bounce-compensated lob so the grenade really comes to rest on the aim point
   const ax = aim.x + rand(-1, 1) * (err || 0), az = aim.z + rand(-1, 1) * (err || 0);
   const plan = botLobPlan(origin, ax, az, fuse);
@@ -683,7 +683,7 @@ function botAccuracy(bot, target, diff, dist) {
   return acc;
 }
 
-function botShotAimY(target) { return target.isPlayer ? (target.eye + target.pos.y - 0.12) : 1.22; }
+function botShotAimY(target) { return target.isPlayer ? (target.eye + target.pos.y - 0.12) : (target.pos.y || 0) + 1.22; }
 
 function botTraceSegment(from, to) {
   const dx=to.x-from.x, dy=to.y-from.y, dz=to.z-from.z;
@@ -778,9 +778,10 @@ function botFire(bot, def, dt) {
   const cover = hit && victim ? botTraceSegment(eye,endPoint) : null;
   const memoryBlocked = hit && victim && target.isMemory && !cover &&
     botTraceSegment(eye,new THREE.Vector3(victim.pos.x,botShotAimY(victim),victim.pos.z));
+  const tracerStyle=weaponTracerStyle(bot,bot.weapon,G.time);
   if (hit && victim && !cover && !memoryBlocked) {
     const muzzleCover = tracerStart === eye ? null : botTraceSegment(muzzle,endPoint);
-    spawnTracer(muzzleCover ? eye : tracerStart,endPoint,0xffd49a,0.07);
+    if(tracerStyle)spawnTracer(muzzleCover ? eye : tracerStart,endPoint,0xffd49a,.07,tracerStyle);
     let zone = 'body';
     const r = Math.random();
     const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2);
@@ -804,7 +805,7 @@ function botFire(bot, def, dt) {
     const blocked = cover || botTraceSegment(eye,endPoint);
     if (blocked) endPoint.copy(blocked.point);
     const muzzleCover = tracerStart === eye ? null : botTraceSegment(muzzle,endPoint);
-    spawnTracer(muzzleCover ? eye : tracerStart,muzzleCover ? muzzleCover.point : endPoint,0xffd49a,0.07);
+    if(tracerStyle)spawnTracer(muzzleCover ? eye : tracerStart,muzzleCover ? muzzleCover.point : endPoint,0xffd49a,.07,tracerStyle);
     if (!blocked && !muzzleCover && victim && victim.isPlayer && off < 1.2) {
       Sound._noise({ type: 'bandpass', freq: 2600, q: 2.2, vol: 0.13, dur: 0.07, pan });
     }
@@ -1125,7 +1126,7 @@ function botFollowPath(bot, dt, speed) {
     else if (room(-desired)) side = -desired * speed * dt * 0.43;
     break;
   }
-  moveEntity(bot.pos, ux*forward - uz*side, uz*forward + ux*side, 0.36);
+  moveGroundedEntity(bot.pos, ux*forward - uz*side, uz*forward + ux*side, 0.36);
   if (bot.walking || bot.crouch) bot.stepDist = 0;
   else {
     bot.stepDist = (bot.stepDist || 0) + Math.hypot(bot.pos.x - prevX, bot.pos.z - prevZ);
@@ -1476,7 +1477,7 @@ function updateBot(bot, dt) {
     if (fire && bot.state !== 'plant' && bot.state !== 'defuse') {
       let ax = bot.pos.x - fire.pos.x, az = bot.pos.z - fire.pos.z;
       const al = Math.hypot(ax, az) || 1;
-      moveEntity(bot.pos, ax / al * 2.8 * dt, az / al * 2.8 * dt, 0.36);
+      moveGroundedEntity(bot.pos, ax / al * 2.8 * dt, az / al * 2.8 * dt, 0.36);
       if (!bot.target) { bot.moving = true; bot.speedNow = 2.8; }
     }
   }
@@ -1546,7 +1547,7 @@ function updateBot(bot, dt) {
       if (bot.strafeT <= 0) { bot.strafeT = rand(0.45, 1.05); bot.strafeDir = Math.random() < 0.5 ? -1 : 1; }
       const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
       const sx = -fz * bot.strafeDir, sz = fx * bot.strafeDir;
-      moveEntity(bot.pos, sx * 1.7 * dt, sz * 1.7 * dt, 0.36);
+      moveGroundedEntity(bot.pos, sx * 1.7 * dt, sz * 1.7 * dt, 0.36);
       bot.strafeMoving = true;
     }
     updateBotVisual(bot, dt);

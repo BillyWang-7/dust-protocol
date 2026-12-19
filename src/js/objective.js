@@ -33,6 +33,7 @@ function dropBomb(pos) {
   const wt = worldToTile(pos.x, pos.z);
   const nt = nearestFloorTile(wt.c, wt.r);
   bomb.pos.copy(tileCenter(nt.c, nt.r));
+  bomb.pos.y=terrainHeightAt(bomb.pos.x,bomb.pos.z);
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
   if (wasCarried) addKillfeed({ sys: true, text: 'C4 掉落' });
@@ -80,7 +81,7 @@ function plantBomb(bot) {
   bomb.site = G.tSite;
   bomb.carrier = null; bomb.planter = null; bomb.plantProgress = 0;
   bomb.pos.copy(plantSiteAt(bot.pos.x,bot.pos.z) === bomb.site ? bot.pos : tileCenter(...PLANT_TILES[bomb.site]));
-  bomb.pos.y = 0;
+  bomb.pos.y = terrainHeightAt(bomb.pos.x,bomb.pos.z);
   bot.money = Math.min(MAX_MONEY, bot.money + 300);
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
@@ -108,7 +109,7 @@ function plantBombByPlayer(site) {
   bomb.site = s;
   G.tSite = s;
   const pos = plantSiteAt(player.pos.x,player.pos.z) === s ? player.pos : tileCenter(...PLANT_TILES[s]);
-  bomb.pos.set(pos.x,0,pos.z);
+  bomb.pos.set(pos.x,terrainHeightAt(pos.x,pos.z),pos.z);
   bomb.carrier = null; bomb.planter = player; bomb.plantProgress = 0;
   bomb.timer = BOMB_TIMER;
   bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;

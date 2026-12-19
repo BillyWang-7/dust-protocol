@@ -95,6 +95,7 @@ function startRound(first) {
   G.ctRotateSite = ''; G.ctRotateT = 0;
   G.roundStartT = G.time;
   G.tSite = Math.random() < 0.5 ? 'A' : 'B';
+  if (!G.cpuOnly) { G.spectateFree = false; G.spectateFP = false; }
   G.specYaw = null; G.specPitch = 0.22; G.spectateBot = null; G.spectateIdx = 0; G.spectateTargetId = null;
   // player
   if (player.wasDead) resetLoadoutAfterDeath();

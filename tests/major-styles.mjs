@@ -81,8 +81,8 @@ for(const team of MAJOR_ROSTERS)for(const member of team.players){
   if(p)stageCoverage[team.stage]++;
 }
 assert.equal(stageCoverage[1],80,'all 16 exact Stage 1 lineups mapped without missing/substituted players');
-assert.equal(stageCoverage[2],24);
-assert.equal(stageCoverage[3],20);
+assert.equal(stageCoverage[2],29);
+assert.equal(stageCoverage[3],32);
 assert.equal(profile('9z_globant','history').buy,'scope');
 assert.equal(profile('9z_globant','meyern'),null,'absent roster player must not receive the substitute profile');
 assert.equal(profile('100_thieves','dev1ce').buy,'scope');
@@ -106,7 +106,7 @@ assert(profile('nemiga_gaming','robo').entry>0);
 assert.equal(profile('nemiga_gaming','SYPH0').anchor,10);
 assert.equal(profile('fut_esports','cmtry'),null,'former FUT player is not in Singapore snapshot');
 assert.equal(profile('astralis','cmtry'),null,'Singapore substitute must not inherit replaced player style');
-assert.equal(profile('aurora_gaming','Wicadia'),null,'rifler AWP duel count does not justify a primary AWP role');
+assert.equal(profile('aurora_gaming','Wicadia').buy,'utility','coach verifies utility awareness, not an AWP role');
 assert.equal(profile('legacy','latto').entry,0,'CT anchor data says nothing about T openings');
 assert.equal(profile('aurora_gaming','woxic').buy,'scope');
 assert.equal(profile('bb_team','zorte').buy,'scope');
@@ -114,6 +114,13 @@ for(const p of MajorStyles.profiles){
   for(const key of ['entry','support','lurk','anchor','reserve'])assert(Number.isFinite(p[key]),p.handle+' finite preference');
   for(const key of ['accuracy','aim','damage','reaction','vision','hp','rating'])assert(!Object.hasOwn(p,key),p.handle+' must not have gameplay advantages');
 }
+assert.equal(profile('astralis','Staehr').role,'secondVoice','secondary voice is not elevated to IGL');
+assert.equal(profile('astralis','ryu').anchor,0,'verified T lurk does not force a CT anchor');
+assert(profile('astralis','ryu').lurk>0);
+assert.equal(profile('falcons','NiKo').role,'extremity','at Singapore he was not yet IGL');
+assert.equal(profile('falcons','TeSeS').entry,0,'CT anchor does not force a T attack position');
+assert.equal(profile('legacy','ksloks').confidence,'direct','the actual stand-in has event-specific evidence');
+assert.equal(profile('legacy','n1ssim'),null,'replaced player cannot inherit the Major slot');
 const weapon={weapon:'m4a4',crouchK:0,aimTime:1};
 const target={speedNow:2,crouchK:0};
 assert.equal(botAccuracy(weapon,target,DIFFICULTY.normal,20),

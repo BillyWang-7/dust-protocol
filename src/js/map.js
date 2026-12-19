@@ -21,6 +21,7 @@ function buildGrid() {
   for (let r = 0; r < GH; r++) for (let c = 0; c < GW; c++) if (grid[r][c] === 1) staticWorld.floorTiles.push({ c, r });
   staticWorld.crateDefs = { pairs: CRATE_PAIRS, singles: CRATE_SINGLES };
   buildBlockers();
+  buildTerrainSupports();
 }
 
 // Tight physical footprints for obstacles. The navigation grid still treats every obstacle tile as blocked
@@ -309,15 +310,35 @@ function physicalBlockedAt(x, z, r = 0.06, y = 0) {
 }
 
 // Highest obstacle top under a point (0 on open floor; WALL_H inside a wall tile) — lets grenades land on crate tops.
+const terrainRises = [];
+function buildTerrainSupports() {
+  terrainRises.length=0;
+  for(const def of TERRAIN_RISES) {
+    const minX=tileEdgeX(def.c0),maxX=tileEdgeX(def.c1+1),minZ=tileEdgeZ(def.r0),maxZ=tileEdgeZ(def.r1+1);
+    const rise=def.rise,k=rise/def.slopeRun,scale=Math.hypot(1,k);
+    const planes=[[0,1,0,rise],[0,-1,0,0],[-k/scale,1/scale,0,0],[k/scale,1/scale,0,k*(maxX-minX)/scale],
+      [0,1/scale,-k/scale,0],[0,1/scale,k/scale,k*(maxZ-minZ)/scale]];
+    terrainRises.push({...def,minX,maxX,minZ,maxZ,minY:0,maxY:rise,kind:'frustum',x:minX,z:minZ,planes,mat:'stone',isTerrain:true});
+  }
+}
+function terrainHeightAt(x,z) {
+  let best=0;
+  for(const t of terrainRises) {
+    const inset=Math.min(x-t.minX,t.maxX-x,z-t.minZ,t.maxZ-z);
+    if(inset>0)best=Math.max(best,Math.min(t.rise,t.rise*inset/t.slopeRun));
+  }
+  return best;
+}
+
 function groundHeightAt(x, z) {
   const cc = Math.floor(x / TILE + HALF_W), rr = Math.floor(z / TILE + HALF_H);
   if (tileAt(cc, rr) === 0) return wallTopAt(cc, rr);
   const grid = staticWorld.blockerGrid;
-  if (!grid) return 0;
+  if (!grid) return terrainHeightAt(x,z);
   const list = grid[rr * GW + cc];
-  if (!list) return 0;
+  if (!list) return terrainHeightAt(x,z);
   const blockers = staticWorld.blockers;
-  let h = 0;
+  let h = terrainHeightAt(x,z);
   for (let k = 0; k < list.length; k++) {
     const b = blockers[list[k]];
     if (!pointInBlocker(b, x, z, 0.02)) continue;
@@ -342,6 +363,12 @@ function moveEntity(pos, dx, dz, radius) {
       if (!circleBlocked(pos.x, nz, radius)) pos.z = nz; else hit = true;
     }
   }
+  return hit;
+}
+
+function moveGroundedEntity(pos,dx,dz,radius) {
+  const hit=moveEntity(pos,dx,dz,radius);
+  pos.y=terrainHeightAt(pos.x,pos.z);
   return hit;
 }
 
@@ -633,7 +660,7 @@ function rayWorld(origin, dir, maxDist = 240, radius = 0) {
     if (radius) {
       if ((hit.t<1e-6 && hit.enteredAt < -1e-5) || hit.normal.x*dir.x+hit.normal.y*dir.y+hit.normal.z*dir.z >= 0) continue;
     } else if (hit.t<=.01) continue;
-    best={t:hit.t,tmax:hit.tmax ?? hit.t,normal:hit.normal,pen:s.pen||0,penCost:s.penCost||.8,isGround:false,solid:s};
+    best={t:hit.t,tmax:hit.tmax ?? hit.t,normal:hit.normal,pen:s.pen||0,penCost:s.penCost||.8,isGround:!!s.isTerrain,solid:s};
   }
   if (!best) return null;
   best.point = origin.clone().addScaledVector(dir, best.t);
@@ -1113,6 +1140,22 @@ function mergeStaticWorld(root) {
   }
 }
 
+function addWalkableTerrain(solids) {
+  const mat=new THREE.MeshStandardMaterial({map:TEX.floor,color:0x9eb1a4,roughness:.96,polygonOffset:true,polygonOffsetFactor:-1});
+  for(const t of terrainRises) {
+    const {minX:x,maxX:X,minZ:z,maxZ:Z,rise:h,slopeRun:r}=t;
+    const points=[[x,0,z],[X,0,z],[X,0,Z],[x,0,Z],[x+r,h,z+r],[X-r,h,z+r],[X-r,h,Z-r],[x+r,h,Z-r]];
+    const indices=[4,7,6,4,6,5,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(points.flatMap(([x,,z])=>[x/2,z/2]),2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo,mat);
+    mesh.name=t.id;mesh.receiveShadow=true;mesh.castShadow=true;
+    worldGroup.add(mesh);solids.push(t);
+  }
+}
+
 function buildWorld() {
   worldGroup = new THREE.Group();
   scene.add(worldGroup);
@@ -1135,6 +1178,7 @@ function buildWorld() {
   floor.rotation.x = -Math.PI / 2; floor.position.y = 0.0; floor.receiveShadow = true;
   worldGroup.add(floor);
   addMapFinish();
+  addWalkableTerrain(solids);
 
   // boundary walls (merged by material for performance)
   const grid = staticWorld.grid;

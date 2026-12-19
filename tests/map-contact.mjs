@@ -21,7 +21,7 @@ const rendered=[];
 function addBox(parent,mat,...dims){rendered.push(dims);return {};}
 `+js+`
 globalThis.a={rendered,staticWorld,addWorldBoxShape,addAwning,addWorldRoundShape,addWorldFrustumShape,buildBlockerGrid,addWallChunk,addCratePair,addCrateSingle,
-rayWorld,physicalBlockedAt,CRATE_PAIRS,CRATE_SINGLES,tileCenter};
+rayWorld,physicalBlockedAt,terrainHeightAt,moveGroundedEntity,buildGrid,terrainRises,CRATE_PAIRS,CRATE_SINGLES,tileCenter};
 `,ctx);
 const a=ctx.a,solids=a.staticWorld.solids,t=(x,y,z)=>new V(x,y,z);
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6, `expected ${expected}, got ${actual}`);
@@ -101,4 +101,29 @@ assert.equal(a.rayWorld(t(-2,1.62,0),t(1,0,0),4,.08),null,'walk-height cast rema
 assert.equal(a.rayWorld(t(.65,6,0),t(0,-1,0),3,.08),null,'canopy does not create air collision beyond its lip');
 assert.ok(a.physicalBlockedAt(0,0,.08,4.35));
 assert.ok(!a.physicalBlockedAt(0,0,.08,4.10));
+
+a.buildGrid();
+const terrain=a.terrainRises[0], tx=(terrain.minX+terrain.maxX)/2,tz=(terrain.minZ+terrain.maxZ)/2;
+const sceneSolids=a.staticWorld.solids;
+sceneSolids.push(terrain);a.staticWorld.hitGrid=a.buildBlockerGrid(sceneSolids);
+close(a.terrainHeightAt(tx,tz),.66);
+close(a.terrainHeightAt(terrain.minX+.75,tz),.33);
+close(a.terrainHeightAt(terrain.minX-.01,tz),0);
+const actor=t(terrain.minX-.4,0,tz);let peak=0,last=0;
+for(let j=0;j<89;j++){
+  a.moveGroundedEntity(actor,.1,0,.36);
+  peak=Math.max(peak,actor.y);
+  assert.ok(Math.abs(actor.y-last)<=.045,'walkable slope has no vertical snap');
+  last=actor.y;
+}
+close(peak,.66);close(actor.y,0);
+const atop=a.rayWorld(t(tx,3,tz),t(0,-1,0),4);
+assert.ok(atop?.isGround && atop.solid===terrain);
+close(atop.point.y,.66);
+const slopePoint=terrain.minX+.75;
+const angled=a.rayWorld(t(slopePoint,2,tz),t(0,-1,0),3,.075);
+assert.ok(angled?.isGround && angled.normal.x<-.3 && angled.normal.y>.9);
+close(angled.point.y,.33+.075*Math.hypot(1,.66/1.5));
+assert.equal(a.rayWorld(t(terrain.minX-1,1.62,tz),t(1,0,0),9),null,'elevated tile does not intercept eye-level fire');
+console.log('Walkable terrain: 0.66m crest, continuous ascent/descent, exact slope/crest hits and round cast normals.');
 console.log('Visible crate parts, rounded throwable contacts, rotated cover normals, ground sweep, and round props passed.');
