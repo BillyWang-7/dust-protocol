@@ -13,6 +13,7 @@ const GAME_KEY_ACTIONS = [
   { id: 'buy', label: '军火库', group: '动作', logical: 'KeyB', defaults: ['KeyB'] },
   { id: 'drop', label: '丢下装备', group: '动作', logical: 'KeyG', defaults: ['KeyG'] },
   { id: 'cycle', label: '切换拾取物', group: '动作', logical: 'KeyX', defaults: ['KeyX'] },
+  { id: 'spot', label: '报告目击敌情', group: '动作', logical: 'KeyZ', defaults: ['KeyZ'] },
   { id: 'spectate', label: '切换观战视角', group: '动作', logical: 'KeyV', defaults: ['KeyV'] }
 ];
 const keyActionsById = new Map(GAME_KEY_ACTIONS.map(a => [a.id, a]));
@@ -39,6 +40,11 @@ function readGameBindings() {
   for (const action of GAME_KEY_ACTIONS) {
     const code = saved[action.id];
     if (typeof code === 'string' && allowedBindingCode.test(code)) safe[action.id] = code;
+  }
+  // New default must not reset any older custom keyboard layout.
+  if(!safe.spot&&Object.values(safe).includes('KeyZ')){
+    const used=new Set(GAME_KEY_ACTIONS.filter(a=>a.id!=='spot').flatMap(a=>safe[a.id]?[safe[a.id]]:a.defaults));
+    safe.spot=['KeyH','KeyJ','KeyN',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>'Key'+c)].find(code=>!used.has(code));
   }
   const index = makeBindingIndex(safe);
   customGameBindings = index ? safe : Object.create(null);

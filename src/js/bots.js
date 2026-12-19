@@ -315,7 +315,9 @@ function issueOrders() {
   G.nextAttackSupport = 0;
   G.nextBotIntel = 0;
   G.nextCTPlanCheck = 0;
-  for (const b of bots) { b.teamIntel = null; b.supportOrder = null; }
+  G.botUtility = null;
+  G.nextHumanBotContact = 0;
+  for (const b of bots) { b.teamIntel = null; b.supportOrder = null; b.utilityCover = null; b.nextPanicUtility=0; }
 }
 
 function hearBotSound(bot, point, radius, kind) {
@@ -370,15 +372,42 @@ function publishBotContact(observer, target, distance) {
   const observerNearby = previous && observer === previous.observer &&
     G.time-previous.seenAt < .22 && Math.hypot(previous.x-target.pos.x,previous.z-target.pos.z)<1.2;
   if (observerNearby) return;
-  const eye = new THREE.Vector3(observer.pos.x, observer.pos.y + 1.62 - (observer.crouchK || 0) * .44, observer.pos.z);
+  const eye = new THREE.Vector3(observer.pos.x, observer.pos.y + (observer.isPlayer ? (observer.eye || 1.62) : 1.62-(observer.crouchK || 0)*.44), observer.pos.z);
   const dx = target.pos.x-eye.x, dy = target.pos.y+1.15-eye.y, dz = target.pos.z-eye.z;
   const d = Math.hypot(dx,dy,dz);
   if (d > .06 && rayWorld(eye,new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) return;
   const packet = Object.freeze({x:target.pos.x, y:target.pos.y, z:target.pos.z,
     seenAt:G.time, expires:G.time+2.1, observer, key,
     fromX:observer.pos.x, fromZ:observer.pos.z,
-    carries:observer.team===CT && distance<=24 && bomb?.state==='carried' && bomb.carrier===target});
+    carries:observer.team===CT && distance<=24 && bomb?.state==='carried' && bomb.carrier===target,
+    site:plantSiteAt(target.pos.x,target.pos.z)});
   board[key]=packet;
+  return packet;
+}
+
+// Manual contact uses the player's eyes, never spectator camera, allied radar or opponent state.
+function reportHumanBotContact() {
+  if (!player?.alive || G.cpuOnly || G.state!=='playing' || G.paused || G.buyOpen ||
+      (G.phase!=='live' && G.phase!=='planted') || G.flashTimer>.2 || G.time<(G.nextHumanBotContact||0)) return null;
+  const yaw=player.yaw||0, pitch=player.pitch||0, cp=Math.cos(pitch);
+  const fx=-Math.sin(yaw)*cp, fy=Math.sin(pitch), fz=-Math.cos(yaw)*cp;
+  const fromY=player.pos.y+(player.eye||1.62);
+  let best=null,score=-Infinity;
+  for (const b of bots) {
+    if (!b.alive || b.team===player.team || !botSeenBy(b,player)) continue;
+    const dx=b.pos.x-player.pos.x, dy=b.pos.y+1.15-fromY, dz=b.pos.z-player.pos.z;
+    const d=Math.hypot(dx,dy,dz);
+    if (d<.08 || d>42) continue;
+    const dot=(dx*fx+dy*fy+dz*fz)/d;
+    if (dot<.90 || rayWorld(new THREE.Vector3(player.pos.x,fromY,player.pos.z),
+          new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) continue;
+    const rank=dot-d*.0012;
+    if (rank>score) { score=rank;best={b,d}; }
+  }
+  if (!best) return null;
+  const p=publishBotContact(player,best.b,best.d);
+  if (p) G.nextHumanBotContact=G.time+3.1;
+  return p||null;
 }
 
 function dispatchBotIntel() {
@@ -601,6 +630,119 @@ function botLobPlan(origin, tx, tz, fuse) {
   return best;
 }
 
+// Collect short-lived bids before selecting a single announced throw per side.
+// Utility locations never follow an opponent after the proposal.
+const BOT_UTILITY_TYPES=Object.freeze({
+  smoke:{radius:4.2,repeat:3.5,fuse:1.6,safe:1.4},
+  flash:{radius:5,repeat:2.55,fuse:1.45,safe:4.8},
+  he:{radius:5.5,repeat:2.3,fuse:1.7,safe:6.5},
+  molotov:{radius:4.8,repeat:3.3,fuse:1.3,safe:4.5}
+});
+const BOT_UTILITY_PRIORITY=Object.freeze({personal:9,retake:8,deny:7,entry:6,postPlant:5,contact:3});
+function botUtilityBoard(team) {
+  if (!G.botUtility) G.botUtility=Object.create(null);
+  return G.botUtility[team] ||= {bids:[],reservation:null,committed:[],batchAt:0,nextThrowAt:0};
+}
+function botUtilityClash(board,order) {
+  const {type,point}=order, spec=BOT_UTILITY_TYPES[type];
+  const near=(o,r)=>Math.hypot(o.x-point.x,o.z-point.z)<r;
+  if (board.committed.some(x=>x.type===type&&x.until>G.time&&near(x,spec.radius))) return true;
+  if ((type==='smoke'||type==='molotov')&&smokeCovers(point.x,point.z,type==='smoke'?2.6:2.2)) return true;
+  if (type==='molotov'&&typeof fireAt==='function'&&fireAt(point.x,point.z)) return true;
+  if (order.reason!=='personal'&&(type==='smoke'||type==='molotov')&&
+      board.committed.some(x=>x.type===(type==='smoke'?'molotov':'smoke')&&x.flightUntil>G.time&&near(x,3.8))) return true;
+  return false;
+}
+function botUtilityEligible(order) {
+  const {bot,type,point,reason}=order;
+  if (G.phase!==order.phase || !bot.alive || bot.planting || bot.defusing ||
+      ['plant','defuse','pickup','loot'].includes(bot.state) || G.time<(bot.flashUntil||0) ||
+      bot.throwT>0 || G.time<(bot.nadeCooldown||0) || !(bot.nades?.[type]>0) || G.time>order.expires ||
+      Math.hypot(bot.pos.x-order.fromX,bot.pos.z-order.fromZ)>4.1) return false;
+  const dist=Math.hypot(bot.pos.x-point.x,bot.pos.z-point.z);
+  if (dist<2.6||dist>28) return false;
+  if (reason==='entry'&&(G.phase!=='live'||bot.planUtilityUsed||bot.routeSite!==order.site||
+                         bot.target?.alive&&!bot.target.isMemory)) return false;
+  if ((reason==='deny'||reason==='retake'||reason==='postPlant') &&
+      (bomb?.state!=='planted'||Math.hypot(bomb.pos.x-point.x,bomb.pos.z-point.z)>2)) return false;
+  if (reason==='retake'&&(!bot.retakeDefuser||bomb.timer<(bot.defuseKit?5.3:10.3))) return false;
+  if (reason==='contact' && bot.target?.alive && !bot.target.isMemory &&
+      Math.hypot(bot.target.pos.x-point.x,bot.target.pos.z-point.z)>5.5) return false;
+  const safe=BOT_UTILITY_TYPES[type].safe;
+  return reason==='personal'||![player,...bots].some(a=>a && a!==bot && a.alive && a.team===bot.team &&
+        Math.hypot(a.pos.x-point.x,a.pos.z-point.z)<safe);
+}
+function commitBotUtility(board,order) {
+  const {bot,type,point,t,err,onThrown}=order;
+  if (!botUtilityEligible(order)||botUtilityClash(board,order)||!botThrowSetup(bot,type,point,t,err)) return false;
+  const spec=BOT_UTILITY_TYPES[type];
+  board.committed.push({type,x:point.x,z:point.z,until:G.time+spec.repeat,flightUntil:G.time+spec.fuse,at:G.time,speaker:bot.name});
+  board.nextThrowAt=Math.max(board.nextThrowAt,G.time+.48);
+  order.didThrow=true;
+  order.releaseAt=G.time+spec.fuse+(type==='smoke'?.2:.06);
+  if (onThrown) onThrown();
+  return true;
+}
+function requestBotUtility(bot,type,aim,t,err,reason='contact',onThrown,sourceExpires=Infinity) {
+  if ((G.phase!=='live'&&G.phase!=='planted') || !Object.hasOwn(BOT_UTILITY_TYPES,type) ||
+      !Number.isFinite(aim?.x) || !Number.isFinite(aim?.z)) return false;
+  const board=botUtilityBoard(bot.team);
+  const order={bot,type,point:Object.freeze({x:aim.x,y:aim.y||0,z:aim.z}),t,err,reason,onThrown,
+    phase:G.phase,expires:Math.min(G.time+2.25,sourceExpires),fromX:bot.pos.x,fromZ:bot.pos.z,site:bot.routeSite,didThrow:false,cancelled:false,releaseAt:0};
+  if (!botUtilityEligible(order)||botUtilityClash(board,order)) return false;
+  // The immediate escape smoke may skip the team's reservation, but not duplicate an existing cloud.
+  if (reason==='personal') return commitBotUtility(board,order);
+  if (reason==='retake' && board.reservation && board.reservation.reason!=='retake') {
+    board.reservation.cancelled=true;
+    board.reservation=null;
+  }
+  if (board.reservation?.bot===bot || board.bids.some(x=>x.bot===bot)) return false;
+  if (!board.bids.length) board.batchAt=G.time+.16;
+  board.bids.push(order);
+  return true;
+}
+function updateBotUtility() {
+  if (!G.botUtility || (G.phase!=='live'&&G.phase!=='planted')) return;
+  for (const team of [CT,TT]) {
+    const board=G.botUtility[team];
+    if (!board || (!board.reservation&&!board.bids.length&&!board.committed.length)) continue;
+    if (board.committed.length) board.committed=board.committed.filter(x=>x.until>G.time);
+    if (board.bids.length) board.bids=board.bids.filter(x=>botUtilityEligible(x)&&!botUtilityClash(board,x));
+    const reserved=board.reservation;
+    if (reserved) {
+      if (!botUtilityEligible(reserved)||botUtilityClash(board,reserved)) {
+        reserved.cancelled=true;
+        board.reservation=null;
+      } else if (G.time>=reserved.launchAt && (reserved.reason==='retake'||G.time>=board.nextThrowAt)) {
+        board.reservation=null;
+        if (!commitBotUtility(board,reserved)) reserved.cancelled=true;
+        else board.bids=board.bids.filter(x=>!botUtilityClash(board,x));
+      }
+    }
+    if (board.reservation||!board.bids.length||G.time<board.batchAt) continue;
+    const rank=o=>BOT_UTILITY_PRIORITY[o.reason]*10-Math.hypot(o.fromX-o.point.x,o.fromZ-o.point.z)*.20+
+      (o.bot.tacticalRole==='support'||o.bot.buyStyle==='utility'?1:0);
+    board.bids.sort((a,b)=>rank(b)-rank(a)||(a.bot.teamSlot||0)-(b.bot.teamSlot||0));
+    const order=board.bids[0];
+    if (G.time<board.nextThrowAt&&order.reason!=='retake') continue;
+    board.bids.shift();
+    order.launchAt=G.time+(order.reason==='retake'?.4:.68);
+    board.reservation=order;
+    if (order.reason==='entry'&&(order.type==='flash'||order.type==='smoke')) {
+      for (const ally of bots) {
+        if (ally===order.bot||!ally.alive||ally.team!==team||ally.routeSite!==order.site||
+            ally.tacticalLane!==order.bot.tacticalLane||ally.target||
+            Math.hypot(ally.pos.x-order.fromX,ally.pos.z-order.fromZ)>12) continue;
+        ally.utilityCover=order;
+      }
+    }
+    if (typeof TeamRadio!=='undefined') TeamRadio.event('utilityOrder',{
+      team,action:order.type,speaker:order.bot,
+      valid:()=>board.reservation===order&&botUtilityEligible(order)&&!botUtilityClash(board,order)
+    });
+  }
+}
+
 function botThrowSetup(bot, type, aim, t, err) {
   bot.nades[type]--;
   bot.nadeCooldown = rand(5.0, 10.0);
@@ -622,16 +764,30 @@ function botThrowSetup(bot, type, aim, t, err) {
 }
 
 function botConsiderGrenade(bot, target) {
-  if (!bot || !bot.nades) return false;
-  if (target && target.isMemory) return false;   // smoke-memory spray: bullets only, no grenades at a guess
+  if (!bot || !bot.nades || G.time<(bot.flashUntil||0)) return false;
+  if (target?.isMemory) return false; // smoke-memory spray is not a utility cue.
   if (G.time < (bot.nadeCooldown || 0)) return false;
   if (bot.throwT > 0 || bot.planting || bot.state === 'plant' || bot.state === 'defuse') return false;
-  if (G.time - (bot.lastNadeRoll || -10) < 1.2) return false;
-  bot.lastNadeRoll = G.time;
-  const n = bot.nades;
-  const hasHe = (n.he | 0) > 0, hasFlash = (n.flash | 0) > 0, hasSmoke = (n.smoke | 0) > 0, hasMolt = (n.molotov | 0) > 0;
-  if (!hasHe && !hasFlash && !hasSmoke && !hasMolt) { bot.nadeCooldown = 999; return false; }
-  const skill = botDifficulty().skill ?? 0.82;
+  if (target && (!target.alive || !botSeenBy(target,bot))) target=null;
+  const board=G.botUtility?.[bot.team];
+  const utilityPending=board?.reservation?.bot===bot || board?.bids.some(x=>x.bot===bot);
+  const n=bot.nades;
+  const hasHe=(n.he|0)>0,hasFlash=(n.flash|0)>0,hasSmoke=(n.smoke|0)>0,hasMolt=(n.molotov|0)>0;
+  const skill=botDifficulty().skill??.82;
+  // Urgent escape smoke is evaluated independently of the voluntary bid/roll clock.
+  if (hasSmoke && target && bot.health<=50 && G.time-(bot.lastHitT??-10)<1.7 &&
+      G.time>=(bot.nextPanicUtility||0)) {
+    const dd=Math.hypot(target.pos.x-bot.pos.x,target.pos.z-bot.pos.z);
+    if (dd>10&&dd<30) {
+      bot.nextPanicUtility=G.time+.8;
+      const x=bot.pos.x+(target.pos.x-bot.pos.x)*.42,z=bot.pos.z+(target.pos.z-bot.pos.z)*.42;
+      if (Math.random()<.45+.3*skill && requestBotUtility(bot,'smoke',{x,z,y:.12},clamp(dd*.42/13,.35,.95),.5,'personal',
+          ()=>{bot.retreatUntil=G.time+3;bot.retreatFrom={x:target.pos.x,z:target.pos.z};})) return true;
+    }
+  }
+  if ((utilityPending && !bot.retakeDefuser) || G.time-(bot.lastNadeRoll??-10)<1.2) return false;
+  bot.lastNadeRoll=G.time;
+  if (!hasHe&&!hasFlash&&!hasSmoke&&!hasMolt) {bot.nadeCooldown=999;return false;}
   const errScale = 1.55 - skill;
   const distTo = (x, z) => Math.hypot(x - bot.pos.x, z - bot.pos.z);
   const allyNear = (x, z, r) => {
@@ -654,8 +810,8 @@ function botConsiderGrenade(bot, target) {
     if (d > 5 && d < 19 && losClear(bot.pos.x,bot.pos.z,x,z,true) && !allyNear(x,z,hasSmoke ? 1.4 : 6)) {
       const type = hasSmoke && !smokeOver(x,z,2.6) ? 'smoke' : (hasFlash && !allyNear(x,z,6) ? 'flash' : '');
       if (type) {
-        bot.planUtilityUsed = true;
-        return botThrowSetup(bot,type,{x,z,y:0.13},clamp(d/13,0.45,1.25),0.32*errScale);
+        if (requestBotUtility(bot,type,{x,z,y:0.13},clamp(d/13,0.45,1.25),0.32*errScale,'entry',
+          ()=>{bot.planUtilityUsed=true;})) return true;
       }
     }
   }
@@ -665,12 +821,12 @@ function botConsiderGrenade(bot, target) {
     const db = distTo(bomb.pos.x, bomb.pos.z);
     if (bot.team === CT && bot.retakeDefuser && db > 3.0 && db < 19 && !smokeOver(bomb.pos.x, bomb.pos.z, 3.0)) {
       if (Math.random() < 0.55 + 0.35 * skill) {
-        return botThrowSetup(bot, 'smoke', { x: bomb.pos.x, z: bomb.pos.z, y: 0.12 }, clamp(db / 13, 0.45, 1.25), clamp(db * 0.05, 0.3, 1.1) * errScale);
+        if (requestBotUtility(bot,'smoke',{x:bomb.pos.x,z:bomb.pos.z,y:.12},clamp(db/13,.45,1.25),clamp(db*.05,.3,1.1)*errScale,'retake')) return true;
       }
     }
     if (bot.team === TT && bot.postPlant && !bot.target && db > 3.2 && db < 15 && !smokeOver(bomb.pos.x, bomb.pos.z, 3.0)) {
       if (Math.random() < 0.28 + 0.2 * skill) {
-        return botThrowSetup(bot, 'smoke', { x: bomb.pos.x, z: bomb.pos.z, y: 0.12 }, clamp(db / 13, 0.45, 1.2), clamp(db * 0.06, 0.3, 0.9) * errScale);
+        if (requestBotUtility(bot,'smoke',{x:bomb.pos.x,z:bomb.pos.z,y:.12},clamp(db/13,.45,1.2),clamp(db*.06,.3,.9)*errScale,'postPlant')) return true;
       }
     }
   }
@@ -681,7 +837,7 @@ function botConsiderGrenade(bot, target) {
     const dd = distTo(bomb.pos.x, bomb.pos.z);
     if (heardDefuse && dd > 7.5 && dd < 27 && !allyNear(bomb.pos.x, bomb.pos.z, 6.5) &&
       Math.random() < 0.45 + 0.35 * skill) {
-      return botThrowSetup(bot, 'he', { x: bomb.pos.x, z: bomb.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
+      if (requestBotUtility(bot,'he',{x:bomb.pos.x,z:bomb.pos.z,y:.16},clamp(dd/12.5,.5,1.55),clamp(dd*.045,.3,1)*errScale,'deny')) return true;
     }
   }
 
@@ -694,39 +850,33 @@ function botConsiderGrenade(bot, target) {
     const fresh = bomb.timer > BOMB_TIMER - 9 && !burning;
     if (dd > 6.5 && dd < 24 && !allyNear(tx, tz, 5.0) && (heardDefuse || fresh) &&
       Math.random() < (heardDefuse ? 0.7 : 0.3)) {
-      return botThrowSetup(bot, 'molotov', { x: tx, z: tz, y: 0.1 }, clamp(dd / 13, 0.45, 1.1), clamp(dd * 0.04, 0.25, 0.9) * errScale);
+      if (requestBotUtility(bot,'molotov',{x:tx,z:tz,y:.1},clamp(dd/13,.45,1.1),clamp(dd*.04,.25,.9)*errScale,'deny')) return true;
     }
   }
 
-  // 3) SMOKE — hurt and under fire: drop smoke between us and the shooter, then fall back
-  if (hasSmoke && target && target.alive) {
-    const dd = distTo(target.pos.x, target.pos.z);
-    const hurt = bot.health <= 50 && (G.time - (bot.lastHitT || -10) < 1.7);
-    if (dd > 10 && dd < 30 && hurt && Math.random() < 0.45 + 0.3 * skill) {
-      const mx = bot.pos.x + (target.pos.x - bot.pos.x) * 0.42, mz = bot.pos.z + (target.pos.z - bot.pos.z) * 0.42;
-      bot.retreatUntil = G.time + 3.0; bot.retreatFrom = { x: target.pos.x, z: target.pos.z };
-      return botThrowSetup(bot, 'smoke', { x: mx, z: mz, y: 0.12 }, clamp(dd * 0.42 / 13, 0.35, 0.95), 0.5);
-    }
-
-  }
+  if (utilityPending) return false;
 
   // 4) FLASH — blind an angle before pushing: visible target, or a called-out / last-known enemy when attacking or retaking
   if (hasFlash) {
-    let fx = 0, fz = 0, fd = 0, push = false;
+    let fx=0,fz=0,fd=0,push=false,sourceExpires=Infinity;
     if (target && target.alive) {
       fd = distTo(target.pos.x, target.pos.z);
       if (fd >= 9 && fd <= 26) { fx = target.pos.x; fz = target.pos.z; push = true; }
-    } else if (G.time < (bot.alertT || 0) && bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 3.5) {
-      fd = distTo(bot.lastSeenPos.x, bot.lastSeenPos.z);
+    } else {
+      const own=G.time<(bot.alertT||0)&&G.time-(bot.lastSeenT??-10)<3.5 ? bot.lastSeenPos : null;
+      const shared=bot.teamIntel?.expires>G.time&&bot.tacticalRole==='support'?bot.teamIntel:null;
+      const cue=own||shared;
+      fd=cue?distTo(cue.x,cue.z):0;
       if (fd >= 8 && fd <= 24) {
-        fx = bot.lastSeenPos.x; fz = bot.lastSeenPos.z;
+        fx=cue.x;fz=cue.z;
+        if (cue===shared) sourceExpires=shared.expires;
         push = bot.team === TT || !!bot.retakeDefuser || bot.state === 'retake_move';
       }
     }
-    if (fd > 0 && push && !allyNear(fx,fz,4.8) && Math.random() < 0.26 + 0.18 * skill) {
+    if (fd >= 8 && push && !allyNear(fx,fz,4.8) && Math.random() < 0.26 + 0.18 * skill) {
       const err = clamp(fd * 0.05, 0.35, 1.4) * errScale;
-      bot.pushUntil = G.time + 2.7; bot.pushTarget = { x: fx, z: fz };
-      return botThrowSetup(bot, 'flash', { x: fx, z: fz, y: 0.55 }, clamp(fd / 13, 0.5, 1.42), err);
+      if (requestBotUtility(bot,'flash',{x:fx,z:fz,y:.55},clamp(fd/13,.5,1.42),err,'contact',
+        ()=>{bot.pushUntil=G.time+2.7;bot.pushTarget={x:fx,z:fz};},sourceExpires)) return true;
     }
   }
 
@@ -741,7 +891,7 @@ function botConsiderGrenade(bot, target) {
       if (ad >= 10 && ad <= 26) { ax = bot.lastSeenPos.x; az = bot.lastSeenPos.z; } else ad = 0;
     }
     if (ad > 0 && !allyNear(ax, az, 6.5) && Math.random() < 0.3 + 0.2 * skill) {
-      return botThrowSetup(bot, 'he', { x: ax, z: az, y: 0.16 }, clamp(ad / 12.5, 0.5, 1.55), clamp(ad * 0.05, 0.35, 1.4) * errScale);
+      if (requestBotUtility(bot,'he',{x:ax,z:az,y:.16},clamp(ad/12.5,.5,1.55),clamp(ad*.05,.35,1.4)*errScale)) return true;
     }
   }
 
@@ -756,7 +906,7 @@ function botConsiderGrenade(bot, target) {
       if (md >= 10 && md <= 24) { mx = bot.lastSeenPos.x; mz = bot.lastSeenPos.z; } else md = 0;
     }
     if (md > 0 && !allyNear(mx, mz, 4.5) && Math.random() < 0.24 + 0.14 * skill) {
-      return botThrowSetup(bot, 'molotov', { x: mx, z: mz, y: 0.1 }, clamp(md / 13, 0.45, 1.1), clamp(md * 0.045, 0.3, 1.2) * errScale);
+      if (requestBotUtility(bot,'molotov',{x:mx,z:mz,y:.1},clamp(md/13,.45,1.1),clamp(md*.045,.3,1.2)*errScale)) return true;
     }
   }
   return false;
@@ -1293,6 +1443,15 @@ function botStateUpdate(bot, dt, def) {
   bot.walking = false;
   const movingState = bot.state === 'move' || bot.state === 'retake_move' || bot.state === 'pickup' || bot.state === 'loot';
   if (movingState) {
+    const cover=bot.utilityCover;
+    // Only the designated entry lane pauses, never retrieval, duels or other lanes.
+    if (cover && G.phase==='live' && !cover.cancelled && !bot.target &&
+        bot.state==='move' && bot.routeSite===cover.site &&
+        (!cover.didThrow ? G.time<=cover.launchAt+.1 : G.time<cover.releaseAt)) {
+      bot.moving=false; bot.speedNow=0;
+      return;
+    }
+    bot.utilityCover=null;
     // staggered entry: support players hold at the choke for a beat so the team arrives together
     const staging = bot.stageIndex >= 0 && bot.pathIdx > bot.stageIndex && G.time < bot.stageReleaseT;
     if (bot.state === 'move' && ((bot.waitUntil && G.time < bot.waitUntil) || staging)) {
@@ -1845,6 +2004,7 @@ function updateBots(dt) {
     }
     updateCTRotation();
     updateAttackSupport();
+    updateBotUtility();
     separateEntities();
   }
 }

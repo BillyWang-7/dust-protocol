@@ -6,6 +6,7 @@
  must(major.closest('.menu-mode-stack')&&watch.closest('.menu-mode-stack')&&!watch.classList.contains('btn-primary'),'secondary modes are discoverable without competing primary buttons');
  must(primary.getBoundingClientRect().height>=42&&major.getBoundingClientRect().height>=45,'launch action targets too small');
  must(menu.scrollWidth<=menu.clientWidth+3,'menu must not force horizontal scrolling');
+ if(innerWidth<=520){const rules=q('#menu .menu-desc');must(rules.scrollHeight<=rules.clientHeight+2,'full match rules remain readable in a narrow window');}
  must(!device.open&&q('#sensRange').getClientRects().length===0,'advanced device settings are collapsed');
  q('.menu-device summary').click();
  must(device.open&&q('#sensRange').getClientRects().length>0,'device disclosure expands keyboard/native controls');

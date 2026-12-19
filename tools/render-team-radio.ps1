@@ -37,6 +37,10 @@ $phrases=[ordered]@{
  timeLow=@('快没时间了，盯紧目标。',1); roundCTWin=@('Counter-Terrorists win.',-1); roundTWin=@('Terrorists win.',-1)
  reinforceA=@('我去支援A点。',0); reinforceB=@('我去支援B点。',0); support=@('我来掩护。',0); return=@('支援结束，我回原位。',0)
 }
+$phrases.Add("utilitySmoke",@("我先封烟。",0))
+$phrases.Add("utilityFlash",@("闪光准备，别探头。",0))
+$phrases.Add("utilityHE",@("手雷准备。",0))
+$phrases.Add("utilityMolotov",@("我先铺火。",0))
 $rate=16000
 $out=[System.Collections.Generic.List[string]]::new()
 $out.Add('// Generated offline from original Mandarin and English text with tools/render-team-radio.ps1.')

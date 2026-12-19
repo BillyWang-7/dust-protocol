@@ -114,3 +114,13 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
 @media(prefers-reduced-motion:reduce) {
   #hud .kf,#hud #banner,#hud .team-score.bump,#hud .bomb-dot,#hud .slot-chip.c4,#hud .ammo-nums.critical #ammoMag {animation:none!important}
 }
+/* Same-team utility intent and release, distinct from the voice caption. */
+#squadUtility {
+  position:absolute;z-index:24;left:var(--hud-edge);bottom:calc(var(--hud-floor) + 91px);
+  max-width:41vw;padding:5px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#dcefe7;background:var(--hud-shell);border:1px solid #4e716b;border-left:3px solid #8bc3af;
+  border-radius:3px;font:700 11px/1.4 var(--ui);letter-spacing:.02em;
+}
+#squadUtility.preparing{color:#ffe8c0;border-left-color:#e9ae63}
+@media(max-width:530px){#squadUtility{font-size:9px;max-width:48vw;padding:4px 6px}}
+#hud:has(#actionHint:not(.hidden)) #squadUtility{bottom:calc(var(--hud-floor) + 144px)}

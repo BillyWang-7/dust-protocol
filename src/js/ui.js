@@ -122,7 +122,7 @@ function teamObjective() {
 function initUI() {
   const ids = ['app', 'stage', 'hud', 'fxCanvas', 'dmgVignette', 'flashOverlay', 'scopeOverlay', 'radar', 'locLabel', 'roundBadge',
     'ctScore', 'tScore', 'ctPips', 'tPips', 'roundTimer', 'phaseLabel', 'bombStrip', 'bombStripText', 'bombStripTime', 'bombStripBar',
-    'killfeed', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
+    'killfeed', 'squadUtility', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
     'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'ammoReserveUnit', 'ammoMeter', 'nadeRow', 'slotRow', 'vitals',
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyLossBonus', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'sbPhase', 'scoreBody', 'roundLedger', 'roundLedgerCount',
@@ -786,6 +786,7 @@ function setStyle(el, key, prop, val) {
   else el.style[prop] = val;
 }
 
+const squadUtilityNames=Object.freeze({"smoke":"烟雾弹","flash":"闪光弹","he":"手雷","molotov":"燃烧瓶"});
 function updateHUD(force) {
   if (!player) return;
   if (G.state === 'menu') return;
@@ -813,6 +814,14 @@ function updateHUD(force) {
   setText(UI.phaseLabel, 'phaseLabel', pTxt);
   setClass(UI.timerPanel, 'timerPanel', 'live', phase === 'live');
   setClass(UI.timerPanel, 'timerPanel', 'alert', phase === 'planted');
+  const utilityBoard=G.state==='playing'&&player.alive&&!G.cpuOnly&&(phase==='live'||phase==='planted')?G.botUtility?.[player.team]:null;
+  const preparation=utilityBoard?.reservation;
+  const recent=utilityBoard?.committed.at(-1);
+  const announced=preparation ? preparation : recent&&G.time-recent.at<=1.25 ? recent : null;
+  setClass(UI.squadUtility,'squadUtility','hidden',!announced);
+  setClass(UI.squadUtility,'squadUtility','preparing',!!preparation);
+  if(announced)setText(UI.squadUtility,'squadUtilityText',
+    (preparation?"准备投掷":"已投出")+' · '+(announced.bot?.name||announced.speaker||'AI')+' · '+(squadUtilityNames[announced.type]||''));
   const showSpec = G.state === 'playing' && !player.alive;
   const freeSpec = showSpec && isFreeSpectator();
   const watching = showSpec && !freeSpec ? getSpectatedBot() : null;
@@ -1498,6 +1507,18 @@ function bindEvents() {
     else if (code === 'Digit7') switchSlot('molotov');
     else if (code === 'KeyG') dropCurrentWeapon();
     else if (code === 'KeyX') cyclePickupTarget();
+    else if (code === 'KeyZ' && !e.repeat && (G.phase==='live'||G.phase==='planted')) {
+      const onCooldown=G.time<(G.nextHumanBotContact||0);
+      const sight=reportHumanBotContact();
+      if(sight){
+        const tile=worldToTile(sight.x,sight.z);
+        TeamRadio.event('playerContact',{sight});
+        showToast("已向队友报点"+' · '+getZoneName(tile.c,tile.r),1.15);
+      }else if((G.lastSpotHint??-10)+1.5<=G.time||G.time<(G.lastSpotHint??-10)){
+        G.lastSpotHint=G.time;
+        showToast(onCooldown?"报点稍等":"没确认目标，未报点",.9);
+      }
+    }
   });
   document.addEventListener('keyup', (e) => {
     releaseGamePhysical(e.code);

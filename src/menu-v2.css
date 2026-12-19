@@ -44,6 +44,7 @@
 @media(max-width:820px){#menu .menu-main{grid-template-columns:minmax(0,1fr)}#menu .menu-right{display:none}#menu .menu-stats{width:100%}}
 @media(max-width:520px){
  #menu .menu-top-right{letter-spacing:0;gap:4px}
+ #menu .menu-desc{display:block;overflow:visible;max-height:none;-webkit-line-clamp:unset}
  #menu .menu-stats{display:none}
  #menu .menu-actions{grid-template-columns:1fr}
  #menu .menu-mode-stack{grid-template-columns:1fr 1fr;grid-template-rows:auto}

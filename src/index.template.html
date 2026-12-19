@@ -46,7 +46,7 @@
         <div class="team-score" id="ctScore">0</div>
       </div>
       <div class="timer-panel">
-        <div id="roundTimer">1:45</div>
+        <div id="roundTimer">—</div>
         <div id="phaseLabel">购买阶段</div>
       </div>
       <div class="team-panel t" id="tSide">
@@ -65,6 +65,7 @@
     </div>
 
     <div id="killfeed"></div>
+    <div id="squadUtility" class="squad-cue hidden" role="status" aria-live="polite"></div>
 
     <div id="banner" class="hidden">
       <div id="bannerEyebrow"></div>
@@ -138,7 +139,7 @@
         </div>
         <div class="buy-head-right">
           <div class="buy-money"><span>可用资金</span><b id="buyMoney">$800</b><small id="buyLossBonus" class="buy-loss-bonus"></small></div>
-          <div class="buy-timer"><span>准备时间</span><b id="buyTimer">0:12</b></div>
+          <div class="buy-timer"><span>准备时间</span><b id="buyTimer">—</b></div>
           <button id="btnCloseBuy" class="btn-ghost">完成购买 <kbd data-key-label="buy">B</kbd></button>
         </div>
       </div>
@@ -256,6 +257,7 @@
           <div><kbd data-key-label="buy">B</kbd><span>购买装备</span></div>
           <div><kbd data-key-label="interact">E</kbd><span>拆弹 / 安放 / 拾取</span></div>
           <div><kbd data-key-label="drop">G</kbd><span>丢枪</span><kbd data-key-label="cycle">X</kbd><span>切换拾取物</span></div>
+          <div><kbd data-key-label="spot">Z</kbd><span>报告看见的敌人</span></div>
           <div><kbd>1</kbd>–<kbd>7</kbd><span>切换武器 / 投掷物</span></div>
           <div><kbd data-key-label="walk">Shift</kbd><span>静步</span><kbd data-key-label="crouch">Ctrl</kbd><span>下蹲</span></div>
           <div><kbd data-key-label="jump">Space</kbd><span>跳跃</span><kbd>Tab</kbd><span>战绩</span><kbd>Esc</kbd><span>暂停</span></div>
@@ -432,7 +434,7 @@
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V__VERSION__</button> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩 · <kbd data-key-label="spot">Z</kbd> 报告看见的敌人<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V__VERSION__</button> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 

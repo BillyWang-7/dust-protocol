@@ -96,7 +96,7 @@
   fresh(); Object.assign(G,{half:2,round:29,ot:1,otHalf:2,otRoundInHalf:2,otScore:{CT:3,T:1},ctScore:11,tScore:9});d.endRound('CT','regression','elim');d.debug.simulate(6.08);
   must(G.state==='matchEnd'&&G.otScore.CT===4,'four overtime rounds win the match');
   fresh();
-  must(G.buyDuration===20 && d.lossBonus('CT')===1900,'tournament freeze and pistol loss bonus');
+  must(G.buyDuration===10 && d.lossBonus('CT')===1900,'ten-second offline freeze preserves the pistol loss bonus');
   const regular=d.player.money;
   d.endRound('T','regression','elim');
   must(d.player.money===regular+1900 && d.lossBonus('CT')===2400 && d.lossBonus('T')===1400 &&

@@ -7,17 +7,18 @@ const TeamRadio = (() => {
     timeLow:'快没时间了，盯紧目标。',roundCTWin:'反恐精英获胜。',roundTWin:'恐怖分子获胜。',
     reinforceA:'我去支援A点。',
     reinforceB:'我去支援B点。',
+    utilitySmoke:'我先封烟。',utilityFlash:'闪光准备，别探头。',utilityHE:'手雷准备。',utilityMolotov:'我先铺火。',
     support:'我来掩护。',
     return:'支援结束，我回原位。'
   });
-  let queued=[], last=Object.create(null), nextScan=0, availableAt=0, order=0, stamp='';
+  let queued=[], last=Object.create(null), nextScan=0, availableAt=0, currentPriority=0, order=0, stamp='';
   const playing=()=>!!player && G.state==='playing' && !G.paused;
   const enabled=()=>playing() && !G.cpuOnly;
   const active=()=>G.phase==='live'||G.phase==='planted';
   const name=b=>b?.name || '队伍电台';
   const siteFor=b=>plantSiteAt(b.pos.x,b.pos.z);
   function reset(){
-    queued=[];last=Object.create(null);nextScan=0;availableAt=0;order=0;stamp='';
+    queued=[];last=Object.create(null);nextScan=0;availableAt=0;currentPriority=0;order=0;stamp='';
     if(typeof clearTeamRadio==='function')clearTeamRadio();
   }
   function checkRound(){
@@ -36,7 +37,7 @@ const TeamRadio = (() => {
     if(!queued.length||G.time<availableAt)return;
     const x=queued.shift();
     last[x.key]=G.time+x.cooldown;
-    availableAt=G.time+2.75;
+    availableAt=G.time+2.75;currentPriority=x.priority;
     if(typeof presentTeamRadio==='function')presentTeamRadio({
       kind:x.kind,text:lines[x.kind],speaker:x.speaker,priority:x.priority,duration:2.7
     });
@@ -51,6 +52,22 @@ const TeamRadio = (() => {
       enqueue(known?'plant'+data.site:'bombPlanted',{
         key:'plant',priority:4,ttl:4.0,allow:()=>G.phase==='planted'
       });
+      flush();
+    }else if(kind==='playerContact'&&active()){
+      const sight=data.sight;
+      if(!player.alive||!sight||!(sight.expires>G.time))return;
+      const report=sight.site==='A'||sight.site==='B'?'contact'+sight.site:'contact';
+      enqueue(report,{key:'local-spot',speaker:{name:player.displayName||'你'},priority:2,ttl:1.3,cooldown:3,
+        valid:()=>player.alive&&sight.expires>G.time});
+      flush();
+    }else if(kind==='utilityOrder'&&active()){
+      const {team,action,speaker,valid}=data;
+      const cue={smoke:'utilitySmoke',flash:'utilityFlash',he:'utilityHE',molotov:'utilityMolotov'}[action];
+      if(!cue||team!==player.team||!speaker||!allyReady(speaker)||typeof valid!=='function'||!valid())return;
+      if(!enqueue(cue,{key:'utility-order',speaker,priority:3.15,cooldown:3.3,ttl:1,
+        valid:()=>allyReady(speaker)&&valid()}))return;
+      // A short pending warning can interrupt ordinary chatter, never the objective or result.
+      if(currentPriority<3)availableAt=G.time;
       flush();
     }else if(kind==='aiOrder'&&active()){
       // Speech mirrors an accepted same-team action. It never supplies AI knowledge.

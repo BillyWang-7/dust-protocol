@@ -5,8 +5,8 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ctx=vm.createContext({atob,assert,G:{volume:.7},setTimeout:()=>1,clearTimeout(){},console});
 vm.runInContext(read('src/js/team-radio-audio.js')+'\n'+read('src/js/audio.js')+`
   const clips=Object.keys(TEAM_RADIO_CLIPS);
-  assert.equal(clips.length,16,'every event has one bundled original Mandarin clip');
-  for(const order of ['reinforceA','reinforceB','support','return','roundCTWin','roundTWin']) assert.ok(clips.includes(order),order+' tactical report is voiced offline');
+  assert.equal(clips.length,20,'every event has one bundled original Mandarin clip');
+  for(const order of ['reinforceA','reinforceB','support','return','roundCTWin','roundTWin','utilitySmoke','utilityFlash','utilityHE','utilityMolotov']) assert.ok(clips.includes(order),order+' tactical report is voiced offline');
   const sources=[],filters=[];
   const fakeNode=()=>({connect(){},disconnect(){},frequency:{},gain:{},Q:{}});
   const fake={
@@ -38,6 +38,6 @@ vm.runInContext(read('src/js/team-radio-audio.js')+'\n'+read('src/js/audio.js')+
   assert.equal(sources[1].stopped,true,'turning voice off stops current clip');
   assert.equal(radioVoice('roundTWin'),0,'voice toggle prevents scheduling');
   clearTeamRadio();
-  console.log('Radio clips: 16 local Mandarin tactical and English result cues, verified PCM bounds and timing, priority, mute, and cleanup.');
+  console.log('Radio clips: 20 local Mandarin tactical and English result cues, verified PCM bounds and timing, priority, mute, and cleanup.');
 `,ctx);
 
