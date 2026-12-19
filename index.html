@@ -909,6 +909,99 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .major-result-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;padding:4px 7px;background:#0b1b21;border-radius:3px;}
 .major-result-row span{text-align:right;color:#b5c6ce;}
 
+/* Offline Major tournament centre */
+#majorPanel .major-shell{width:min(1060px,100%);border-top-color:#e4b66f;background:radial-gradient(ellipse at 100% 0%,#474631 0%,transparent 52%),linear-gradient(155deg,#15292d,#0f2027);}
+#majorPanel .major-mast{position:relative;isolation:isolate;padding-bottom:20px;}
+#majorPanel .major-mast::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,#e4b66f,#e4b66f00 70%);}
+#majorPanel .major-mast h2{max-width:680px;font-weight:900;letter-spacing:-.035em;}
+.hub-toolbar,.hub-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.hub-toolbar input{min-width:180px;box-sizing:border-box;color:#eef9f5;background:#0d2027;border:1px solid #547073;border-radius:6px;padding:7px 9px;font:inherit;font-size:12px;}
+.hub-inline-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 7px;}
+.hub-tab{background:#182d33;border:1px solid #547073;border-radius:5px;color:#dbebea;font-size:11px;min-height:29px;padding:4px 9px;cursor:pointer;}
+.hub-tab[aria-pressed=true]{color:#1b1b14;background:#edc281;border-color:#edc281;font-weight:750;}
+.hub-club-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;max-height:325px;overflow:auto;padding:3px;}
+.hub-club-card,.hub-person{min-width:0;border:1px solid #486468;border-radius:6px;cursor:pointer;color:#eaf7f4;background:#152b32;}
+.hub-club-card{display:grid;gap:4px;justify-items:center;align-content:start;padding:8px 4px;min-height:80px;text-align:center;}
+.hub-club-card:hover,.hub-person:hover{border-color:#d2a465;background:#203c41;}
+.hub-club-card[aria-pressed=true],.hub-person[aria-pressed=true]{background:#414437;border-color:#f1bd76;box-shadow:inset 0 -2px #f1bd76;}
+.hub-club-card b{font-size:11px;line-height:1.1;overflow-wrap:anywhere;}
+.hub-club-card small,.hub-person span,.hub-roster-head span,.hub-subnote{font-size:10px;color:#b7d1d0;}
+.hub-crest{display:grid;place-items:center;flex-shrink:0;width:28px;height:28px;font:700 10px var(--mono);color:#f3c685;}
+.hub-crest img{width:100%;height:100%;object-fit:contain;}
+.hub-roster-head{margin:10px 0 4px;}
+.hub-roster-head h4,.hub-match-round h4{margin:0;font-size:12px;}
+.hub-people-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:11px;}
+.hub-person{text-align:left;display:grid;gap:4px;min-height:66px;padding:7px;}
+.hub-person b,.hub-person span{overflow-wrap:anywhere;}
+.hub-person small{color:#fbd18e;font-size:9px;}
+.hub-competition{margin-top:13px;border-top:1px solid #426066;padding-top:10px;}
+.hub-major-tabs{margin-bottom:10px;}
+.hub-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.hub-rule,.hub-fixture,.hub-match-round{background:#132930;border:1px solid #486468;border-radius:7px;padding:9px;}
+.hub-rule h4{margin:0 0 4px;font-size:12px;color:#ffdfa8;}
+.hub-rule p,.hub-fixture p{margin:0;font-size:11px;line-height:1.55;color:#cce0dd;}
+.hub-fixture{margin-bottom:9px;border-color:#8f7448;}
+.hub-fixture-label{font:700 10px var(--mono);color:#e9b871;letter-spacing:.12em;}
+.hub-fixture-line,.hub-match{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:7px;margin:6px 0;}
+.hub-fixture-line > strong{font:900 clamp(18px,4vw,33px) var(--mono);color:#ffe1aa;}
+.hub-fixture-line .hub-crest{width:39px;height:39px;}
+.hub-team-line{min-width:0;display:flex;align-items:center;gap:5px;line-height:1.2;}
+.hub-team-line b{overflow-wrap:anywhere;}
+.hub-fixture-line>.hub-team-line:last-child,.hub-match>.hub-team-line:last-child{flex-direction:row-reverse;text-align:right;}
+.hub-match-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:7px;}
+.hub-match{border-top:1px solid #31505a;padding-top:5px;margin:5px 0;font-size:11px;}
+.hub-match .hub-crest,.hub-standings .hub-crest{width:20px;height:20px;}
+.hub-result{display:grid;justify-items:center;white-space:nowrap;color:#f6ca83;font-family:var(--mono);}
+.hub-result small{color:#b6cccb;font-size:9px;}
+.hub-standings{width:100%;border-collapse:collapse;font-size:11px;}
+.hub-standings :is(th,td){border-bottom:1px solid #3a585d;text-align:left;padding:4px;}
+.hub-standings .is-own-team{background:#394437;}
+.hub-seat.advanced{color:#9fe5ce;}
+.hub-seat.eliminated{color:#f1aa9d;}
+@media(max-width:800px){.hub-club-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}
+@media(max-width:495px){.hub-club-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:250px;}.hub-people-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.hub-rules{grid-template-columns:1fr;}}
+
+.major-enhanced .major-results{display:none;}
+
+.hub-workspace{padding:10px 0 0;margin:0;}
+.hub-workspace .hub-tab{min-height:34px;padding-inline:15px;font-size:13px;}
+.major-enhanced[data-workspace=roster] :is(.major-dashboard,.hub-competition),
+.major-enhanced[data-workspace=competition] .major-setup{display:none;}
+.hub-bracket{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;}
+.hub-bracket .hub-match-round{border-top:2px solid #c49757;}
+@media(max-width:710px){.hub-bracket{grid-template-columns:1fr;}}
+.hub-person .hub-role{color:#80d6d6;font-size:11px;font-weight:700;}
+.hub-match.is-next{border-color:#e5b867;box-shadow:inset 2px 0 #e5b867;}
+.hub-result .hub-next{color:#e5b867;}
+
+/* Keep the upcoming match and first schedule rows above the fold together. */
+#majorPanel .major-shell{scrollbar-width:thin;scrollbar-color:#547275 #14282e;}
+@media(min-width:920px){
+  #majorPanel[data-workspace=competition] .major-shell{width:min(1180px,100%);}
+  .major-enhanced[data-workspace=competition] .major-match-center{display:grid;grid-template-columns:minmax(290px,.75fr) minmax(0,1.4fr);gap:20px;align-items:start;margin-top:13px;}
+  .major-enhanced[data-workspace=competition] .major-match-center:not(:has(.major-dashboard:not(.hidden))){grid-template-columns:minmax(0,1fr);}
+  .major-enhanced .major-dashboard{padding:12px;border:1px solid #426066;border-radius:8px;background:#11252c;min-width:0;}
+  .major-enhanced .major-dashboard-head{align-items:flex-start;}
+  .major-enhanced .major-dashboard-head h3{font-size:16px;overflow-wrap:anywhere;}
+  .major-enhanced .major-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .major-enhanced .major-metrics>div:nth-child(2){grid-row:2;grid-column:1/-1;}
+  .major-enhanced .hub-competition{margin:0;padding:0;border:0;min-width:0;}
+}
+
+.hub-archive-note{color:#c1d7d2;font-size:12px;line-height:1.5;margin:0 0 8px;}
+.hub-archive-list{display:grid;gap:6px;}
+.hub-archive-match{border:1px solid #406068;background:#112830;border-radius:6px;padding:6px 9px;}
+.hub-archive-match[open]{border-color:#c7a266;}
+.hub-archive-match summary{cursor:pointer;color:#e2b97c;}
+.hub-archive-head{display:inline-block;vertical-align:middle;width:calc(100% - 20px);}
+.hub-archive-head small{color:#bdcdc8;font-size:10px;}
+.hub-archive-line{margin:3px 0;color:#e5f1f1;}
+.hub-archive-line>strong{font-size:15px;}
+.hub-archive-line .hub-crest{width:24px;height:24px;}
+.hub-archive-maps{padding:0;margin:6px 0 0;list-style:none;}
+.hub-archive-maps li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #38545b;padding:6px;font-size:11px;color:#e0eded;}
+.hub-archive-maps li span{color:#f5cc89;font-family:var(--mono);}
+
 </style>
 </head>
 <body>
@@ -1186,23 +1279,33 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
   <div id="majorPanel" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="majorTitle">
     <div class="major-shell">
       <header class="major-mast">
-        <div><span class="major-kicker">DUST PROTOCOL / TOURNAMENT</span><h2 id="majorTitle">Major 锦标赛</h2><p>选一支队伍，接替一名首发，亲自打完晋级之路。</p></div>
+        <div><span class="major-kicker">新加坡 · 2026 / 独立赛事模拟</span><h2 id="majorTitle">PGL Major Singapore 2026</h2><p>32 支俱乐部 · 三个瑞士阶段 · 八强单败淘汰</p></div>
         <button type="button" class="btn-ghost" id="majorBack">返回主菜单</button>
       </header>
+      <nav id="majorWorkspace" class="hub-inline-tabs hub-workspace hidden" aria-label="Major 导航"></nav>
       <section class="major-setup" id="majorSetup" aria-labelledby="majorSetupTitle">
         <h3 id="majorSetupTitle">组建参赛阵容</h3>
-        <div class="major-pickers">
+        <div id="majorClubPicker" class="hub-club-picker hidden">
+          <div class="hub-toolbar"><div id="majorClubFilters" class="hub-inline-tabs" role="group" aria-label="按参赛阶段筛选队伍"></div><input id="majorTeamSearch" type="search" placeholder="搜索俱乐部或选手" aria-label="搜索俱乐部或选手"></div>
+          <div id="majorClubGrid" class="hub-club-grid"></div>
+          <p id="majorClubEmpty" class="hidden">没有符合条件的队伍。</p>
+          <div class="hub-roster-head"><h4 id="majorRosterTitle">首发名单</h4><span>选择你要接替的首发</span></div>
+          <div id="majorPeopleGrid" class="hub-people-grid"></div>
+        </div>
+        <div class="major-pickers" id="majorPickerFallback">
           <div><label for="majorTeam">参赛队伍</label><select id="majorTeam"></select></div>
           <div><label for="majorStarter">接替首发</label><select id="majorStarter"></select></div>
         </div>
         <button type="button" class="btn-primary" id="majorNew">开启征程</button>
       </section>
+      <div class="major-match-center">
       <section class="major-dashboard hidden" id="majorDashboard" aria-labelledby="majorCampaignTitle">
         <div class="major-dashboard-head">
           <div class="major-team-badge" id="majorBadge" aria-hidden="true">DP</div>
           <div><span class="major-kicker">当前征程</span><h3 id="majorCampaignTitle">我的战队</h3></div>
           <div id="majorTrophy" class="major-trophy"></div>
         </div>
+        <div id="majorFixture" class="hub-fixture hidden"></div>
         <dl class="major-metrics">
           <div><dt>赛段</dt><dd id="majorStage">—</dd></div>
           <div><dt>当前对阵</dt><dd id="majorSeries">—</dd></div>
@@ -1216,6 +1319,11 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
           <h4 id="majorResultsTitle">赛程与赛果</h4><div id="majorResults"></div>
         </section>
       </section>
+      <section id="majorCompetition" class="hub-competition hidden" aria-label="赛事中心">
+        <div id="majorHubTabs" role="group" class="hub-inline-tabs hub-major-tabs" aria-label="赛事中心栏目"></div>
+        <div id="majorHubContent"></div>
+      </section>
+      </div>
       <p id="majorStatus" class="major-status" role="status"></p>
       <footer class="major-fineprint">非官方爱好者模拟，与 Valve 或参赛队伍无关。本作仅一张原创地图；系列赛中的每局均在同一张地图进行。</footer>
     </div>
@@ -2881,6 +2989,126 @@ const MAJOR_ROSTERS = [
       }
     ]
   }
+];
+
+
+/* ===== src/js/major-history.js ===== */
+/* PGL Major Singapore 2026 independent offline historical reference.
+   This is immutable reference data, not the outcome of a user's simulated campaign.
+   Source: https://www.pglesports.com/cs2/pgl-major-singapore-2026/
+   Official series feeds: https://news.pglesports.com/api/groupStageEndpoint?stage=1
+     (stages 2 and 3 use the same endpoint); https://news.pglesports.com/api/playoffsEndpoint
+   Played maps cross-checked with https://www.pglesports.com/data/scoreboards/pgl-major-singapore-2026.json
+   Score ordering is teams[0] vs teams[1]. Canceled/unused 0:0 fixture maps are excluded.
+   Fixture array order and each series's map order follow the PGL feed. Dates omitted. */
+const MAJOR_HISTORY = [
+  {"id":"s1-01","stage":1,"round":1,"roundLabel":"opening round m1","teams":["heroic","imperial_esports"],"score":[0,1],"maps":[{"name":"mirage","score":[6,13]}]},
+  {"id":"s1-02","stage":1,"round":1,"roundLabel":"opening round m2","teams":["9z_globant","lynn_vision_gaming"],"score":[0,1],"maps":[{"name":"inferno","score":[11,13]}]},
+  {"id":"s1-03","stage":1,"round":1,"roundLabel":"opening round m3","teams":["ninjas_in_pyjamas","m80"],"score":[1,0],"maps":[{"name":"mirage","score":[13,10]}]},
+  {"id":"s1-04","stage":1,"round":1,"roundLabel":"opening round m4","teams":["100_thieves","chinggis_warriors"],"score":[1,0],"maps":[{"name":"dust2","score":[13,6]}]},
+  {"id":"s1-05","stage":1,"round":1,"roundLabel":"opening round m5","teams":["liquid","gosh"],"score":[1,0],"maps":[{"name":"nuke","score":[13,1]}]},
+  {"id":"s1-06","stage":1,"round":1,"roundLabel":"opening round m6","teams":["pvision","dendele"],"score":[1,0],"maps":[{"name":"ancient","score":[13,3]}]},
+  {"id":"s1-07","stage":1,"round":1,"roundLabel":"opening round m7","teams":["faze_clan","wildcard"],"score":[0,1],"maps":[{"name":"nuke","score":[9,13]}]},
+  {"id":"s1-08","stage":1,"round":1,"roundLabel":"opening round m8","teams":["eternal_fire","flyquest"],"score":[0,1],"maps":[{"name":"dust2","score":[7,13]}]},
+  {"id":"s1-09","stage":1,"round":2,"roundLabel":"round 2","teams":["ninjas_in_pyjamas","lynn_vision_gaming"],"score":[1,0],"maps":[{"name":"ancient","score":[13,10]}]},
+  {"id":"s1-10","stage":1,"round":2,"roundLabel":"round 2","teams":["heroic","chinggis_warriors"],"score":[1,0],"maps":[{"name":"nuke","score":[13,3]}]},
+  {"id":"s1-11","stage":1,"round":2,"roundLabel":"round 2","teams":["100_thieves","imperial_esports"],"score":[0,1],"maps":[{"name":"nuke","score":[11,13]}]},
+  {"id":"s1-12","stage":1,"round":2,"roundLabel":"round 2","teams":["9z_globant","m80"],"score":[0,1],"maps":[{"name":"mirage","score":[8,13]}]},
+  {"id":"s1-13","stage":1,"round":2,"roundLabel":"round 2","teams":["pvision","flyquest"],"score":[0,1],"maps":[{"name":"dust2","score":[9,13]}]},
+  {"id":"s1-14","stage":1,"round":2,"roundLabel":"round 2","teams":["eternal_fire","dendele"],"score":[1,0],"maps":[{"name":"anubis","score":[13,8]}]},
+  {"id":"s1-15","stage":1,"round":2,"roundLabel":"round 2","teams":["faze_clan","gosh"],"score":[1,0],"maps":[{"name":"mirage","score":[13,3]}]},
+  {"id":"s1-16","stage":1,"round":2,"roundLabel":"round 2","teams":["liquid","wildcard"],"score":[1,0],"maps":[{"name":"mirage","score":[13,8]}]},
+  {"id":"s1-17","stage":1,"round":3,"roundLabel":"round 3 mid matches","teams":["heroic","m80"],"score":[0,1],"maps":[{"name":"inferno","score":[10,13]}]},
+  {"id":"s1-18","stage":1,"round":3,"roundLabel":"round 3 mid matches","teams":["eternal_fire","100_thieves"],"score":[1,0],"maps":[{"name":"mirage","score":[13,6]}]},
+  {"id":"s1-19","stage":1,"round":3,"roundLabel":"round 3 mid matches","teams":["pvision","faze_clan"],"score":[1,0],"maps":[{"name":"anubis","score":[13,10]}]},
+  {"id":"s1-20","stage":1,"round":3,"roundLabel":"round 3 mid matches","teams":["wildcard","lynn_vision_gaming"],"score":[0,1],"maps":[{"name":"dust2","score":[8,13]}]},
+  {"id":"s1-21","stage":1,"round":3,"roundLabel":"round 3","teams":["imperial_esports","flyquest"],"score":[0,2],"maps":[{"name":"dust2","score":[11,13]},{"name":"cache","score":[9,13]}]},
+  {"id":"s1-22","stage":1,"round":3,"roundLabel":"round 3","teams":["9z_globant","dendele"],"score":[2,0],"maps":[{"name":"mirage","score":[13,5]},{"name":"cache","score":[13,7]}]},
+  {"id":"s1-23","stage":1,"round":3,"roundLabel":"round 3","teams":["ninjas_in_pyjamas","liquid"],"score":[2,0],"maps":[{"name":"inferno","score":[13,3]},{"name":"ancient","score":[13,8]}]},
+  {"id":"s1-24","stage":1,"round":3,"roundLabel":"round 3","teams":["gosh","chinggis_warriors"],"score":[1,2],"maps":[{"name":"ancient","score":[11,13]},{"name":"dust2","score":[13,6]},{"name":"nuke","score":[10,13]}]},
+  {"id":"s1-25","stage":1,"round":4,"roundLabel":"round 4","teams":["m80","eternal_fire"],"score":[1,2],"maps":[{"name":"dust2","score":[13,6]},{"name":"anubis","score":[3,13]},{"name":"cache","score":[4,13]}]},
+  {"id":"s1-26","stage":1,"round":4,"roundLabel":"round 4","teams":["heroic","faze_clan"],"score":[2,1],"maps":[{"name":"mirage","score":[13,3]},{"name":"ancient","score":[11,13]},{"name":"nuke","score":[13,3]}]},
+  {"id":"s1-27","stage":1,"round":4,"roundLabel":"round 4","teams":["lynn_vision_gaming","pvision"],"score":[0,2],"maps":[{"name":"ancient","score":[7,13]},{"name":"dust2","score":[10,13]}]},
+  {"id":"s1-28","stage":1,"round":4,"roundLabel":"round 4","teams":["100_thieves","9z_globant"],"score":[2,1],"maps":[{"name":"nuke","score":[5,13]},{"name":"dust2","score":[13,6]},{"name":"ancient","score":[13,5]}]},
+  {"id":"s1-29","stage":1,"round":4,"roundLabel":"round 4","teams":["imperial_esports","liquid"],"score":[0,2],"maps":[{"name":"anubis","score":[7,13]},{"name":"cache","score":[13,16]}]},
+  {"id":"s1-30","stage":1,"round":4,"roundLabel":"round 4","teams":["wildcard","chinggis_warriors"],"score":[2,1],"maps":[{"name":"dust2","score":[13,7]},{"name":"cache","score":[11,13]},{"name":"nuke","score":[19,16]}]},
+  {"id":"s1-31","stage":1,"round":5,"roundLabel":"round 5 match 1","teams":["lynn_vision_gaming","heroic"],"score":[2,0],"maps":[{"name":"nuke","score":[13,11]},{"name":"dust2","score":[13,6]}]},
+  {"id":"s1-32","stage":1,"round":5,"roundLabel":"round 5 match 2","teams":["imperial_esports","wildcard"],"score":[2,1],"maps":[{"name":"dust2","score":[13,11]},{"name":"mirage","score":[11,13]},{"name":"cache","score":[13,8]}]},
+  {"id":"s1-33","stage":1,"round":5,"roundLabel":"round 5 match 3","teams":["m80","100_thieves"],"score":[1,2],"maps":[{"name":"dust2","score":[6,13]},{"name":"inferno","score":[13,10]},{"name":"mirage","score":[5,13]}]},
+  {"id":"s2-01","stage":2,"round":1,"roundLabel":"opening round m1","teams":["fut_esports","flyquest"],"score":[1,0],"maps":[{"name":"cache","score":[13,10]}]},
+  {"id":"s2-02","stage":2,"round":1,"roundLabel":"opening round m2","teams":["the_mongolz","lynn_vision_gaming"],"score":[1,0],"maps":[{"name":"inferno","score":[13,9]}]},
+  {"id":"s2-03","stage":2,"round":1,"roundLabel":"opening round m3","teams":["astralis","imperial_esports"],"score":[1,0],"maps":[{"name":"inferno","score":[13,9]}]},
+  {"id":"s2-04","stage":2,"round":1,"roundLabel":"opening round m4","teams":["nemiga_gaming","ninjas_in_pyjamas"],"score":[0,1],"maps":[{"name":"mirage","score":[7,13]}]},
+  {"id":"s2-05","stage":2,"round":1,"roundLabel":"opening round m5","teams":["g2_esports","liquid"],"score":[1,0],"maps":[{"name":"mirage","score":[13,8]}]},
+  {"id":"s2-06","stage":2,"round":1,"roundLabel":"opening round m6","teams":["the_one","eternal_fire"],"score":[1,0],"maps":[{"name":"cache","score":[13,10]}]},
+  {"id":"s2-07","stage":2,"round":1,"roundLabel":"opening round m7","teams":["natus_vincere","pvision"],"score":[1,0],"maps":[{"name":"ancient","score":[13,10]}]},
+  {"id":"s2-08","stage":2,"round":1,"roundLabel":"opening round m8","teams":["mibr","100_thieves"],"score":[0,1],"maps":[{"name":"cache","score":[11,13]}]},
+  {"id":"s2-09","stage":2,"round":2,"roundLabel":"round 2","teams":["g2_esports","ninjas_in_pyjamas"],"score":[1,0],"maps":[{"name":"ancient","score":[13,10]}]},
+  {"id":"s2-10","stage":2,"round":2,"roundLabel":"round 2","teams":["nemiga_gaming","lynn_vision_gaming"],"score":[1,0],"maps":[{"name":"ancient","score":[13,1]}]},
+  {"id":"s2-11","stage":2,"round":2,"roundLabel":"round 2","teams":["the_one","the_mongolz"],"score":[1,0],"maps":[{"name":"mirage","score":[13,10]}]},
+  {"id":"s2-12","stage":2,"round":2,"roundLabel":"round 2","teams":["liquid","eternal_fire"],"score":[1,0],"maps":[{"name":"anubis","score":[19,17]}]},
+  {"id":"s2-13","stage":2,"round":2,"roundLabel":"round 2","teams":["fut_esports","100_thieves"],"score":[1,0],"maps":[{"name":"cache","score":[13,8]}]},
+  {"id":"s2-14","stage":2,"round":2,"roundLabel":"round 2","teams":["mibr","imperial_esports"],"score":[1,0],"maps":[{"name":"mirage","score":[16,14]}]},
+  {"id":"s2-15","stage":2,"round":2,"roundLabel":"round 2","teams":["natus_vincere","astralis"],"score":[0,1],"maps":[{"name":"ancient","score":[11,13]}]},
+  {"id":"s2-16","stage":2,"round":2,"roundLabel":"round 2","teams":["flyquest","pvision"],"score":[1,0],"maps":[{"name":"inferno","score":[16,14]}]},
+  {"id":"s2-17","stage":2,"round":3,"roundLabel":"round 3 mid matches","teams":["100_thieves","nemiga_gaming"],"score":[0,1],"maps":[{"name":"nuke","score":[11,13]}]},
+  {"id":"s2-18","stage":2,"round":3,"roundLabel":"round 3 mid matches","teams":["ninjas_in_pyjamas","mibr"],"score":[1,0],"maps":[{"name":"nuke","score":[13,10]}]},
+  {"id":"s2-19","stage":2,"round":3,"roundLabel":"round 3 mid matches","teams":["natus_vincere","liquid"],"score":[1,0],"maps":[{"name":"mirage","score":[13,2]}]},
+  {"id":"s2-20","stage":2,"round":3,"roundLabel":"round 3 mid matches","teams":["the_mongolz","flyquest"],"score":[1,0],"maps":[{"name":"inferno","score":[13,8]}]},
+  {"id":"s2-21","stage":2,"round":3,"roundLabel":"round 3","teams":["g2_esports","the_one"],"score":[2,0],"maps":[{"name":"dust2","score":[13,6]},{"name":"inferno","score":[13,9]}]},
+  {"id":"s2-22","stage":2,"round":3,"roundLabel":"round 3","teams":["eternal_fire","lynn_vision_gaming"],"score":[2,0],"maps":[{"name":"ancient","score":[13,3]},{"name":"dust2","score":[13,2]}]},
+  {"id":"s2-23","stage":2,"round":3,"roundLabel":"round 3","teams":["fut_esports","astralis"],"score":[2,0],"maps":[{"name":"dust2","score":[13,11]},{"name":"mirage","score":[13,9]}]},
+  {"id":"s2-24","stage":2,"round":3,"roundLabel":"round 3","teams":["imperial_esports","pvision"],"score":[1,2],"maps":[{"name":"dust2","score":[13,7]},{"name":"cache","score":[7,13]},{"name":"inferno","score":[11,13]}]},
+  {"id":"s2-25","stage":2,"round":4,"roundLabel":"round 4","teams":["the_one","nemiga_gaming"],"score":[2,1],"maps":[{"name":"ancient","score":[9,13]},{"name":"cache","score":[13,8]},{"name":"dust2","score":[13,6]}]},
+  {"id":"s2-26","stage":2,"round":4,"roundLabel":"round 4","teams":["liquid","mibr"],"score":[0,2],"maps":[{"name":"cache","score":[6,13]},{"name":"anubis","score":[10,13]}]},
+  {"id":"s2-27","stage":2,"round":4,"roundLabel":"round 4","teams":["astralis","the_mongolz"],"score":[2,1],"maps":[{"name":"inferno","score":[13,10]},{"name":"ancient","score":[6,13]},{"name":"cache","score":[13,9]}]},
+  {"id":"s2-28","stage":2,"round":4,"roundLabel":"round 4","teams":["flyquest","eternal_fire"],"score":[2,1],"maps":[{"name":"ancient","score":[13,8]},{"name":"inferno","score":[9,13]},{"name":"anubis","score":[13,11]}]},
+  {"id":"s2-29","stage":2,"round":4,"roundLabel":"round 4","teams":["ninjas_in_pyjamas","natus_vincere"],"score":[2,1],"maps":[{"name":"inferno","score":[2,13]},{"name":"mirage","score":[13,11]},{"name":"ancient","score":[13,9]}]},
+  {"id":"s2-30","stage":2,"round":4,"roundLabel":"round 4","teams":["100_thieves","pvision"],"score":[2,0],"maps":[{"name":"inferno","score":[13,11]},{"name":"dust2","score":[16,14]}]},
+  {"id":"s2-31","stage":2,"round":5,"roundLabel":"round 5 match 1","teams":["nemiga_gaming","mibr"],"score":[2,0],"maps":[{"name":"anubis","score":[13,7]},{"name":"ancient","score":[16,14]}]},
+  {"id":"s2-32","stage":2,"round":5,"roundLabel":"round 5 match 2","teams":["100_thieves","flyquest"],"score":[2,1],"maps":[{"name":"cache","score":[13,5]},{"name":"dust2","score":[10,13]},{"name":"ancient","score":[13,1]}]},
+  {"id":"s2-33","stage":2,"round":5,"roundLabel":"round 5 match 3","teams":["the_mongolz","natus_vincere"],"score":[1,2],"maps":[{"name":"cache","score":[13,6]},{"name":"nuke","score":[17,19]},{"name":"inferno","score":[9,13]}]},
+  {"id":"s3-01","stage":3,"round":1,"roundLabel":"opening round m1","teams":["falcons","100_thieves"],"score":[2,1],"maps":[{"name":"cache","score":[13,4]},{"name":"mirage","score":[11,13]},{"name":"nuke","score":[13,6]}]},
+  {"id":"s3-02","stage":3,"round":1,"roundLabel":"opening round m2","teams":["bb_team","nemiga_gaming"],"score":[1,2],"maps":[{"name":"inferno","score":[13,6]},{"name":"nuke","score":[5,13]},{"name":"dust2","score":[8,13]}]},
+  {"id":"s3-03","stage":3,"round":1,"roundLabel":"opening round m3","teams":["spirit","astralis"],"score":[2,0],"maps":[{"name":"ancient","score":[13,4]},{"name":"mirage","score":[13,11]}]},
+  {"id":"s3-04","stage":3,"round":1,"roundLabel":"opening round m4","teams":["mouz","fut_esports"],"score":[0,2],"maps":[{"name":"ancient","score":[5,13]},{"name":"mirage","score":[9,13]}]},
+  {"id":"s3-05","stage":3,"round":1,"roundLabel":"opening round m5","teams":["vitality","g2_esports"],"score":[1,2],"maps":[{"name":"mirage","score":[13,5]},{"name":"dust2","score":[7,13]},{"name":"inferno","score":[11,13]}]},
+  {"id":"s3-06","stage":3,"round":1,"roundLabel":"opening round m6","teams":["legacy","natus_vincere"],"score":[0,2],"maps":[{"name":"ancient","score":[13,16]},{"name":"mirage","score":[2,13]}]},
+  {"id":"s3-07","stage":3,"round":1,"roundLabel":"opening round m7","teams":["furia","ninjas_in_pyjamas"],"score":[2,0],"maps":[{"name":"ancient","score":[13,11]},{"name":"inferno","score":[13,11]}]},
+  {"id":"s3-08","stage":3,"round":1,"roundLabel":"opening round m8","teams":["aurora_gaming","the_one"],"score":[0,2],"maps":[{"name":"cache","score":[17,19]},{"name":"anubis","score":[11,13]}]},
+  {"id":"s3-09","stage":3,"round":2,"roundLabel":"round 2","teams":["spirit","nemiga_gaming"],"score":[2,0],"maps":[{"name":"cache","score":[13,8]},{"name":"nuke","score":[16,12]}]},
+  {"id":"s3-10","stage":3,"round":2,"roundLabel":"round 2","teams":["mouz","100_thieves"],"score":[2,1],"maps":[{"name":"dust2","score":[13,9]},{"name":"mirage","score":[5,13]},{"name":"inferno","score":[13,6]}]},
+  {"id":"s3-11","stage":3,"round":2,"roundLabel":"round 2","teams":["fut_esports","g2_esports"],"score":[2,0],"maps":[{"name":"dust2","score":[13,4]},{"name":"mirage","score":[13,6]}]},
+  {"id":"s3-12","stage":3,"round":2,"roundLabel":"round 2","teams":["bb_team","legacy"],"score":[1,2],"maps":[{"name":"cache","score":[11,13]},{"name":"nuke","score":[13,9]},{"name":"ancient","score":[10,13]}]},
+  {"id":"s3-13","stage":3,"round":2,"roundLabel":"round 2","teams":["falcons","the_one"],"score":[0,2],"maps":[{"name":"mirage","score":[11,13]},{"name":"anubis","score":[14,16]}]},
+  {"id":"s3-14","stage":3,"round":2,"roundLabel":"round 2","teams":["vitality","astralis"],"score":[2,0],"maps":[{"name":"cache","score":[16,13]},{"name":"dust2","score":[16,13]}]},
+  {"id":"s3-15","stage":3,"round":2,"roundLabel":"round 2","teams":["furia","natus_vincere"],"score":[2,1],"maps":[{"name":"ancient","score":[11,13]},{"name":"inferno","score":[13,10]},{"name":"mirage","score":[13,2]}]},
+  {"id":"s3-16","stage":3,"round":2,"roundLabel":"round 2","teams":["aurora_gaming","ninjas_in_pyjamas"],"score":[1,2],"maps":[{"name":"mirage","score":[9,13]},{"name":"dust2","score":[13,7]},{"name":"nuke","score":[6,13]}]},
+  {"id":"s3-17","stage":3,"round":3,"roundLabel":"round 3","teams":["mouz","nemiga_gaming"],"score":[2,1],"maps":[{"name":"ancient","score":[13,11]},{"name":"nuke","score":[4,13]},{"name":"dust2","score":[13,10]}]},
+  {"id":"s3-18","stage":3,"round":3,"roundLabel":"round 3","teams":["g2_esports","legacy"],"score":[2,1],"maps":[{"name":"mirage","score":[11,13]},{"name":"inferno","score":[16,13]},{"name":"dust2","score":[13,7]}]},
+  {"id":"s3-19","stage":3,"round":3,"roundLabel":"round 3","teams":["natus_vincere","vitality"],"score":[1,2],"maps":[{"name":"inferno","score":[10,13]},{"name":"anubis","score":[13,11]},{"name":"cache","score":[12,16]}]},
+  {"id":"s3-20","stage":3,"round":3,"roundLabel":"round 3","teams":["falcons","ninjas_in_pyjamas"],"score":[0,2],"maps":[{"name":"ancient","score":[6,13]},{"name":"dust2","score":[7,13]}]},
+  {"id":"s3-21","stage":3,"round":3,"roundLabel":"round 3","teams":["fut_esports","spirit"],"score":[2,1],"maps":[{"name":"dust2","score":[13,8]},{"name":"cache","score":[4,13]},{"name":"anubis","score":[13,9]}]},
+  {"id":"s3-22","stage":3,"round":3,"roundLabel":"round 3","teams":["astralis","bb_team"],"score":[1,2],"maps":[{"name":"mirage","score":[13,2]},{"name":"cache","score":[3,13]},{"name":"dust2","score":[11,13]}]},
+  {"id":"s3-23","stage":3,"round":3,"roundLabel":"round 3","teams":["furia","the_one"],"score":[2,0],"maps":[{"name":"cache","score":[13,1]},{"name":"dust2","score":[13,6]}]},
+  {"id":"s3-24","stage":3,"round":3,"roundLabel":"round 3","teams":["aurora_gaming","100_thieves"],"score":[2,0],"maps":[{"name":"nuke","score":[13,11]},{"name":"dust2","score":[13,9]}]},
+  {"id":"s3-25","stage":3,"round":4,"roundLabel":"round 4","teams":["ninjas_in_pyjamas","vitality"],"score":[0,2],"maps":[{"name":"dust2","score":[6,13]},{"name":"nuke","score":[5,13]}]},
+  {"id":"s3-26","stage":3,"round":4,"roundLabel":"round 4","teams":["nemiga_gaming","legacy"],"score":[0,2],"maps":[{"name":"mirage","score":[7,13]},{"name":"ancient","score":[11,13]}]},
+  {"id":"s3-27","stage":3,"round":4,"roundLabel":"round 4","teams":["the_one","mouz"],"score":[2,1],"maps":[{"name":"inferno","score":[3,13]},{"name":"cache","score":[13,5]},{"name":"dust2","score":[13,11]}]},
+  {"id":"s3-28","stage":3,"round":4,"roundLabel":"round 4","teams":["natus_vincere","bb_team"],"score":[2,0],"maps":[{"name":"mirage","score":[13,11]},{"name":"ancient","score":[16,12]}]},
+  {"id":"s3-29","stage":3,"round":4,"roundLabel":"round 4","teams":["g2_esports","spirit"],"score":[2,0],"maps":[{"name":"nuke","score":[16,14]},{"name":"ancient","score":[13,11]}]},
+  {"id":"s3-30","stage":3,"round":4,"roundLabel":"round 4","teams":["aurora_gaming","falcons"],"score":[2,1],"maps":[{"name":"dust2","score":[13,11]},{"name":"inferno","score":[14,16]},{"name":"cache","score":[13,10]}]},
+  {"id":"s3-31","stage":3,"round":5,"roundLabel":"round 5 match 1","teams":["ninjas_in_pyjamas","legacy"],"score":[2,1],"maps":[{"name":"inferno","score":[5,13]},{"name":"ancient","score":[13,10]},{"name":"mirage","score":[22,18]}]},
+  {"id":"s3-32","stage":3,"round":5,"roundLabel":"round 5 match 2","teams":["natus_vincere","aurora_gaming"],"score":[2,0],"maps":[{"name":"dust2","score":[13,5]},{"name":"mirage","score":[13,9]}]},
+  {"id":"s3-33","stage":3,"round":5,"roundLabel":"round 5 match 3","teams":["mouz","spirit"],"score":[1,2],"maps":[{"name":"ancient","score":[13,9]},{"name":"mirage","score":[2,13]},{"name":"dust2","score":[9,13]}]},
+  {"id":"s4-01","stage":4,"round":null,"roundLabel":"Quarter Final Match 1","teams":["g2_esports","ninjas_in_pyjamas"],"score":[2,0],"maps":[{"name":"nuke","score":[13,10]},{"name":"anubis","score":[13,9]}]},
+  {"id":"s4-02","stage":4,"round":null,"roundLabel":"Quarter Final Match 2","teams":["fut_esports","natus_vincere"],"score":[0,2],"maps":[{"name":"ancient","score":[10,13]},{"name":"dust2","score":[11,13]}]},
+  {"id":"s4-03","stage":4,"round":null,"roundLabel":"Quarter Final Match 3","teams":["vitality","the_one"],"score":[0,2],"maps":[{"name":"cache","score":[11,13]},{"name":"inferno","score":[7,13]}]},
+  {"id":"s4-04","stage":4,"round":null,"roundLabel":"Quarter Final Match 4","teams":["furia","spirit"],"score":[2,1],"maps":[{"name":"ancient","score":[10,13]},{"name":"dust2","score":[16,14]},{"name":"mirage","score":[13,8]}]},
+  {"id":"s4-05","stage":4,"round":null,"roundLabel":"Semi-Final Match 1","teams":["g2_esports","natus_vincere"],"score":[0,2],"maps":[{"name":"mirage","score":[9,13]},{"name":"dust2","score":[4,13]}]},
+  {"id":"s4-06","stage":4,"round":null,"roundLabel":"Semi-Final Match 2","teams":["the_one","furia"],"score":[0,2],"maps":[{"name":"cache","score":[2,13]},{"name":"dust2","score":[9,13]}]},
+  {"id":"s4-07","stage":4,"round":null,"roundLabel":"Third Place Decider","teams":["g2_esports","the_one"],"score":[2,1],"maps":[{"name":"mirage","score":[9,13]},{"name":"ancient","score":[13,6]},{"name":"dust2","score":[13,11]}]},
+  {"id":"s4-08","stage":4,"round":null,"roundLabel":"FINAL","teams":["natus_vincere","furia"],"score":[1,3],"maps":[{"name":"dust2","score":[5,13]},{"name":"ancient","score":[7,13]},{"name":"inferno","score":[13,8]},{"name":"cache","score":[4,13]}]}
 ];
 
 
@@ -10759,7 +10987,7 @@ const BOT_BUY_ORDER = {
   T: { rifle: ['ak47','sg553','galil','mac10'], scope: ['awp','ssg08','galil','mac10'], utility: ['ak47','galil','mac10','ump45'] }
 };
 function pickBotPurchase(bot, roundNum, carryGear = false, carryGun = carryGear) {
-  const style = BOT_BUY_STYLE[(bot.index || 0) % BOT_BUY_STYLE.length];
+  const style = bot.majorRole?.buy || BOT_BUY_STYLE[(bot.index || 0) % BOT_BUY_STYLE.length];
   const pistol = bot.team === CT ? 'usp' : 'glock';
   const order = BOT_BUY_ORDER[bot.team] || BOT_BUY_ORDER.T;
   const moneyBefore = Math.max(0, Math.floor(bot.money ?? 800));
@@ -10858,6 +11086,8 @@ function assignAttackOrders(team, site, kind) {
       if (role === 'entry' || role === 'splitLead') v += WEAPONS[b.weapon]?.scope ? 12 : (b.buyStyle === 'entry' ? -5 : 0);
       if (role === 'support') v -= (b.nades?.flash || b.nades?.smoke ? 8 : 0) + (b.buyStyle === 'utility' ? 4 : 0);
       if (role === 'flank') v += b.buyStyle === 'scope' ? 3 : 0;
+      const pref=b.majorRole;
+      if (pref) v -= role==='entry'||role==='splitLead' ? pref.entry : role==='support' ? pref.support : role==='lurk' ? pref.lurk : 0;
       return v;
     };
     remaining.sort((a,b)=>score(a)-score(b) || a.teamSlot-b.teamSlot);
@@ -10940,7 +11170,8 @@ function assignDefenseOrders(team) {
   const reserve = n === 5 && (shape === 'balanced' || shape === 'forward');
   if (reserve) {
     const hold=[27,9], pt=tileCenter(...hold);
-    available.sort((a,b)=>Math.hypot(a.pos.x-pt.x,a.pos.z-pt.z)-Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z) || a.teamSlot-b.teamSlot);
+    const reserveScore=b=>Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z)-(b.majorRole?.reserve || 0);
+    available.sort((a,b)=>reserveScore(a)-reserveScore(b) || a.teamSlot-b.teamSlot);
     const b=available.shift();
     b.homeSite='MID'; b.holdIdx=0; b.holdTile=hold; b.anchorTile=hold.slice();
     b.holdYaw=0; b.holdT=12;
@@ -10956,7 +11187,8 @@ function assignDefenseOrders(team) {
       const hold = CT_HOLDS[site][slot];
       const pt = tileCenter(...hold);
       const score = b => Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z) -
-        (i === 0 && (b.defuseKit || b.buyStyle === 'scope') ? 3.5 : 0);
+        (i === 0 && (b.defuseKit || b.buyStyle === 'scope') ? 3.5 : 0) -
+        (i === 0 ? b.majorRole?.anchor || 0 : 0);
       available.sort((a,b)=>score(a)-score(b) || a.teamSlot-b.teamSlot);
       const b = available.shift();
       if (!b) continue;
@@ -13914,6 +14146,7 @@ function quitToMenu() {
   G.state = 'menu'; G.paused = false; G.buyOpen = false; G.softUnlock = false; G.fallbackLock = false;
   G.flashTimer = 0; G.dmgFlash = 0; G.shake = 0;
   clearTimeout(bannerTimer); clearTimeout(toastTimer);
+  UI.toast.classList.add('hidden');
   hideScoreboard();
   UI.hud.classList.add('hidden');
   UI.pause.classList.add('hidden');
@@ -14315,6 +14548,231 @@ function onResize() {
 }
 
 
+/* ===== src/js/major-styles.js ===== */
+// Singapore roster role snapshot. These are game-plan preferences, never attributes or ratings.
+const MajorStyles = (() => {
+  const refs=Object.freeze({
+    vitality:'https://vitality.gg/en-world/pages/major-singapour',
+    navi:'https://navi.gg/en/teams/cs2',
+    spirit:'https://bo3.gg/news/exclusive-sh1ro-i-don-t-care-about-the-lack-of-an-mvp-i-m-just-not-interested-in-it',
+    mouz:'https://www.hltv.org/news/45542/sycrone-what-fans-will-respect-the-most-is-if-we-play-good-counter-strike',
+    mouzLead:'https://www.hltv.org/news/45527/torzsi-on-mouzs-new-structure-xertion-and-sycrone-want-the-best-out-of-me',
+    falcons:'https://www.hltv.org/news/46217/why-falcons-failed-to-recapture-the-cologne-magic-in-singapore',
+    falconsAwp:'https://www.hltv.org/news/46119/visualized-every-team-at-pgl-major-singapore-stage-3',
+    furia:'https://www.hltv.org/news/43208/fallen-falcons-and-vitality-are-coming-for-blood-now-i-think-weve-got-their-respect'
+  });
+  const weights=Object.freeze({
+    entry:    {buy:'entry',  entry:9,support:-3,lurk:-3,anchor:-4,reserve:2},
+    awp:      {buy:'scope',  entry:-7,support:-1,lurk:-1,anchor:3,reserve:0},
+    anchor:   {buy:'rifle',  entry:-3,support:0,lurk:1,anchor:10,reserve:-4},
+    lurk:     {buy:'rifle',  entry:-4,support:0,lurk:14,anchor:2,reserve:0},
+    support:  {buy:'utility',entry:-4,support:11,lurk:0,anchor:2,reserve:3},
+    rifle:    {buy:'rifle',  entry:2,support:0,lurk:0,anchor:0,reserve:0},
+    igl:      {buy:'utility',entry:0,support:4,lurk:0,anchor:0,reserve:6},
+    frontIgl: {buy:'entry',  entry:7,support:3,lurk:-2,anchor:-1,reserve:5},
+    flexIgl:  {buy:'utility',entry:3,support:5,lurk:-1,anchor:0,reserve:6}
+  });
+  const groups={
+    vitality:[['apEX','igl','vitality'],['ZywOo','awp','vitality'],['ropz','lurk','vitality'],['flameZ','entry','vitality'],['mezii','support','vitality']],
+    natus_vincere:[['Aleksib','igl','navi'],['b1t','anchor','navi'],['iM','rifle','navi'],['w0nderful','awp','navi'],['makazze','entry','navi']],
+    spirit:[['donk','entry','spirit'],['sh1ro','awp','spirit']],
+    mouz:[['xelex','entry','mouz'],['torzsi','awp','mouz'],['xertioN','flexIgl','mouzLead']],
+    falcons:[['karrigan','frontIgl','falcons'],['m0NESY','awp','falconsAwp']],
+    furia:[['molodoy','awp','furia']]
+  };
+  const profiles=new Map();
+  for(const [team,rows] of Object.entries(groups))for(const [handle,role,source] of rows)
+    profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source:refs[source],...weights[role]}));
+  return Object.freeze({get:(team,handle)=>typeof handle==='string'?profiles.get(team+'/'+handle.toLowerCase())||null:null,
+    profiles:Object.freeze([...profiles.values()])});
+})();
+
+
+/* ===== src/js/major-hub.js ===== */
+/* Offline tournament presentation; career pairing remains owned by MajorEngine. */
+const MajorHub = (() => {
+  const E=id=>document.getElementById(id);
+  const stageNames=['','第一阶段','第二阶段','第三阶段','淘汰赛'];
+  let teams=[],selectionStage=0,scheduleStage=1,scheduleRound=0,archiveStage=4,view='rules',workspace='roster',snapshot={},wired=false;
+  const byId=id=>teams.find(t=>t.id===id);
+  const entry=t=>Number(t.stage ?? t.entryStage ?? t.startStage ?? t.invitedStage ?? ((t.seed??t.rank)<=8?3:(t.seed??t.rank)<=16?2:1));
+  function el(tag,cls='',txt=''){const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;}
+  function clubBadge(team){
+    const n=el('span','hub-crest');
+    if(/^data:image\/(png|webp|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(team?.logo||'')){
+      const img=el('img');img.src=team.logo;img.alt='';n.append(img);
+    } else n.textContent=team?.tag||team?.name?.slice(0,4)||'—';
+    return n;
+  }
+  function press(root,label,active,action){
+    const n=el('button','hub-tab',label);n.type='button';n.setAttribute('aria-pressed',String(active));
+    n.addEventListener('click',()=>{action();[...root.children].find(b=>b.textContent===label)?.focus();});root.append(n);
+  }
+  function commit(select,value){
+    if(select.value===value)return;
+    select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  const roleLabel={entry:'突破手',awp:'主狙',anchor:'守点',lurk:'自由人',support:'道具支援',rifle:'步枪手',igl:'指挥',frontIgl:'前置指挥',flexIgl:'灵活指挥'};
+  function updateSelection(){
+    const teamSel=E('majorTeam'),personSel=E('majorStarter'),selected=byId(teamSel.value);
+    const filters=E('majorClubFilters');
+    if(!filters.childElementCount)for(let i=0;i<4;i++)press(filters,i?stageNames[i]:'全部 32 队',selectionStage===i,()=>{selectionStage=i;updateSelection();});
+    [...filters.children].forEach((n,i)=>n.setAttribute('aria-pressed',String(i===selectionStage)));
+    const q=E('majorTeamSearch').value.toLowerCase().trim();
+    const shown=teams.filter(t=>(!selectionStage||entry(t)===selectionStage)&&(!q||[t.name,t.tag,...(t.players||[]).flatMap(p=>[p.handle,p.name])].some(x=>String(x||'').toLowerCase().includes(q))));
+    const clubs=E('majorClubGrid');clubs.replaceChildren();
+    E('majorClubEmpty').classList.toggle('hidden',!!shown.length);
+    for(const t of shown){
+      const c=el('button','hub-club-card');c.type='button';c.dataset.team=t.id;c.setAttribute('aria-pressed',String(t.id===teamSel.value));
+      c.append(clubBadge(t),el('b','',t.name),el('small','',stageNames[entry(t)]||'参赛队伍'));
+      c.addEventListener('click',()=>{commit(teamSel,t.id);updateSelection();[...clubs.children].find(x=>x.dataset.team===t.id)?.focus();});clubs.append(c);
+    }
+    E('majorRosterTitle').textContent=selected?selected.name+' · 首发名单':'首发名单';
+    const people=E('majorPeopleGrid');people.replaceChildren();
+    for(const p of selected?.players||[]){
+      const b=el('button','hub-person');b.type='button';b.dataset.handle=p.handle;b.setAttribute('aria-pressed',String(p.handle===personSel.value));b.append(el('b','',p.handle),el('span','',p.name||p.handle),el('small','',p.handle===personSel.value?'你接替':'可接替'));
+      const profile=MajorStyles.get(selected.id,p.handle);
+      if(profile) b.append(el('span','hub-role',roleLabel[profile.role]||''));
+      b.addEventListener('click',()=>{commit(personSel,p.handle);updateSelection();[...people.children].find(x=>x.dataset.handle===p.handle)?.focus();});people.append(b);
+    }
+  }
+  function teamLine(id){
+    const n=el('span','hub-team-line'),t=byId(id);
+    n.append(clubBadge(t),el('b','',t?.name||'待定'));return n;
+  }
+  function rules(host){
+    const grid=el('div','hub-rules');
+    for(const [title,description] of [
+      ['第一、二阶段','每阶段 16 队参加瑞士轮。普通对抗 BO1，晋级或淘汰关口 BO3；三胜晋级、三负出局。'],
+      ['第三阶段','16 队瑞士轮，本模拟全部 BO3；三胜晋级八强，三负出局。'],
+      ['淘汰赛','八强赛与半决赛 BO3；总决赛 BO5。单败淘汰，无季军赛。'],
+      ['你的比赛','你替换一名真实首发并亲自完成该队的每局，其他系列赛由程序模拟。未来配对要等上一轮结算；每个地图局都使用本作原创地图。']
+    ]) {const card=el('article','hub-rule');card.append(el('h4','',title),el('p','',description));grid.append(card);}
+    host.append(grid);
+  }
+  function drawFixture(){
+    const box=E('majorFixture'),c=snapshot.current,career=snapshot.campaign;
+    box.classList.toggle('hidden',!c||!career);box.replaceChildren();
+    if(!c||!career)return;
+    const label=el('div','hub-fixture-label','职业生涯 · 下一场');
+    const line=el('div','hub-fixture-line');
+    line.append(teamLine(career.teamId),el('strong','',c.playerScore+' : '+c.opponentScore),teamLine(c.opponent));
+    box.append(label,line,el('p','',stageNames[c.stage]+' · BO'+c.bestOf+' · 第 '+(c.mapIndex+1)+' 局 · DUST PROTOCOL · '+c.startingSide+' 开局'));
+  }
+  function stageControls(host,onChange){
+    const tabs=el('div','hub-inline-tabs');
+    for(let i=1;i<=4;i++)press(tabs,stageNames[i],scheduleStage===i,()=>{scheduleStage=i;scheduleRound=0;onChange();[...E('majorHubContent').querySelectorAll('.hub-tab')].find(b=>b.textContent===stageNames[i])?.focus();});
+    host.append(tabs);
+  }
+  function matchRow(m){
+    const n=el('article','hub-match'),middle=el('div','hub-result');
+    middle.append(el('strong','',m.winner?m.score.join(' : '):m.maps?.length?m.score.join(' : '):'—'),el('small','',m.winner?'BO'+m.bestOf+' · 已结束':m.maps?.length?'BO'+m.bestOf+' · 进行中':m.bestOf?'BO'+m.bestOf+' · 待开赛':'配对待定'));
+    if(m.id&&m.id===snapshot.current?.id){n.classList.add('is-next');middle.append(el('small','hub-next','你的下一场'));}
+    n.append(teamLine(m.teamA),middle,teamLine(m.teamB));return n;
+  }
+  function schedule(host){
+    stageControls(host,updateCompetition);
+    const phaseNames=scheduleStage===4?['八强','半决赛','总决赛']:['第 1 轮','第 2 轮','第 3 轮','第 4 轮','第 5 轮'];
+    const tabs=el('div','hub-inline-tabs'),all=snapshot.campaign?.state?.matches||[];
+    press(tabs,'全部',scheduleRound===0,()=>{scheduleRound=0;updateCompetition();E('majorHubContent').querySelectorAll('.hub-inline-tabs')[1]?.firstElementChild?.focus();});
+    for(let i=1;i<=phaseNames.length;i++)press(tabs,phaseNames[i-1],scheduleRound===i,()=>{scheduleRound=i;updateCompetition();E('majorHubContent').querySelectorAll('.hub-inline-tabs')[1]?.children[i]?.focus();});
+    host.append(tabs,el('p','hub-subnote','以下为当前存档的比赛，浏览不影响你的下一场对手。'));
+    const actual=all.filter(m=>m.stage===scheduleStage);
+    const grid=el('div',scheduleStage===4?'hub-match-grid hub-bracket':'hub-match-grid');
+    for(let r=1;r<=phaseNames.length;r++){
+      if(scheduleRound&&r!==scheduleRound)continue;
+      const b=el('section','hub-match-round'),items=actual.filter(m=>m.round===r);
+      b.append(el('h4','',phaseNames[r-1]));
+      if(!items.length){
+        if(scheduleStage===4){for(let i=0;i<Math.pow(2,3-r);i++)b.append(matchRow({}));}
+        else b.append(el('p','hub-subnote','配对待定 · 等待前一阶段或轮次结束'));
+      }else for(const m of items)b.append(matchRow(m));
+      grid.append(b);
+    }
+    host.append(grid);
+  }
+  function standings(host){
+    stageControls(host,updateCompetition);
+    const state=snapshot.campaign?.state;
+    const rows=state&&scheduleStage<4?(snapshot.standingsByStage?.[scheduleStage]||MajorEngine.standings(state,scheduleStage)):[];
+    if(scheduleStage===4){host.append(el('p','hub-subnote','淘汰赛为单败制；请在赛程页查看对阵与结果。'));return;}
+    if(!rows.length){host.append(el('p','hub-subnote','此阶段尚未开赛。'));return;}
+    const table=el('table','hub-standings'),thead=el('thead'),header=el('tr');
+    for(const h of ['队伍','胜–负','布赫霍尔茨分','资格'])header.append(el('th','',h));
+    thead.append(header);table.append(thead);
+    const body=el('tbody');
+    for(const row of rows){
+      const tr=el('tr');if(row.id===snapshot.campaign?.teamId)tr.className='is-own-team';
+      const name=el('td');name.append(teamLine(row.id));
+      tr.append(name,el('td','',row.wins+'–'+row.losses),el('td','',String(row.buchholz??'—')),el('td','hub-seat '+row.status,{advanced:'已晋级',eliminated:'已淘汰',active:'进行中'}[row.status]||'待定'));body.append(tr);
+    }
+    table.append(body);host.append(table);
+  }
+  function archive(host){
+    host.append(el('p','hub-archive-note','主办方赛果 · 真实赛事只供回看，不会改变你的生涯配对。图名与比分来自该届 Major 记录。'));
+    const filter=el('div','hub-inline-tabs');
+    for(let i=1;i<=4;i++)press(filter,stageNames[i],archiveStage===i,()=>{
+      archiveStage=i;updateCompetition();E('majorHubContent').querySelectorAll('.hub-inline-tabs button')[i-1]?.focus();
+    });
+    host.append(filter);
+    const historical=typeof MAJOR_HISTORY==='undefined'?[]:MAJOR_HISTORY.filter(m=>m.stage===archiveStage);
+    const mapName=id=>({dust2:'Dust II',ancient:'Ancient',inferno:'Inferno',cache:'Cache',mirage:'Mirage',nuke:'Nuke',anubis:'Anubis',overpass:'Overpass',vertigo:'Vertigo',train:'Train'}[id]||id);
+    const roundName=m=>m.round?'第 '+m.round+' 轮':(/quarter/i.test(m.roundLabel)?'八强赛':/semi/i.test(m.roundLabel)?'半决赛':/third|3rd|bronze/i.test(m.roundLabel)?'季军赛':/^final$/i.test(m.roundLabel)?'总决赛':m.roundLabel||'淘汰赛');
+    const list=el('div','hub-archive-list');
+    for(const m of historical){
+      const item=el('details','hub-archive-match'),summary=el('summary');
+      const head=el('div','hub-archive-head');
+      head.append(el('small','',roundName(m)));
+      const line=el('div','hub-fixture-line hub-archive-line');
+      line.append(teamLine(m.teams[0]),el('strong','',m.score.join(' : ')),teamLine(m.teams[1]));
+      head.append(line);summary.append(head);item.append(summary);
+      const maps=el('ol','hub-archive-maps');
+      for(const map of m.maps){
+        const row=el('li');row.append(el('b','',mapName(map.name)),el('span','',map.score.join(' : ')));maps.append(row);
+      }
+      item.append(maps);list.append(item);
+    }
+    if(!historical.length)list.append(el('p','hub-subnote','该阶段暂无可回看的记录。'));
+    host.append(list);
+  }
+  function updateWorkspace(){
+    const tabs=E('majorWorkspace');
+    E('majorPanel').dataset.workspace=workspace;
+    tabs.replaceChildren();
+    press(tabs,'选队与首发',workspace==='roster',()=>{workspace='roster';updateWorkspace();});
+    press(tabs,'赛事中心',workspace==='competition',()=>{workspace='competition';updateWorkspace();});
+  }
+  function updateCompetition(){
+    const tabs=E('majorHubTabs'),host=E('majorHubContent');
+    tabs.replaceChildren();host.replaceChildren();
+    for(const [id,label] of [['rules','赛制'],['schedule','赛程'],['standings','积分榜'],['archive','真实赛事']])press(tabs,label,id===view,()=>{view=id;updateCompetition();});
+    ({rules,schedule,standings,archive})[view](host);
+  }
+  function init(source){
+    if(wired||!E('majorClubPicker'))return;
+    wired=true;teams=Array.isArray(source)?source:[];if(!teams.length)return;
+    E('majorPanel').classList.add('major-enhanced');E('majorWorkspace').classList.remove('hidden');E('majorClubPicker').classList.remove('hidden');E('majorCompetition').classList.remove('hidden');E('majorPickerFallback').classList.add('hidden');
+    E('majorTeamSearch').addEventListener('input',updateSelection);
+    E('majorTeam').addEventListener('change',updateSelection);
+    E('majorStarter').addEventListener('change',updateSelection);
+    updateSelection();updateWorkspace();updateCompetition();
+  }
+  function render(next={}){
+    if(!wired||!teams.length)return;
+    const firstCareer=next.campaign&&snapshot.campaign!==next.campaign;
+    snapshot=next;
+    if(firstCareer){workspace='competition';view='schedule';scheduleStage=next.current?.stage||next.campaign.state.stage||1;scheduleRound=0;}
+    updateSelection();drawFixture();updateWorkspace();updateCompetition();
+  }
+  function showHome(){
+    if(!wired||!teams.length)return;
+    workspace=snapshot.campaign?'competition':'roster';
+    updateWorkspace();
+  }
+  return {init,render,showHome};
+})();
+
+
 /* ===== src/js/major-ui.js ===== */
 // Standalone offline Major career. Game worlds are played, not simulated, for the selected roster.
 const MajorMode = (() => {
@@ -14372,7 +14830,7 @@ const MajorMode = (() => {
   function dashboard(){
     const panel=E('majorDashboard');
     panel.classList.toggle('hidden',!campaign);
-    if(!campaign){text('majorStatus','请选择队伍和首发位置。');return;}
+    if(!campaign){text('majorStatus','请选择队伍和首发位置。');MajorHub.render({campaign:null,current:null,rows:[],standingsByStage:{}});return;}
     const s=campaign.state, team=byId(campaign.teamId), p=selectedPlayer(team.id,campaign.handle);
     const current=MajorEngine.current(s);
     const rows=MajorEngine.standings(s);
@@ -14401,6 +14859,8 @@ const MajorMode = (() => {
       for(const row of rows.slice(0,16))appendResult(results,name(row.id),row.wins+'-'+row.losses+' · '+({advanced:'晋级',eliminated:'出局',active:'比赛中'}[row.status]||''));
     }
     if(!results.children.length)appendResult(results,s.status==='champion'?'冠军':'暂无赛果','');
+    const standingsByStage = Object.fromEntries([1,2,3].map(stage=>[stage,MajorEngine.standings(s,stage)]));
+    MajorHub.render({campaign,current,rows,standingsByStage});
     text('majorStatus',s.status==='champion'?'恭喜，夺得本届 Major 冠军！':
       s.status==='eliminated'?'本次未能夺冠，可保留赛果或新建征程。':
       persistence?'进度在每局结束后保存在这台电脑。中途退出不会记作失败。':'存储不可用：本次可玩，刷新可能丢失进度。');
@@ -14411,7 +14871,9 @@ const MajorMode = (() => {
     E('menu').classList.add('hidden');
     E('majorPanel').classList.remove('hidden');
     dashboard();
-    (E('majorPlay').disabled||!campaign?E('majorTeam'):E('majorPlay')).focus();
+    MajorHub.showHome();
+    const primary=E('majorPlay');
+    (campaign && !primary.disabled && primary.getClientRects().length ? primary : (E('majorTeamSearch')?.getClientRects().length ? E('majorTeamSearch') : (E('majorWorkspace')?.querySelector('[aria-pressed="true"]')||E('majorBack')))).focus();
   }
   function closePanel(reveal=true){
     replaceArmed=false;
@@ -14454,12 +14916,19 @@ const MajorMode = (() => {
       badgeNode.textContent='MAJOR / '+own.tag+' '+match.score.join(':')+' '+opp.tag+' / BO'+match.bestOf+' #'+(match.mapIndex+1);
       badgeNode.title=own.name+' vs '+opp.name;
     } else if(badgeNode) badgeNode.removeAttribute('title');
-    if(!match)return;
+    if(!match){
+      for(const bot of bots)bot.majorRole=null;
+      return;
+    }
     const own=byId(match.own), other=byId(match.other);
     const allies=own.players.filter(p=>p.handle!==match.handle), enemies=other.players;
     player.displayName=match.handle;
     let a=0,b=0;
-    for(const bot of bots)bot.name=bot.baseTeam===CT?allies[a++].handle:enemies[b++].handle;
+    for(const bot of bots){
+      const ally=bot.baseTeam===CT, member=ally?allies[a++]:enemies[b++];
+      bot.name=member.handle;
+      bot.majorRole=MajorStyles.get(ally?own.id:other.id,member.handle);
+    }
   }
   function complete(win){
     if(!match||!campaign)return false;
@@ -14487,6 +14956,7 @@ const MajorMode = (() => {
     if(campaign)E('majorStarter').value=campaign.handle;
     sel.addEventListener('change',updateStarter);
     E('majorStarter').addEventListener('change',()=>{replaceArmed=false;text('majorNew',campaign?'新建征程':'开启征程');});
+    MajorHub.init(teams());
     E('btnMajor').addEventListener('click',openPanel);
     for(const id of ['majorBack','majorExit']) E(id).addEventListener('click',()=>closePanel());
     E('majorNew').addEventListener('click',newCareer);
@@ -14494,7 +14964,7 @@ const MajorMode = (() => {
     E('majorPanel').addEventListener('keydown',event=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePanel();}
       if(event.key!=='Tab')return;
-      const focusable=[...E('majorPanel').querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(el=>el.getClientRects().length);
+      const focusable=[...E('majorPanel').querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),summary,a[href],[tabindex="0"]')].filter(el=>el.getClientRects().length);
       const first=focusable[0],last=focusable.at(-1);
       if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){event.preventDefault();(event.shiftKey?last:first).focus();}
     });

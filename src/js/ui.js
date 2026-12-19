@@ -1221,6 +1221,7 @@ function quitToMenu() {
   G.state = 'menu'; G.paused = false; G.buyOpen = false; G.softUnlock = false; G.fallbackLock = false;
   G.flashTimer = 0; G.dmgFlash = 0; G.shake = 0;
   clearTimeout(bannerTimer); clearTimeout(toastTimer);
+  UI.toast.classList.add('hidden');
   hideScoreboard();
   UI.hud.classList.add('hidden');
   UI.pause.classList.add('hidden');

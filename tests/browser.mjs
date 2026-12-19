@@ -95,6 +95,8 @@ try {
   out.visualTour=5;
  }
  const src=process.argv[4]||fileURLToPath(new URL('./browser-scenarios.js',import.meta.url));if(src!=='--smoke')out.scenarios=await ev(fs.readFileSync(src,'utf8'));
+ const afterShot=process.env.DUST_SCREENSHOT_AFTER;
+ if(afterShot){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(afterShot,Buffer.from(p.data,'base64'));}
  out.errors=errors;out.external=external;
  console.log(JSON.stringify(out,null,2));
  if(errors.length||external.length)process.exitCode=1;

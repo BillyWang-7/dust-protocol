@@ -54,7 +54,7 @@ const MajorMode = (() => {
   function dashboard(){
     const panel=E('majorDashboard');
     panel.classList.toggle('hidden',!campaign);
-    if(!campaign){text('majorStatus','请选择队伍和首发位置。');return;}
+    if(!campaign){text('majorStatus','请选择队伍和首发位置。');MajorHub.render({campaign:null,current:null,rows:[],standingsByStage:{}});return;}
     const s=campaign.state, team=byId(campaign.teamId), p=selectedPlayer(team.id,campaign.handle);
     const current=MajorEngine.current(s);
     const rows=MajorEngine.standings(s);
@@ -83,6 +83,8 @@ const MajorMode = (() => {
       for(const row of rows.slice(0,16))appendResult(results,name(row.id),row.wins+'-'+row.losses+' · '+({advanced:'晋级',eliminated:'出局',active:'比赛中'}[row.status]||''));
     }
     if(!results.children.length)appendResult(results,s.status==='champion'?'冠军':'暂无赛果','');
+    const standingsByStage = Object.fromEntries([1,2,3].map(stage=>[stage,MajorEngine.standings(s,stage)]));
+    MajorHub.render({campaign,current,rows,standingsByStage});
     text('majorStatus',s.status==='champion'?'恭喜，夺得本届 Major 冠军！':
       s.status==='eliminated'?'本次未能夺冠，可保留赛果或新建征程。':
       persistence?'进度在每局结束后保存在这台电脑。中途退出不会记作失败。':'存储不可用：本次可玩，刷新可能丢失进度。');
@@ -93,7 +95,9 @@ const MajorMode = (() => {
     E('menu').classList.add('hidden');
     E('majorPanel').classList.remove('hidden');
     dashboard();
-    (E('majorPlay').disabled||!campaign?E('majorTeam'):E('majorPlay')).focus();
+    MajorHub.showHome();
+    const primary=E('majorPlay');
+    (campaign && !primary.disabled && primary.getClientRects().length ? primary : (E('majorTeamSearch')?.getClientRects().length ? E('majorTeamSearch') : (E('majorWorkspace')?.querySelector('[aria-pressed="true"]')||E('majorBack')))).focus();
   }
   function closePanel(reveal=true){
     replaceArmed=false;
@@ -136,12 +140,19 @@ const MajorMode = (() => {
       badgeNode.textContent='MAJOR / '+own.tag+' '+match.score.join(':')+' '+opp.tag+' / BO'+match.bestOf+' #'+(match.mapIndex+1);
       badgeNode.title=own.name+' vs '+opp.name;
     } else if(badgeNode) badgeNode.removeAttribute('title');
-    if(!match)return;
+    if(!match){
+      for(const bot of bots)bot.majorRole=null;
+      return;
+    }
     const own=byId(match.own), other=byId(match.other);
     const allies=own.players.filter(p=>p.handle!==match.handle), enemies=other.players;
     player.displayName=match.handle;
     let a=0,b=0;
-    for(const bot of bots)bot.name=bot.baseTeam===CT?allies[a++].handle:enemies[b++].handle;
+    for(const bot of bots){
+      const ally=bot.baseTeam===CT, member=ally?allies[a++]:enemies[b++];
+      bot.name=member.handle;
+      bot.majorRole=MajorStyles.get(ally?own.id:other.id,member.handle);
+    }
   }
   function complete(win){
     if(!match||!campaign)return false;
@@ -169,6 +180,7 @@ const MajorMode = (() => {
     if(campaign)E('majorStarter').value=campaign.handle;
     sel.addEventListener('change',updateStarter);
     E('majorStarter').addEventListener('change',()=>{replaceArmed=false;text('majorNew',campaign?'新建征程':'开启征程');});
+    MajorHub.init(teams());
     E('btnMajor').addEventListener('click',openPanel);
     for(const id of ['majorBack','majorExit']) E(id).addEventListener('click',()=>closePanel());
     E('majorNew').addEventListener('click',newCareer);
@@ -176,7 +188,7 @@ const MajorMode = (() => {
     E('majorPanel').addEventListener('keydown',event=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePanel();}
       if(event.key!=='Tab')return;
-      const focusable=[...E('majorPanel').querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(el=>el.getClientRects().length);
+      const focusable=[...E('majorPanel').querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),summary,a[href],[tabindex="0"]')].filter(el=>el.getClientRects().length);
       const first=focusable[0],last=focusable.at(-1);
       if((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)){event.preventDefault();(event.shiftKey?last:first).focus();}
     });

@@ -80,7 +80,7 @@ const BOT_BUY_ORDER = {
   T: { rifle: ['ak47','sg553','galil','mac10'], scope: ['awp','ssg08','galil','mac10'], utility: ['ak47','galil','mac10','ump45'] }
 };
 function pickBotPurchase(bot, roundNum, carryGear = false, carryGun = carryGear) {
-  const style = BOT_BUY_STYLE[(bot.index || 0) % BOT_BUY_STYLE.length];
+  const style = bot.majorRole?.buy || BOT_BUY_STYLE[(bot.index || 0) % BOT_BUY_STYLE.length];
   const pistol = bot.team === CT ? 'usp' : 'glock';
   const order = BOT_BUY_ORDER[bot.team] || BOT_BUY_ORDER.T;
   const moneyBefore = Math.max(0, Math.floor(bot.money ?? 800));
@@ -179,6 +179,8 @@ function assignAttackOrders(team, site, kind) {
       if (role === 'entry' || role === 'splitLead') v += WEAPONS[b.weapon]?.scope ? 12 : (b.buyStyle === 'entry' ? -5 : 0);
       if (role === 'support') v -= (b.nades?.flash || b.nades?.smoke ? 8 : 0) + (b.buyStyle === 'utility' ? 4 : 0);
       if (role === 'flank') v += b.buyStyle === 'scope' ? 3 : 0;
+      const pref=b.majorRole;
+      if (pref) v -= role==='entry'||role==='splitLead' ? pref.entry : role==='support' ? pref.support : role==='lurk' ? pref.lurk : 0;
       return v;
     };
     remaining.sort((a,b)=>score(a)-score(b) || a.teamSlot-b.teamSlot);
@@ -261,7 +263,8 @@ function assignDefenseOrders(team) {
   const reserve = n === 5 && (shape === 'balanced' || shape === 'forward');
   if (reserve) {
     const hold=[27,9], pt=tileCenter(...hold);
-    available.sort((a,b)=>Math.hypot(a.pos.x-pt.x,a.pos.z-pt.z)-Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z) || a.teamSlot-b.teamSlot);
+    const reserveScore=b=>Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z)-(b.majorRole?.reserve || 0);
+    available.sort((a,b)=>reserveScore(a)-reserveScore(b) || a.teamSlot-b.teamSlot);
     const b=available.shift();
     b.homeSite='MID'; b.holdIdx=0; b.holdTile=hold; b.anchorTile=hold.slice();
     b.holdYaw=0; b.holdT=12;
@@ -277,7 +280,8 @@ function assignDefenseOrders(team) {
       const hold = CT_HOLDS[site][slot];
       const pt = tileCenter(...hold);
       const score = b => Math.hypot(b.pos.x-pt.x,b.pos.z-pt.z) -
-        (i === 0 && (b.defuseKit || b.buyStyle === 'scope') ? 3.5 : 0);
+        (i === 0 && (b.defuseKit || b.buyStyle === 'scope') ? 3.5 : 0) -
+        (i === 0 ? b.majorRole?.anchor || 0 : 0);
       available.sort((a,b)=>score(a)-score(b) || a.teamSlot-b.teamSlot);
       const b = available.shift();
       if (!b) continue;

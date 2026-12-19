@@ -7,3 +7,7 @@
 - 本作模拟未亲自参加的比赛，使用固定随机种子；赛果不是现实赛果回放。瑞士轮按战绩、对手强度、种子和避免重复交手自动配对；罕见平分按游戏内部确定顺序处理。
 - **当前只有一张原创沙城地图**。BO3、BO5 按正式系列赛输赢推进，但每局都用这张地图；无真实地图池、地图禁选和季军赛。名单依照赛事公开阵容，场内使用玩家的正式比赛 ID，不制作选手肖像或模拟真人言行。
 - 阵容和队徽来自 [PGL 官方赛事](https://www.pglesports.com/cs2/pgl-major-singapore-2026/)，赛制参考 [Valve Major 补充规则](https://github.com/ValveSoftware/counter-strike_rules_and_regs/blob/main/major-supplemental-rulebook.md#format) 和 [PGL 参赛队伍](https://news.pglesports.com/news/1794212657579-32-teams-one-trophy-meet-the-field-at-pgl-major-singapore-2026)。本模式为非官方爱好者作品；标识仅用于识别对应参赛队伍，不表示授权、合作或背书。
+
+在后续工作稿里，**选队与首发**可按阶段筛选或输入队名、选手 ID、公开姓名搜索。**赛事中心**独立提供赛制、分阶段赛程、积分榜和淘汰赛对阵，没排到的场次会标成待定。可查看部分选手经公开资料核对的职责，不影响你所操控的队员。见 [Major 风格记录](MAJOR-STYLES.md)。
+
+**真实赛事**页收录主办方发布的 107 场真实系列赛、208 张实际对局地图。可按阶段展开每场和各图比分；只供参考，不会改变或解锁你的模拟赛程。数据核对：[PGL 官方比分](https://www.pglesports.com/data/scoreboards/pgl-major-singapore-2026.json)。

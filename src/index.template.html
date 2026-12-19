@@ -283,23 +283,33 @@
   <div id="majorPanel" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="majorTitle">
     <div class="major-shell">
       <header class="major-mast">
-        <div><span class="major-kicker">DUST PROTOCOL / TOURNAMENT</span><h2 id="majorTitle">Major 锦标赛</h2><p>选一支队伍，接替一名首发，亲自打完晋级之路。</p></div>
+        <div><span class="major-kicker">新加坡 · 2026 / 独立赛事模拟</span><h2 id="majorTitle">PGL Major Singapore 2026</h2><p>32 支俱乐部 · 三个瑞士阶段 · 八强单败淘汰</p></div>
         <button type="button" class="btn-ghost" id="majorBack">返回主菜单</button>
       </header>
+      <nav id="majorWorkspace" class="hub-inline-tabs hub-workspace hidden" aria-label="Major 导航"></nav>
       <section class="major-setup" id="majorSetup" aria-labelledby="majorSetupTitle">
         <h3 id="majorSetupTitle">组建参赛阵容</h3>
-        <div class="major-pickers">
+        <div id="majorClubPicker" class="hub-club-picker hidden">
+          <div class="hub-toolbar"><div id="majorClubFilters" class="hub-inline-tabs" role="group" aria-label="按参赛阶段筛选队伍"></div><input id="majorTeamSearch" type="search" placeholder="搜索俱乐部或选手" aria-label="搜索俱乐部或选手"></div>
+          <div id="majorClubGrid" class="hub-club-grid"></div>
+          <p id="majorClubEmpty" class="hidden">没有符合条件的队伍。</p>
+          <div class="hub-roster-head"><h4 id="majorRosterTitle">首发名单</h4><span>选择你要接替的首发</span></div>
+          <div id="majorPeopleGrid" class="hub-people-grid"></div>
+        </div>
+        <div class="major-pickers" id="majorPickerFallback">
           <div><label for="majorTeam">参赛队伍</label><select id="majorTeam"></select></div>
           <div><label for="majorStarter">接替首发</label><select id="majorStarter"></select></div>
         </div>
         <button type="button" class="btn-primary" id="majorNew">开启征程</button>
       </section>
+      <div class="major-match-center">
       <section class="major-dashboard hidden" id="majorDashboard" aria-labelledby="majorCampaignTitle">
         <div class="major-dashboard-head">
           <div class="major-team-badge" id="majorBadge" aria-hidden="true">DP</div>
           <div><span class="major-kicker">当前征程</span><h3 id="majorCampaignTitle">我的战队</h3></div>
           <div id="majorTrophy" class="major-trophy"></div>
         </div>
+        <div id="majorFixture" class="hub-fixture hidden"></div>
         <dl class="major-metrics">
           <div><dt>赛段</dt><dd id="majorStage">—</dd></div>
           <div><dt>当前对阵</dt><dd id="majorSeries">—</dd></div>
@@ -313,6 +323,11 @@
           <h4 id="majorResultsTitle">赛程与赛果</h4><div id="majorResults"></div>
         </section>
       </section>
+      <section id="majorCompetition" class="hub-competition hidden" aria-label="赛事中心">
+        <div id="majorHubTabs" role="group" class="hub-inline-tabs hub-major-tabs" aria-label="赛事中心栏目"></div>
+        <div id="majorHubContent"></div>
+      </section>
+      </div>
       <p id="majorStatus" class="major-status" role="status"></p>
       <footer class="major-fineprint">非官方爱好者模拟，与 Valve 或参赛队伍无关。本作仅一张原创地图；系列赛中的每局均在同一张地图进行。</footer>
     </div>

@@ -1,0 +1,38 @@
+(() => {
+  const E=id=>document.getElementById(id), checks=[];
+  const must=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
+  const click=(group,text)=>[...E(group).querySelectorAll('button')].find(b=>b.textContent===text).click();
+  window.__DP.quitToMenu();
+  E('btnMajor').click();
+  must(E('majorClubGrid').querySelectorAll('.hub-club-card').length===32,'all invited teams shown with crest cards');
+  click('majorWorkspace','赛事中心');
+  click('majorHubTabs','赛制');
+  must(E('majorHubContent').textContent.includes('总决赛 BO5'),'format accessible before selecting a club');
+  click('majorHubTabs','真实赛事');
+  const archive=E('majorHubContent').querySelectorAll('.hub-archive-match');
+  must(archive.length>=7 && E('majorHubContent').textContent.includes('FURIA'),'official playoff results available before creating a career');
+  const finale=[...archive].find(node=>node.textContent.includes('FURIA')&&node.textContent.includes('Natus Vincere')&&node.textContent.includes('Cache'));
+  must(!!finale && finale.querySelector('.hub-archive-maps').children.length===4,'official final expands to its four actually played maps');
+  click('majorWorkspace','选队与首发');
+  click('majorClubFilters','第三阶段');
+  must(E('majorClubGrid').children.length===8,'entry stage filter returns eight stage-three seeds');
+  const query=E('majorTeamSearch');query.value='KSCERATO';query.dispatchEvent(new Event('input'));
+  must(E('majorClubGrid').children.length===1,'search matches a real handle');
+  E('majorClubGrid').firstElementChild.click();
+  const chosen=E('majorPeopleGrid').querySelector('[data-handle=KSCERATO]');chosen.click();
+  must(E('majorStarter').value==='KSCERATO'&&E('majorPeopleGrid').querySelectorAll('.hub-person').length===5&&E('majorPeopleGrid').querySelector('[data-handle=KSCERATO]').textContent.includes('你接替'),'club selection reveals real starters and visibly marks replacement');
+  E('majorNew').click();
+  if(E('majorNew').textContent.includes('确认'))E('majorNew').click();
+  must(E('majorFixture').querySelectorAll('.hub-crest').length===2&&E('majorFixture').textContent.includes('BO3'),'live career fixture displays both emblems and series format');
+  const fixture=E('majorFixture').textContent;
+  click('majorHubTabs','赛程');
+  must(E('majorHubContent').querySelectorAll('.hub-match').length>0&&E('majorHubContent').textContent.includes('配对待定'),'schedule has resolved current fixtures and future placeholders');
+  click('majorHubTabs','积分榜');
+  must(E('majorHubContent').querySelectorAll('tbody tr').length===16&&E('majorHubContent').querySelector('.is-own-team'),'standings show qualified stage field and self');
+  must(E('majorFixture').textContent===fixture,'browsing schedule and standings does not change career fixture');
+  click('majorHubTabs','赛程');
+  must(E('toast').classList.contains('hidden'),'old in-match toast cannot cover the tournament schedule');
+  const board=E('majorDashboard').getBoundingClientRect(),comp=E('majorCompetition').getBoundingClientRect();
+  if(innerWidth>=920) must(comp.left>board.right && E('majorHubContent').querySelector('.hub-match').getBoundingClientRect().top<innerHeight,'desktop shows next fixture and schedule rows side by side above the fold');
+  return {passed:checks.length,checks};
+})()
