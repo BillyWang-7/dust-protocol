@@ -317,13 +317,15 @@ function mainLoop(now) {
   const playing = G.state === 'playing' && !G.paused && !G.buyOpen;
   const measureFrame = playing && video.lastMode === 'playing';
   let steps = 0, simCpuMs = 0;
-  if (playing) {
+  DustOnline.frame(now,rawDt);
+  if (playing && !DustOnline.isGuest()) {
     if (measureFrame) collectFrameTiming(rawDt);
     const start = measureFrame ? performance.now() : 0;
     steps = simulationClock.advance(measureFrame ? rawDt : 1 / 60, stepSim);
     if (measureFrame) simCpuMs = performance.now() - start;
   } else {
     simulationClock.reset();
+    if(playing&&DustOnline.isGuest())steps=1;
   }
   const menu = G.state === 'menu';
   const frozen = !playing && !menu;
@@ -386,6 +388,7 @@ function boot() {
     initTeamRadioPresentation();
     bindEvents();
     MajorMode.bind();
+    DustOnline.bind();
     botGroup.visible = false;
     onResize();
     G.menuT = 0;

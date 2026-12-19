@@ -38,6 +38,9 @@ const jsFiles = [
   'src/js/major-styles.js',
   'src/js/major-hub.js',
   'src/js/major-ui.js',
+  'src/js/online-host.js',
+  'src/js/online-guest.js',
+  'src/js/online-client.js',
   'src/js/main.js'
 ];
 
@@ -88,7 +91,7 @@ function releaseHistory(markdown) {
 const releases=releaseHistory(read('CHANGELOG.md'));
 const releaseOptions=releases.map(r=>'<option value="'+r.version+'">'+escapeHtml(r.version+(r.label?' · '+r.label:''))+'</option>').join('\n');
 const releaseContent=releases.map(r=>'<article data-release="'+r.version+'" hidden><h3>'+escapeHtml(r.version+(r.label?' · '+r.label:''))+'</h3>'+renderReleaseBody(r.content)+'</article>').join('\n');
-const css = ['src/style.css','src/menu-v2.css','src/hud-readability.css'].map(read).join('\n');
+const css = ['src/style.css','src/menu-v2.css','src/hud-readability.css','src/online.css'].map(read).join('\n');
 let html = read('src/index.template.html');
 for (const marker of ['/*__CSS__*/','/*__THREE__*/','/*__GAME__*/','/*__RELEASE_OPTIONS__*/','/*__RELEASE_CONTENT__*/']) {
   if (html.split(marker).length !== 2) throw new Error('Expected one template marker: '+marker);

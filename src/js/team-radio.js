@@ -37,6 +37,11 @@ const TeamRadio = (() => {
     if(!queued.length||G.time<availableAt)return;
     const x=queued.shift();
     last[x.key]=G.time+x.cooldown;
+    if(x.key==='local-auto'){
+      const area=x.kind==='contactA'?'A':x.kind==='contactB'?'B':'other';
+      const buddyKey='contact-'+area;
+      last[buddyKey]=Math.max(last[buddyKey]||0,G.time+4.5);
+    }
     availableAt=G.time+2.75;currentPriority=x.priority;
     if(typeof presentTeamRadio==='function')presentTeamRadio({
       kind:x.kind,text:lines[x.kind],speaker:x.speaker,priority:x.priority,duration:2.7
@@ -54,11 +59,16 @@ const TeamRadio = (() => {
       });
       flush();
     }else if(kind==='playerContact'&&active()){
-      const sight=data.sight;
+      const {sight,automatic=false,valid}=data;
       if(!player.alive||!sight||!(sight.expires>G.time))return;
-      const report=sight.site==='A'||sight.site==='B'?'contact'+sight.site:'contact';
-      enqueue(report,{key:'local-spot',speaker:{name:player.displayName||'你'},priority:2,ttl:1.3,cooldown:3,
-        valid:()=>player.alive&&sight.expires>G.time});
+      const area=sight.site==='A'||sight.site==='B'?sight.site:'other';
+      const report=area==='other'?'contact':'contact'+area;
+      if(automatic&&(typeof valid!=='function'||!valid()||last['contact-'+area]>G.time||queued.some(x=>x.key==='contact-'+area)))return;
+      if(!automatic)queued=queued.filter(x=>x.key!=='local-auto');
+      const ok=enqueue(report,{key:automatic?'local-auto':'local-spot',speaker:{name:player.displayName||'\u4f60'},
+        priority:automatic?.8:2,ttl:automatic?.55:1.3,cooldown:automatic?12:3,
+        valid:()=>player.alive&&sight.expires>G.time&&(!automatic||valid()&&!(last['contact-'+area]>G.time))});
+      if(ok&&!automatic&&currentPriority<2)availableAt=G.time;
       flush();
     }else if(kind==='utilityOrder'&&active()){
       const {team,action,speaker,valid}=data;

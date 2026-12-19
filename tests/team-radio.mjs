@@ -93,5 +93,23 @@ reserve(CT,'molotov');assert.equal(heardKind(),'utilitySmoke','team-wide cooldow
 G.time=87;TeamRadio.event('playerContact',{sight:{site:'B',expires:89.4}});at(89);
 assert.equal(heardKind(),'utilitySmoke','brief manual report expires rather than becoming a delayed team call');
 G.time=90;TeamRadio.event('playerContact',{sight:{site:'A',expires:92}});assert.equal(heardKind(),'contactA','manual player call shares confirmed site with the player team radio');
+
+G.round++;G.phase='live';G.phaseTime=70;G.time=101;
+const auto=()=>({site:'B',expires:G.time+2.1}), counted=heard.length;
+let localSight=true;
+TeamRadio.event('playerContact',{sight:auto(),automatic:true,valid:()=>localSight});
+assert.equal(heard.at(-1).priority,.8,'automatic calls stay below deliberate teammate coordination');
+G.time=101.2;TeamRadio.event('playerContact',{sight:{site:'A',expires:103},valid:()=>true});
+assert.equal(heardKind(),'contactA','manual Z promptly supersedes lower-priority automatic voice');
+G.time=105;TeamRadio.event('playerContact',{sight:auto(),automatic:true,valid:()=>localSight});
+assert.equal(heard.length,counted+2,'automatic radio has independent cooldown');
+G.round++;G.time=117;TeamRadio.event('utilityOrder',{team:CT,action:'flash',speaker:ct,valid:()=>true});
+G.time=117.2;TeamRadio.event('playerContact',{sight:auto(),automatic:true,valid:()=>localSight});
+assert.equal(heardKind(),'utilityFlash','automatic contact will not interrupt an imminent throw');
+localSight=false;at(118);at(121);
+assert.equal(heardKind(),'utilityFlash','occluded automatic contact is no longer queued');
+G.round++;G.time=126;player.alive=false;
+TeamRadio.event('playerContact',{sight:auto(),automatic:true,valid:()=>true});
+assert.equal(heardKind(),'utilityFlash','dead local player has no auto radio');
 console.log('Radio: utility reservation, manual call, team order acceptance, expiry, enemy isolation, action cooldown; ally/current sight, no memory or flash, 3D blocking, objective knowledge, cooldown, stale suppression, public clock, round outcome, pause/exhibition.');
 `,vmState);

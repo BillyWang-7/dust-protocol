@@ -190,7 +190,7 @@ function startRound(first) {
   bomb.mesh.visible = false;
   bomb.ledMat.color.setHex(0xff2a1a); bomb.ledMat.emissive.setHex(0xff2a1a);
   if (bomb.glowMat) bomb.glowMat.color.setHex(0xff3b22);
-  const candidates = bots.filter(b => b.team === TT && b.alive);
+  const candidates = bots.filter(b => b.team === TT && b.alive && !b.remoteHuman);
   // Include the attacking player some rounds, not every round. Bots escort the current carrier.
   if (!G.cpuOnly && player.team === TT && (G.round - 1) % 3 === 0) bomb.carrier = player;
   else bomb.carrier = candidates.length ? candidates[(G.round-1 + (G.tSite === 'B' ? 2 : 0)) % candidates.length] : null;

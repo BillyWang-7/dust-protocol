@@ -415,7 +415,7 @@ let lastSpectateMode = '';
 function canFreeSpectate() {
   if (!player || player.alive || G.state !== 'playing') return false;
   const alive = bots.filter(seat => seat.alive);
-  return (G.cpuOnly || alive.length > 0) && alive.every(seat => seat.isBot === true);
+  return (G.cpuOnly || alive.length > 0) && alive.every(seat => seat.isBot === true && !seat.remoteHuman);
 }
 function isFreeSpectator() { return !!G.spectateFree && canFreeSpectate(); }
 function cycleSpectatePerspective() {

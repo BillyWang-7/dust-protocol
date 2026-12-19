@@ -1202,6 +1202,7 @@ function startGameFromMenu(noLock = false, options = {}) {
 }
 
 function pauseGame() {
+  if(typeof DustOnline!=='undefined'&&DustOnline.isLive()){clearHeldInput();return;}
   if (G.state !== 'playing' || G.paused) return;
   blurActive();
   if (G.buyOpen) { closeBuyMenu(true); }
@@ -1405,6 +1406,7 @@ function bindEvents() {
   });
 
   document.addEventListener('mousedown', (e) => {
+    if(DustOnline.panelOpen())return;
     if (G.state !== 'playing' || G.paused || G.buyOpen) return;
     const t = e.target;
     if (t && t.closest && t.closest('button, input, .overlay, .screen')) return;
@@ -1427,6 +1429,7 @@ function bindEvents() {
   });
   document.addEventListener('contextmenu', (e) => { e.preventDefault(); });
   document.addEventListener('wheel', (e) => {
+    if(DustOnline.isGuest()||DustOnline.panelOpen())return;
     if (G.state !== 'playing' || G.paused || G.buyOpen || !player || !player.alive) return;
     if ((!G.locked && !G.fallbackLock) || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();
@@ -1434,6 +1437,7 @@ function bindEvents() {
   }, { passive: false });
 
   document.addEventListener('keydown', (e) => {
+    if(DustOnline.panelOpen())return;
     if (takeBindingKey(e)) return;
     if (e.isComposing || e.altKey || e.metaKey) return;
     const code = logicalGameCode(e.code);
@@ -1442,6 +1446,7 @@ function bindEvents() {
       if (e.repeat) return;
       if (G.buyOpen) { closeBuyMenu(); return; }
       if (G.scoreOpen) { hideScoreboard(); return; }
+      if(DustOnline.isLive()){DustOnline.showPanel();return;}
       if (G.state === 'playing' && G.paused) {
         if (performance.now() - (G.pausedAt || 0) > 260) resumeGame();
         return;
@@ -1451,6 +1456,7 @@ function bindEvents() {
     }
     if (G.state === 'playing' && G.paused) return;
     if (code === 'Tab') {
+      if(DustOnline.isGuest()){e.preventDefault();return;}
       if (pointerInputActive()) {
         e.preventDefault();
         if (!e.repeat) showScoreboard();
@@ -1458,6 +1464,7 @@ function bindEvents() {
       return;
     }
     if (code === 'KeyB' && !e.repeat) {
+      if(DustOnline.isLive()){e.preventDefault();showToast("联机体验不开放购买。",1.3);return;}
       if (G.state !== 'playing' || G.cpuOnly) return;
       e.preventDefault();
       if (G.buyOpen) { closeBuyMenu(); return; }
@@ -1484,12 +1491,13 @@ function bindEvents() {
     }
     if (!pointerInputActive() || isTypingTarget(e)) return;
     if (!G.locked && G.fallbackLock) tryRelock();
-    if (code === 'Enter' && G.phase === 'buy' && !e.repeat) { e.preventDefault(); beginLivePhase(); return; }
+    if (code === 'Enter' && G.phase === 'buy' && !e.repeat) { e.preventDefault(); if(!DustOnline.isLive())beginLivePhase(); return; }
     // A bound game key belongs to play, including Ctrl+R while crouching.
     // Auto-repeat must never re-arm a hold that an overlay or focus loss cleared.
     e.preventDefault();
     if (e.repeat) return;
     holdGamePhysical(e.code, code);
+    if(DustOnline.isGuest())return;
     if (!player.alive) {
       if (code === 'Space' && !isFreeSpectator()) cycleSpectatedBot();
       else if (code === 'KeyV') cycleSpectatePerspective();

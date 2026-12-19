@@ -317,6 +317,7 @@ function issueOrders() {
   G.nextCTPlanCheck = 0;
   G.botUtility = null;
   G.nextHumanBotContact = 0;
+  G.humanAutoContact = null;
   for (const b of bots) { b.teamIntel = null; b.supportOrder = null; b.utilityCover = null; b.nextPanicUtility=0; }
 }
 
@@ -361,7 +362,7 @@ function botThreatCue(bot) {
 function botContactKey(target) {
   return target?.id || (target?.isPlayer ? 'human' : target?.name);
 }
-function publishBotContact(observer, target, distance) {
+function publishBotContact(observer,target,distance,source='bot') {
   if ((G.phase !== 'live' && G.phase !== 'planted') || !observer.alive ||
       G.time < (observer.flashUntil || 0) || !target.alive || target.isMemory ||
       observer.team === target.team) return;
@@ -371,13 +372,13 @@ function publishBotContact(observer, target, distance) {
   const previous = board[key];
   const observerNearby = previous && observer === previous.observer &&
     G.time-previous.seenAt < .22 && Math.hypot(previous.x-target.pos.x,previous.z-target.pos.z)<1.2;
-  if (observerNearby) return;
+  if (observerNearby && source!=='manual') return;
   const eye = new THREE.Vector3(observer.pos.x, observer.pos.y + (observer.isPlayer ? (observer.eye || 1.62) : 1.62-(observer.crouchK || 0)*.44), observer.pos.z);
   const dx = target.pos.x-eye.x, dy = target.pos.y+1.15-eye.y, dz = target.pos.z-eye.z;
   const d = Math.hypot(dx,dy,dz);
   if (d > .06 && rayWorld(eye,new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) return;
   const packet = Object.freeze({x:target.pos.x, y:target.pos.y, z:target.pos.z,
-    seenAt:G.time, expires:G.time+2.1, observer, key,
+    seenAt:G.time, expires:G.time+2.1, observer, key, source,
     fromX:observer.pos.x, fromZ:observer.pos.z,
     carries:observer.team===CT && distance<=24 && bomb?.state==='carried' && bomb.carrier===target,
     site:plantSiteAt(target.pos.x,target.pos.z)});
@@ -385,29 +386,75 @@ function publishBotContact(observer, target, distance) {
   return packet;
 }
 
-// Manual contact uses the player's eyes, never spectator camera, allied radar or opponent state.
-function reportHumanBotContact() {
-  if (!player?.alive || G.cpuOnly || G.state!=='playing' || G.paused || G.buyOpen ||
-      (G.phase!=='live' && G.phase!=='planted') || G.flashTimer>.2 || G.time<(G.nextHumanBotContact||0)) return null;
-  const yaw=player.yaw||0, pitch=player.pitch||0, cp=Math.cos(pitch);
-  const fx=-Math.sin(yaw)*cp, fy=Math.sin(pitch), fz=-Math.cos(yaw)*cp;
-  const fromY=player.pos.y+(player.eye||1.62);
+// Local sight is independent of spectators, minimap data and ally observations.
+function canReportHumanContact() {
+  return !!player?.alive&&!G.cpuOnly&&G.state==='playing'&&!G.paused&&!G.buyOpen&&
+    (G.phase==='live'||G.phase==='planted')&&G.flashTimer<=.2;
+}
+function findHumanContact(manual) {
+  const yaw=(player.yaw||0)+(player.recoilY||0),pitch=(player.pitch||0)+(player.recoilP||0),cp=Math.cos(pitch);
+  const fx=-Math.sin(yaw)*cp,fy=Math.sin(pitch),fz=-Math.cos(yaw)*cp;
+  const from=new THREE.Vector3(player.pos.x,player.pos.y+(player.eye||1.62),player.pos.z);
+  // Conservative central cone becomes narrower inside a scope instead of
+  // reporting outside the lens. Z deliberately selects a tighter cone.
+  const fov=typeof camera!=='undefined' ? (camera?.fov||75) : 75;
+  const maxAngle=Math.min(manual?.36:.54,fov*Math.PI/360*.87);
+  const minDot=Math.cos(maxAngle);
   let best=null,score=-Infinity;
   for (const b of bots) {
-    if (!b.alive || b.team===player.team || !botSeenBy(b,player)) continue;
-    const dx=b.pos.x-player.pos.x, dy=b.pos.y+1.15-fromY, dz=b.pos.z-player.pos.z;
+    if (!b.alive||b.team===player.team) continue;
+    const dx=b.pos.x-from.x,dy=b.pos.y+1.15-from.y,dz=b.pos.z-from.z;
     const d=Math.hypot(dx,dy,dz);
-    if (d<.08 || d>42) continue;
+    if (d<.08||d>42) continue;
     const dot=(dx*fx+dy*fy+dz*fz)/d;
-    if (dot<.90 || rayWorld(new THREE.Vector3(player.pos.x,fromY,player.pos.z),
-          new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) continue;
+    if (dot<minDot||!botSeenBy(b,player)||rayWorld(from,new THREE.Vector3(dx/d,dy/d,dz/d),d-.03)) continue;
     const rank=dot-d*.0012;
-    if (rank>score) { score=rank;best={b,d}; }
+    if (rank>score) {score=rank;best={b,d};}
   }
+  return best;
+}
+function reportHumanBotContact() {
+  if (!canReportHumanContact()||G.time<(G.nextHumanBotContact||0)) return null;
+  const best=findHumanContact(true);
   if (!best) return null;
-  const p=publishBotContact(player,best.b,best.d);
+  const p=publishBotContact(player,best.b,best.d,'manual');
   if (p) G.nextHumanBotContact=G.time+3.1;
   return p||null;
+}
+function updateHumanAutoContact() {
+  if (!canReportHumanContact()) {
+    // Preserve rate limits, but never let a blackout, buy menu or a dead
+    // viewpoint count toward uninterrupted verification.
+    if (G.humanAutoContact) G.humanAutoContact.key=null;
+    return;
+  }
+  const state=G.humanAutoContact||={nextScan:0,nextIntel:0,nextVoice:0,lastSeen:-1,key:null,since:0,spokenKey:null};
+  if (G.time<state.nextScan) return;
+  state.nextScan=G.time+.07;
+  const best=findHumanContact(false);
+  const key=best&&botContactKey(best.b);
+  if (!key) {
+    state.key=null;
+    if (G.time-state.lastSeen>.55) state.spokenKey=null;
+    return;
+  }
+  if (G.time-state.lastSeen>.55) state.spokenKey=null;
+  if (state.key!==key||G.time-state.lastSeen>.16) {state.key=key;state.since=G.time;}
+  state.lastSeen=G.time;
+  if (G.time-state.since<.22||G.time<state.nextIntel) return;
+  const sight=publishBotContact(player,best.b,best.d,'automatic');
+  if (!sight) return;
+  state.nextIntel=G.time+1.35;
+  if (G.time>=state.nextVoice&&key!==state.spokenKey&&typeof TeamRadio!=='undefined') {
+    state.spokenKey=key;
+    state.nextVoice=G.time+12;
+    TeamRadio.event('playerContact',{sight,automatic:true,valid:()=>{
+      if (!canReportHumanContact()||G.humanAutoContact!==state||state.key!==key||
+          G.time-state.lastSeen>.16) return false;
+      const still=findHumanContact(false);
+      return !!still&&botContactKey(still.b)===key;
+    }});
+  }
 }
 
 function dispatchBotIntel() {
@@ -1978,6 +2025,7 @@ function updateBotVisual(bot, dt) {
 function updateBots(dt) {
   for (const b of bots) {
     if (!b.mesh.root.visible) continue;
+    if (typeof NetHost !== 'undefined' && NetHost.owns(b)) { NetHost.tick(dt); continue; }
     if (G.phase === 'buy' || G.state !== 'playing') {
       if (!b.alive) { b.deathT += dt; updateBotVisual(b, dt); }
       else {
@@ -1997,6 +2045,7 @@ function updateBots(dt) {
     updateBot(b, dt);
     if (b.alive && player.alive && b.team !== player.team && !b.knownWeaponId) markWeaponKnown(b);
   }
+  updateHumanAutoContact();
   if (G.phase === 'live' || G.phase === 'planted') {
     if (G.time >= (G.nextBotIntel || 0)) {
       G.nextBotIntel=G.time+.22;

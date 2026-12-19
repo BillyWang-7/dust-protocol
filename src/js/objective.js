@@ -44,7 +44,7 @@ function assignBombRetriever() {
   if (bomb.state !== 'dropped') return;
   let best = null, bd = 1e9;
   for (const b of bots) {
-    if (b.team !== TT || !b.alive) continue;
+    if (b.team !== TT || !b.alive || b.remoteHuman) continue;
     const d = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
     if (d < bd) { bd = d; best = b; }
   }
@@ -250,7 +250,7 @@ function reviewRetakeClock() {
   if(G.phase!=='planted' || bomb.state!=='planted' || bomb.timer>17) return;
   if(bomb.activeDefuser && canDefuseAtBomb(bomb.activeDefuser)) return;
   if(player.defusing && canDefuseAtBomb(player)) return;
-  const ct=bots.filter(b=>b.team===CT&&b.alive&&!b.saving);
+  const ct=bots.filter(b=>b.team===CT&&b.alive&&!b.saving&&!b.remoteHuman);
   if(!ct.length)return;
   const assets=player.alive && player.team===CT ? [...ct,player] : ct;
   if(assets.some(e=>retakeETA(e,routeToDefuse(e))+.10<bomb.timer))return;
@@ -259,7 +259,7 @@ function reviewRetakeClock() {
 }
 function reassignDefuser() {
   if (bomb.state !== 'planted') return;
-  const ctAlive = bots.filter(b => b.team === CT && b.alive && !b.saving);
+  const ctAlive = bots.filter(b => b.team === CT && b.alive && !b.saving && !b.remoteHuman);
   const current = bomb.activeDefuser?.isBot ? bomb.activeDefuser : bomb.botDefuser;
   if (current && current.defusing && canDefuseAtBomb(current)) {
     for (const b of ctAlive) b.retakeDefuser = b === current;

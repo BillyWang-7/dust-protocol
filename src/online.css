@@ -1,0 +1,17 @@
+/* Opt-in private-room UI; the ordinary double-click edition never connects. */
+#menu .online-menu-entry {width:100%;margin:0 0 7px;text-align:left;padding:8px 11px;color:#bedaD4;background:#152c31d6;border:1px solid #527370;border-radius:5px;cursor:pointer}
+#menu .online-menu-entry:is(:focus-visible,:hover) {color:#f4fff9;border-color:#9cdbc9}
+.online-dialog {color:#eff8f1;background:#11262a;border:1px solid #60827b;border-radius:7px;width:min(450px,calc(100vw - 22px));max-height:92vh;padding:16px}
+.online-dialog::backdrop {background:#071419d9}
+.online-dialog-head,.online-actions,#onlineControls form div,#onlineInviteGroup div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.online-dialog h2{margin:5px 0 0;font-size:25px}
+.online-dialog p{font-size:13px;line-height:1.6}
+#onlineNotice{min-height:2.25em;color:#c8f1e5}
+.online-dialog label{display:block;margin-bottom:5px;font-size:12px;color:#b5d2c9}
+.online-dialog input{min-width:0;flex:1;padding:8px 10px;border:1px solid #60827b;border-radius:4px;background:#091c21;color:#f3f8ec;font:13px var(--mono)}
+#onlineControls {display:grid;gap:12px}
+#onlineControls [hidden],.online-dialog [hidden],.online-dock[hidden]{display:none!important}
+.online-help {color:#aec9c1;border-top:1px solid #38565d;padding-top:9px}
+.online-actions {justify-content:flex-end}
+.online-dock{position:absolute;right:var(--hud-edge,16px);bottom:120px;padding:4px 7px;border:1px solid #56776f;border-radius:3px;background:#10262ae8;color:#bde3d4;font-size:10px;z-index:19;pointer-events:none}
+.online-guest #hud .pips,.online-guest #hud .money-row{visibility:hidden}

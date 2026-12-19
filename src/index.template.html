@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>沙城协议 DUST PROTOCOL — 5v5 战术爆破射击</title>
 <style>
@@ -65,6 +66,7 @@
     </div>
 
     <div id="killfeed"></div>
+    <div id="onlineDock" class="online-dock" hidden></div>
     <div id="squadUtility" class="squad-cue hidden" role="status" aria-live="polite"></div>
 
     <div id="banner" class="hidden">
@@ -219,6 +221,7 @@
             <button id="btnWatch" type="button" class="watch-launch"><strong>观摩 5v5</strong><small>AI 对局 · 不占玩家位置</small><i aria-hidden="true">→</i></button>
           </div>
         </div>
+        <button type="button" id="btnOnline" class="online-menu-entry" aria-haspopup="dialog">联机私房 · 局域网和公网</button>
         <details class="menu-device"><summary>画面、音量和鼠标 <span>设备设置</span></summary><div class="menu-device-body"><div class="menu-device-input">            <div class="setting-row">
               <label for="sensRange">鼠标灵敏度 <b id="sensVal">1.20</b></label>
               <input id="sensRange" type="range" min="0.4" max="2.6" step="0.05" value="1.2">
@@ -484,5 +487,19 @@
 <script>
 /*__GAME__*/
 </script>
+
+<dialog id="onlineDialog" class="online-dialog" aria-labelledby="onlineTitle">
+  <div class="online-dialog-head"><div><span class="eyebrow">PRIVATE ROOM / 联机体验</span><h2 id="onlineTitle">双人私房</h2></div><button class="btn-ghost" id="onlineClose" type="button">关闭</button></div>
+  <p id="onlineNotice" role="status" aria-live="polite"></p>
+  <div id="onlineSetup" hidden><p>先在项目目录运行 <code>node online/server.mjs</code>，再用终端给出的网页地址建房。这个单文件仍可离线玩。</p></div>
+  <div id="onlineControls" hidden>
+    <button id="onlineCreate" class="btn-primary" type="button">建立私房</button>
+    <form id="onlineJoin"><label for="onlineCode">队友的私房码</label><div><input id="onlineCode" maxlength="24" required autocomplete="off" spellcheck="false"><button class="btn-ghost" type="submit">加入</button></div></form>
+  </div>
+  <div id="onlineInviteGroup" hidden><label for="onlineInvite">私密邀请链接</label><div><input id="onlineInvite" readonly><button id="onlineCopy" class="btn-ghost" type="button">复制</button></div></div>
+  <p class="online-help">两名真人同队，AI 补位。体验版先开放移动、手枪、换弹和对局结算，军火库与便携装备暂不开放。比赛不会因打开房间面板而暂停。</p>
+  <div class="online-actions"><button id="onlineBack" class="btn-primary" type="button" hidden>继续对局</button><button id="onlineLeave" class="btn-ghost" type="button" hidden>退出私房</button></div>
+</dialog>
+
 </body>
 </html>

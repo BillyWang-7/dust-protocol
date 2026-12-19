@@ -12,6 +12,7 @@ const ObjectiveHUD = (() => {
     return d<.08||!rayWorld(eye,delta.divideScalar(d),d-.04);
   }
   function marker(){
+    if(typeof DustOnline!=='undefined'&&DustOnline.isGuest())return NetGuest.objectiveMarker();
     if(!player||!bomb)return null;
     const mode=bomb.state;
     if(state!==mode){snapshot=null;nextScan=0;state=mode;}
