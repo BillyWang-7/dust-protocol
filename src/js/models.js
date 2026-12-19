@@ -99,6 +99,7 @@ function batchViewModel(root) {
   const visit=(n,prev)=>{
     n.updateMatrix();
     const matrix=new THREE.Matrix4().multiplyMatrices(prev,n.matrix);
+    if(n.userData.reloadPart)return;
     if(n.isMesh&&!n.material.transparent&&!Array.isArray(n.material)){
       merger.add(n.geometry,n.material,matrix);done.push(n);return;
     }
@@ -167,7 +168,8 @@ function addScrew(g, x, y, z, axis = 'x', r = 0.0055) {
   else addCyl(g, VM.steelDark, r, r, 0.007, x, y, z, 0, 0, 0, 8);
 }
 
-function addArmTo(g, handPos, handRot, endPos) {
+function addArmTo(parent, handPos, handRot, endPos) {
+  const g=new THREE.Group(); g.userData.armPivot=endPos; parent.add(g);
   const hand=new THREE.Group();hand.position.set(...handPos);hand.rotation.set(...handRot);
   addSculptBox(hand,VM.glove,.084,.081,.101,0,.002,.004,-.08,0,0,.012);
   addSculptBox(hand,VM.glovePad,.079,.030,.069,.001,.044,.006,-.11,.045,0,.009);
@@ -488,9 +490,10 @@ function buildM4A4() {
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.108, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.09, 0, -0.076, -0.01, 0.1, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
-  addBox(g, VM.metal, 0.052, 0.20, 0.086, 0, -0.15, -0.085, -0.14, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.036, -0.079 + i * 0.005, -0.14, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.02, 0.094, 0, -0.252, -0.058, -0.14, 0, 0);
+  const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+  addBox(mag, VM.metal, 0.052, 0.20, 0.086, 0, -0.15, -0.085, -0.14, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(mag, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.036, -0.079 + i * 0.005, -0.14, 0, 0);
+  addBox(mag, VM.dark, 0.058, 0.02, 0.094, 0, -0.252, -0.058, -0.14, 0, 0);
   addScrew(g, 0.042, 0.012, 0.07, 'x', 0.007);
   addArmTo(g, [0.012, -0.108, 0.1], [0.22, 0.05, -0.08], [0.18, -0.46, 0.36]);
   addArmTo(g, [-0.02, -0.075, -0.33], [0.28, -0.15, 0.35], [-0.19, -0.44, 0.12]);
@@ -522,9 +525,10 @@ function buildM4A1S() {
   addBox(g, VM.polymer, 0.056, 0.132, 0.066, 0, -0.105, 0.075, 0.3, 0, 0);
   addBox(g, VM.black, 0.022, 0.012, 0.088, 0, -0.075, -0.01, 0.1, 0, 0);
   addBox(g, VM.black, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.155, 0.082, 0, -0.128, -0.085, -0.12, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.09 - i * 0.036, -0.08 + i * 0.005, -0.12, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.02, 0.09, 0, -0.208, -0.07, -0.12, 0, 0);
+  const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+  addBox(mag, VM.metalDark, 0.05, 0.155, 0.082, 0, -0.128, -0.085, -0.12, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(mag, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.09 - i * 0.036, -0.08 + i * 0.005, -0.12, 0, 0);
+  addBox(mag, VM.dark, 0.056, 0.02, 0.09, 0, -0.208, -0.07, -0.12, 0, 0);
   addScrew(g, 0.042, 0.012, 0.07, 'x', 0.007);
   addArmTo(g, [0.012, -0.105, 0.1], [0.22, 0.05, -0.08], [0.18, -0.46, 0.36]);
   addArmTo(g, [-0.02, -0.075, -0.33], [0.28, -0.15, 0.35], [-0.19, -0.44, 0.12]);
@@ -594,7 +598,8 @@ function buildAWPLike(ssg) {
     addCyl(g, VM.steel, 0.012, 0.012, 0.10, 0.075, 0.02, 0.06, 0, 0, Math.PI / 2.6, 8);
     addSphere(g, VM.steel, 0.022, 0.115, -0.012, 0.06, 1, 1, 1, 10);
     addCyl(g, VM.steel, 0.02, 0.02, 0.09, 0.028, 0.02, 0.06, Math.PI / 2, 0, 0, 10);
-    addBox(g, VM.metal, 0.062, 0.10, 0.115, 0, -0.088, -0.01);
+    const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addBox(mag, VM.metal, 0.062, 0.10, 0.115, 0, -0.088, -0.01);
     addBox(g, VM.dark, 0.024, 0.012, 0.09, 0, -0.075, -0.12, 0.15, 0, 0);
     addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.005, -0.115, 0.3, 0, 0);
     addCyl(g, VM.dark, 0.011, 0.011, 0.28, 0.035, -0.035, -0.62, Math.PI / 2 + 0.12, 0, 0.1, 8);
@@ -623,7 +628,8 @@ function buildAWPLike(ssg) {
     addCyl(g, VM.steel, 0.011, 0.011, 0.095, 0.062, 0.022, 0.05, 0, 0, Math.PI / 2.5, 8);
     addSphere(g, VM.steel, 0.02, 0.098, -0.008, 0.05, 1, 1, 1, 10);
     addCyl(g, VM.steel, 0.017, 0.017, 0.08, 0.024, 0.022, 0.05, Math.PI / 2, 0, 0, 10);
-    addBox(g, VM.metalDark, 0.052, 0.09, 0.1, 0, -0.082, -0.02);
+    const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addBox(mag, VM.metalDark, 0.052, 0.09, 0.1, 0, -0.082, -0.02);
     addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.07, -0.12, 0.15, 0, 0);
     addBox(g, VM.dark, 0.014, 0.028, 0.014, 0, -0.002, -0.115, 0.3, 0, 0);
     addBox(g, VM.polymer, 0.05, 0.12, 0.06, 0, -0.098, 0.06, 0.25, 0, 0);
@@ -911,7 +917,42 @@ function finishViewModel(id,model) {
         addSculptBox(g,VM.polymerLight,width*.89,.022,.070,x,y-height*.42,z-depth*.30,0,0,0,.006);
     }
   }
-  bevelBoxSurfaces(g);batchViewModel(g);
+  bevelBoxSurfaces(g);
+  const magazine=g.children.find(o=>o.userData.magazine),arms=g.children.filter(o=>o.userData.armPivot && o.userData.armPivot[0]<0);
+  if(magazine && arms.length){
+    const arm=arms[0];
+    for(const part of [magazine,arm]){batchViewModel(part);part.userData.reloadPart=true;}
+    model.reloadRig={magazine,arm,pivot:new THREE.Vector3(...arm.userData.armPivot),heavy:id==='awp'||id==='ssg08'};
+  }
+  batchViewModel(g);
+}
+
+// Keyed game-art motion, driven by the same normalized clock as the ammo transfer.
+function poseViewModelReload(model,progress,pos,rot){
+  const rig=model.reloadRig;
+  if(!rig)return false;
+  const smooth=(a,b,p)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
+  const p=Number.isFinite(progress)?Math.max(0,Math.min(progress,1)):0;
+  const heavy=rig.heavy;
+  const offer=smooth(.02,.22,p)*(1-smooth(.76,1,p));
+  const pull=smooth(.20,.39,p)*(1-smooth(.55,.72,p));
+  const reach=smooth(.05,.24,p)*(1-smooth(.72,.92,p));
+  const tap=smooth(.68,.76,p)*(1-smooth(.76,.84,p));
+  const {arm,magazine,pivot}=rig;
+  magazine.position.set(-(.028+(!heavy?.017:0))*pull,-(heavy?.185:.225)*pull,.077*pull);
+  magazine.rotation.set((heavy?-.21:.33)*pull,.14*pull,-.18*pull);
+  arm.rotation.set((heavy?.60:.48)*reach,-.12*reach,-.24*reach);
+  // Keep the sleeve rooted near its elbow while the glove changes position.
+  arm.userData.reloadPivotScratch ||= new THREE.Vector3();
+  const anchor=arm.userData.reloadPivotScratch.copy(pivot).applyEuler(arm.rotation);
+  arm.position.copy(pivot).sub(anchor);
+  arm.position.x-=.033*pull;arm.position.y-=.188*reach+.100*pull;arm.position.z+=.113*reach+.042*pull;
+  if(pos&&rot){
+    pos.x-=(heavy?.064:.11)*offer;pos.y+=.055*offer-.016*tap;pos.z+=.11*offer;
+    rot.x-=(heavy?.28:.20)*offer;rot.y+=(heavy?.21:.43)*offer;
+    rot.z+=(heavy?.37:.57)*offer+.028*tap;
+  }
+  return true;
 }
 
 function buildViewModels() {

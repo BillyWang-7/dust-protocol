@@ -2,28 +2,37 @@
    DUST PROTOCOL — damage, assists, deaths and loot generation
    ============================================================ */
 /* ---------------- damage & kills ---------------- */
+// CS2 game-data armor ratios, translated to HP damage (vdata ratio / 2).
+// Range and base damage still use DUST PROTOCOL's own arena tuning.
+const WEAPON_ARMOR_HP = Object.freeze({
+  awp: .975, ssg08: .85, ak47: .775, m4a4: .70, m4a1s: .70,
+  aug: .90, sg553: 1, famas: .70, galil: .775,
+  usp: .505, glock: .47, p250: .64, fiveseven: .9115, deagle: .932,
+  mp9: .60, mac10: .575, mp5sd: .625, ump45: .65, p90: .69, mag7: .75
+});
+function computeHitDamage(raw, zone, weaponId, wdef, armor, helmet) {
+  const head = zone === 'head', legs = zone === 'legs';
+  const guarded = (zone === 'body' || zone === 'stomach' || (head && helmet)) && armor > 0;
+  const shot = wdef?.kind === 'gun';
+  const headMult = weaponId === 'ak47' || weaponId === 'm4a4' ? 4 :
+    (weaponId === 'm4a1s' ? 3.475 : (wdef?.headMult || 3));
+  const preArmor = raw * (head ? headMult : (legs ? .75 : (zone === 'stomach' ? 1.25 : 1)));
+  if (!guarded) return { dmg: Math.max(1, Math.round(preArmor)), armor, absorbed: false };
+  // Keep pre-existing blast/knife behavior; bullets spend only the armor that absorbs damage.
+  if (!shot) {
+    return { dmg: Math.max(1, Math.round(preArmor * (head ? .62 : .55))),
+      armor: Math.max(0, armor - raw * .5), absorbed: true };
+  }
+  const desired = preArmor * (WEAPON_ARMOR_HP[weaponId] ?? .55);
+  const spent = Math.min(armor, Math.max(0, preArmor - desired) * .5);
+  return { dmg: Math.max(1, Math.round(preArmor - spent * 2)), armor: armor - spent, absorbed: spent > 0 };
+}
 function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   if (!entity || !entity.alive) return { killed: false, dmg: 0 };
-  // post-round window: players may keep moving and shooting, but nothing can be damaged any more
+  // Post-round movement and shooting may continue, but damage is disabled.
   if (G.phase === 'roundEnd' || G.state !== 'playing') return { killed: false, dmg: 0 };
-  const wdef = WEAPONS[weaponId];
-  let dmg = raw;
-  if (zone === 'head') {
-    const hm = wdef && wdef.headMult ? wdef.headMult : 3.0;
-    dmg *= hm;
-    if (entity.helmet && entity.armor > 0) {
-      dmg *= 0.62;
-      entity.armor = Math.max(0, entity.armor - raw * 0.5);
-    }
-  } else if (zone === 'legs') {
-    dmg *= 0.75;
-  } else if (zone === 'body') {
-    if (entity.armor > 0) {
-      dmg *= 0.55;
-      entity.armor = Math.max(0, entity.armor - raw * 0.5);
-    }
-  }
-  dmg = Math.max(1, Math.round(dmg));
+  const { dmg, armor, absorbed } = computeHitDamage(raw, zone, weaponId, WEAPONS[weaponId], entity.armor || 0, entity.helmet);
+  entity.armor = armor;
   const hpBefore = entity.health;
   const eff = Math.min(dmg, Math.max(0, entity.health));   // overkill is not credited as damage
   entity.health -= dmg;
@@ -44,9 +53,9 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
     if (entity.health <= 0) {
       entity.health = 0;
       killPlayer(attacker, weaponId, zone === 'head', flags);
-      return { killed: true, dmg };
+      return { killed: true, dmg, absorbed };
     }
-    return { killed: false, dmg };
+    return { killed: false, dmg, absorbed };
   }
   // bot
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
@@ -60,9 +69,9 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   if (entity.health <= 0) {
     entity.health = 0;
     killBot(entity, attacker, weaponId, zone === 'head', flags);
-    return { killed: true, dmg };
+    return { killed: true, dmg, absorbed };
   }
-  return { killed: false, dmg };
+  return { killed: false, dmg, absorbed };
 }
 
 // Enemy loadout is hidden intel: only record the weapon when our side actually sees the bot using it.
@@ -93,6 +102,7 @@ function killFlags(flags) {
 function killPlayer(attacker, weaponId, headshot, flags) {
   if (!player.alive) return;
   player.alive = false; player.wasDead = true; player.defusing = false;
+  if (player.team === CT && player.defuseKit) dropDefuseKit(player);
   G.stats.deaths++; player.deaths++;
   G.currentStreak = 0;
   if (player.scoped) { player.scoped = false; $('scopeOverlay').classList.remove('on'); $('crosshair').classList.remove('scoped'); }
@@ -142,6 +152,7 @@ function grantAssists(bot, attacker) {
 function dropBotLoot(bot) {
   if (!bot || !bot.pos) return;
   const dropPos = { x: bot.pos.x, z: bot.pos.z };
+  if (bot.team === CT && bot.defuseKit) dropDefuseKit(bot);
   // remaining grenades drop as individual pickups at the body
   if (bot.nades) {
     for (const type of ['he', 'flash', 'smoke', 'molotov']) {

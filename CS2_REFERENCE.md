@@ -43,3 +43,11 @@
 ## 地图设计与攻防回归
 
 [Valve Dust II](https://www.counter-strike.net/dust2)、[Mirage](https://blog.counter-strike.net/?s=Stream+Classic)、[Inferno](https://www.counter-strike.net/inferno/)、[Nuke](https://www.counter-strike.net/reintroducing_nuke/) 的设计记录共同指向：先确认线路在对局中的作用，再谈加宽、改变高低差或美术刷新。Inferno 的路线给了到口前投掷和多人移动的空间；Mirage 的重做保留了主要到点时间及跳跃；Nuke 的高处是实用动线，不只是高处的装饰。沙城应独立测不同出生位首接触、进点前遮蔽、侧线最后汇合点、回防替代入口和角色背景对比。进攻至少区分控图、分推和进点；守方按接触转点，回防保留最短拆弹路和非同门支援，确认已来不及才后撤。不能用单局胜率替代几何审计。
+
+## 第二轮：命中、装备和观战细节
+
+- 大狙与护甲：[CS2 原始武器数据镜像](https://github.com/SteamTracking/GameTracking-CS2/blob/master/game/csgo/pak01_dir/scripts/weapons.vdata) 中 AWP 基础伤害 115、护甲系数 1.95。沙城近距离无穿墙的大狙胸部命中完整护甲约 112、腿部 86 且不消耗护甲；腹部和胸部分开。持有护甲不等于全身减伤，头部依赖头盔。武器的范围、散布和基础伤害仍为沙城平衡值，不能据此推断全部 CS2 数值和弹道已复刻。
+- 拆弹钳：[Valve 掉落拆弹钳标记说明](https://www.counter-strike.net/newsentry/675134162359814146)。沙城装具随 CT 阵亡掉落，附近无钳 CT 可拾取，不能隔墙；道具不是穿墙敌情提示。正常拆除 10 秒、带钳 5 秒。正在拆弹的人不会因碰到装备在同一次读条中变速。
+- 换弹：[Valve 首次增加长按静音换弹](https://www.counter-strike.net/newsentry/674006995886407685)，[后续可选按住或切换](https://store.steampowered.com/news/app/730/view/694276363007296020)，[AWP 慢换弹动画更新](https://store.steampowered.com/news/app/730?emclan=103582791432902485&emgid=687522235410284761)。沙城自己取 0.20 秒判定、1.5 倍耗时，不当作 Valve 的精确数值。AWP、SSG 08、M4A4、M4A1-S 有独立的弹匣和托手动作；其他装备暂用共用动画。静音换弹对音频及 AI 提示都生效。
+- 观战：中立模式有跟随、第一人称和真正可移动的自由镜头；参赛阵亡后只跟队友，不借自由视角查看对方。5v5 展示不计入不存在的玩家席位。
+- 后续对照：优先补有用途差异的低价枪、独立枪型/音色/动画而非堆数量；以实际准星、命中射线、遮挡厚度及不同姿态重复验证弹道，区分正常参赛视角与转播全知视角。

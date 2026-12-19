@@ -101,6 +101,7 @@ function loadSettings() {
     if (typeof s.volume === 'number' && isFinite(s.volume)) G.volume = clamp(s.volume, 0, 1);
     if (s.difficulty && typeof DIFFICULTY !== 'undefined' && Object.hasOwn(DIFFICULTY, s.difficulty)) G.difficulty = s.difficulty;
     if (typeof s.traj === 'boolean') G.traj = s.traj;
+    if (s.reloadPreference === 'hold' || s.reloadPreference === 'toggle') G.reloadPreference = s.reloadPreference;
     if (s.cross && typeof s.cross === 'object') {
       const c = s.cross;
       if (['dynamic', 'static', 'dot'].includes(c.mode)) G.cross.mode = c.mode;
@@ -115,7 +116,8 @@ function loadSettings() {
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross
+      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross,
+      reloadPreference: G.reloadPreference
     }));
   } catch (e) { /* ignore */ }
 }
@@ -486,6 +488,7 @@ const G = {
   ot: 0, otScore: { CT: 0, T: 0 }, otHalf: 1, otRoundInHalf: 0,
   cross: { mode: CROSS_DEFAULT.mode, color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
   traj: true,
+  reloadPreference: 'hold',
   stats: { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 },
   bestStreak: 0,
   currentStreak: 0

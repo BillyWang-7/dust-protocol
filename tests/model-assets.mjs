@@ -46,6 +46,20 @@ vm.runInContext(assets+`
     verifyMesh(VM_MODELS[id].inner,id);
   }
   assert.notEqual(VM_MODELS.aug.muzzle.z,VM_MODELS.sg553.muzzle.z);
+  const reloadSlopes=[];
+  for(const id of ['m4a4','m4a1s','awp','ssg08']){
+    const m=VM_MODELS[id],offset=new THREE.Vector3(),angles=new THREE.Euler();
+    assert.ok(m.reloadRig,id+' has animated parts instead of mesh-only sway');
+    poseViewModelReload(m,.46,offset,angles);
+    const {arm,magazine}=m.reloadRig;
+    assert.ok(magazine.position.y<-.13&&arm.position.length()>.10,id+' hand and magazine both move');
+    assert.ok(angles.z>.30&&offset.z>.07,id+' reload retains readable presentation pose');
+    reloadSlopes.push(angles.z);
+    poseViewModelReload(m,null,offset,angles);
+    assert.equal(magazine.position.length(),0,id+' cancelled reload reseats magazine');
+    assert.equal(arm.position.length(),0,id+' cancelled reload restores arm');
+  }
+  assert.notEqual(reloadSlopes[0],reloadSlopes[2],'rifle and sniper are differently posed');
   const CTsleeve=VM.sleeve.color.getHex();
   setViewModelFaction(TT);
   assert.notEqual(CTsleeve,VM.sleeve.color.getHex());

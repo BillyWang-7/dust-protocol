@@ -8,6 +8,7 @@ let pickupSeq = 0;
 function disposePickup(p){
   if (p.group.parent) p.group.parent.remove(p.group);
   p.ring?.geometry?.dispose(); p.ringMat?.dispose(); p.glowMat?.dispose();
+  if (p.kind === 'kit') p.itemMesh?.traverse(o => o.geometry?.dispose());
 }
 function clearPickups() {
   for (const p of pickups) disposePickup(p);
@@ -28,7 +29,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   if (isBlockedAt(fx, fz) || circleBlocked(fx, fz, 0.3)) { fx = pos.x; fz = pos.z; }
   const g = new THREE.Group();
   g.position.set(fx, 0, fz);
-  const color = kind === 'weapon' ? 0xffc069 : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
+  const color = kind === 'weapon' ? 0xffc069 : kind === 'kit' ? 0x77deff : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
   const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 26), ringMat);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; g.add(ring);
@@ -42,6 +43,15 @@ function spawnPickup(kind, id, pos, opt = {}) {
     itemMesh.rotation.set(0, rand(0, 6.28), Math.PI / 2 * 0.92);
     itemMesh.position.set(0, 0.17, 0);
     itemMesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.add(itemMesh);
+  } else if (kind === 'kit') {
+    itemMesh = new THREE.Group();
+    addBox(itemMesh, VM.polymer, 0.39, 0.12, 0.27, 0, 0, 0);
+    addBox(itemMesh, VM.steel, 0.27, 0.018, 0.045, 0, 0.067, 0);
+    addBox(itemMesh, VM.steel, 0.045, 0.018, 0.18, 0, 0.068, 0);
+    addBox(itemMesh, VM.steelDark, 0.16, 0.045, 0.04, 0, 0.025, 0.16);
+    itemMesh.position.y = 0.2;
+    itemMesh.rotation.y = rand(0, 6.28);
     g.add(itemMesh);
   } else {
     itemMesh = new THREE.Group();
@@ -64,7 +74,46 @@ function spawnPickup(kind, id, pos, opt = {}) {
   return p;
 }
 
+const KIT_PICKUP_RADIUS = 1.2;
+function dropDefuseKit(entity) {
+  if (entity.team !== CT || !entity.defuseKit) return null;
+  entity.defuseKit = false;
+  return spawnPickup('kit', 'defusekit', entity.pos, {delay:0.5});
+}
+
+function canCollectKit(entity) {
+  return entity?.alive && entity.team === CT && !entity.defuseKit && !entity.defusing;
+}
+
+function giveDroppedKit(entity,p,maxDist = KIT_PICKUP_RADIUS) {
+  if (p?.kind !== 'kit' || !canCollectKit(entity) ||
+      !['live','planted','roundEnd'].includes(G.phase) || G.state !== 'playing' || G.paused || G.buyOpen ||
+      G.time < p.readyAt || Math.hypot(p.x-entity.pos.x,p.z-entity.pos.z)>=maxDist ||
+      !losClear(entity.pos.x,entity.pos.z,p.x,p.z,true) || !removePickupFromWorld(p)) return false;
+  entity.defuseKit=true;
+  if (entity===player) { showToast('\u5df2\u62fe\u53d6\u62c6\u5f39\u94b3'); Sound.buy(); updateHUD(true); }
+  return true;
+}
+
+function recoverNearbyKits() {
+  if (!['live','planted','roundEnd'].includes(G.phase) || G.state !== 'playing' || G.paused || G.buyOpen) return;
+  for (let i=pickups.length-1;i>=0;i--) {
+    const p=pickups[i];
+    if (p.kind!=='kit' || G.time<p.readyAt) continue;
+    let best=null, closest=KIT_PICKUP_RADIUS;
+    for (let j=-1;j<bots.length;j++) {
+      const actor=j<0?player:bots[j];
+      if (!canCollectKit(actor)) continue;
+      const d=Math.hypot(p.x-actor.pos.x,p.z-actor.pos.z);
+      if (d>=closest || !losClear(actor.pos.x,actor.pos.z,p.x,p.z,true)) continue;
+      best=actor;closest=d;
+    }
+    if (best) giveDroppedKit(best,p);
+  }
+}
+
 function pickupDisplayName(p) {
+  if (p.kind === 'kit') return '\u62c6\u5f39\u94b3';
   if (p.kind === 'weapon') { const w = WEAPONS[p.weaponId]; return w ? w.name : p.weaponId; }
   const n = NADES[p.nadeType]; return n ? n.name + (p.count > 1 ? ' ×' + p.count : '') : '投掷物';
 }
@@ -92,6 +141,7 @@ function interactPressed(){
 }
 
 function updatePickups(dt) {
+  recoverNearbyKits();
   player.nearBombDrop = false;
   if (!player.nearPickups) player.nearPickups = [];
   const list = player.nearPickups;
@@ -101,7 +151,7 @@ function updatePickups(dt) {
   } else {
     if (player.alive && G.state === 'playing' && G.phase !== 'buy') {
       for (const p of pickups) {
-        if (G.time < p.readyAt) continue;
+        if (G.time < p.readyAt || (p.kind==='kit' && !canCollectKit(player))) continue;
         const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
         if (d < 2.1 && losClear(player.pos.x,player.pos.z,p.x,p.z,true)) { p._dist = d; list.push(p); }
       }
@@ -185,6 +235,7 @@ function tryPickupNearby() {
   const p = player.nearPickup;
   if (!p || !player.alive || G.phase === 'buy' || G.paused || G.buyOpen ||
       !pickups.includes(p) || G.time < p.readyAt || !canReachInteraction(p.x,p.z,2.1)) return false;
+  if (p.kind === 'kit') return giveDroppedKit(player,p,2.1);
   if (p.kind === 'nade') {
     const cur = player.inv.nades[p.nadeType] || 0;
     const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 2;

@@ -177,6 +177,17 @@ function syncVideoUI() {
 }
 function syncSettingsUI() {
   syncVideoUI();
+  const reloadControl = $('reloadPreference');
+  if (reloadControl) {
+    for (const button of reloadControl.querySelectorAll('[data-reload-mode]')) {
+      const active = button.dataset.reloadMode === G.reloadPreference;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    $('reloadPreferenceHint').textContent = G.reloadPreference === 'toggle'
+      ? '长按进入静音后可松键；再轻按恢复快速换弹。'
+      : '轻按快速换弹；长按静音慢换，松键恢复快速换弹。';
+  }
   if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
   if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
   if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
@@ -253,6 +264,7 @@ function resizeFxCanvas() {
 
 
 function clearHeldInput() {
+  cancelHeldPlayerReload();
   heldGamePhysical.clear();
   for (const code in keys) keys[code] = false;
   input.fireHeld = input.firePressed = input.jumpQueued = false;
@@ -786,14 +798,20 @@ function updateHUD(force) {
   setText(UI.phaseLabel, 'phaseLabel', pTxt);
   setClass(UI.timerPanel, 'timerPanel', 'live', phase === 'live');
   setClass(UI.timerPanel, 'timerPanel', 'alert', phase === 'planted');
-  // pips
-  const ctAlive = player.team === CT ? [player.alive] : [];
-  for (const b of bots) if (b.team === CT) ctAlive.push(b.alive);
-  const tAlive = player.team === TT ? [player.alive] : [];
-  for (const b of bots) if (b.team === TT) tAlive.push(b.alive);
-  for (let i = 0; i < 5; i++) {
-    setClass(UI.ctPipEls[i], 'ctpip' + i, 'dead', !ctAlive[i]);
-    setClass(UI.tPipEls[i], 'tpip' + i, 'dead', !tAlive[i]);
+  const showSpec = G.state === 'playing' && !player.alive;
+  const freeSpec = showSpec && isFreeSpectator();
+  const watching = showSpec && !freeSpec ? getSpectatedBot() : null;
+  for (const [team, holder, pips] of [[CT, UI.ctPips, UI.ctPipEls], [TT, UI.tPips, UI.tPipEls]]) {
+    const roster = !G.cpuOnly && player.team === team ? [player] : [];
+    for (const b of bots) if (b.team === team) roster.push(b);
+    const alive = roster.filter(m => m.alive).length;
+    const label = `${team}：${alive}/${roster.length} 存活`;
+    if (holder.getAttribute('aria-label') !== label) holder.setAttribute('aria-label', label);
+    for (let i = 0; i < pips.length; i++) {
+      const m = roster[i];
+      setClass(pips[i], team + 'pip' + i, 'dead', !m?.alive);
+      setClass(pips[i], team + 'pip' + i, 'watched', !!m && m === watching);
+    }
   }
   // bomb strip
   const showBomb = phase === 'planted' && bomb.state === 'planted';
@@ -809,8 +827,6 @@ function updateHUD(force) {
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
   // vitals — while spectating, the panel follows the teammate currently being watched
   setText(UI.moneyVal, 'money', player.money.toLocaleString('en-US'));
-  const showSpec = G.state === 'playing' && !player.alive;
-  const watching = showSpec ? getSpectatedBot() : null;
   const hp = Math.max(0, Math.ceil(watching ? watching.health : player.health));
   setText(UI.hpVal, 'hpVal', String(hp));
   setStyle(UI.hpFill, 'hpFill', 'width', clamp(hp, 0, 100) + '%');
@@ -910,6 +926,8 @@ function updateHUD(force) {
   if (showReload) {
     const pct = clamp(1 - player.reloadT / player.reloadDur, 0, 1) * 100;
     setStyle(UI.reloadBarFill, 'reloadFill', 'width', pct.toFixed(0) + '%');
+    setText($('reloadLabel'), 'reloadMode', player.reloadMode === 'silent' ? '静音换弹 · 较慢'
+      : player.reloadMode === 'pending' ? '长按切换静音换弹' : '快速换弹');
   }
   // phase hint (buy phase instructions / post-round looting countdown)
   const showPhaseHint = (phase === 'buy' || phase === 'roundEnd') && G.state === 'playing';
@@ -951,6 +969,7 @@ function updateHUD(force) {
   }
   // spectate bar
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
+  setClass(UI.hud, 'hud', 'free-observer', freeSpec);
   if (showSpec) {
     let txt;
     if (watching) {
@@ -965,9 +984,15 @@ function updateHUD(force) {
       else if (b.target) act = '交火中';
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
-      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩 · ' + b.team : '已阵亡 · 观战'} <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · ${bindingBadge('jump')} 切换观摩对象 · ${bindingBadge('spectate')} 切换视角 · 鼠标自由观察</div>` +
+      const perspective = G.spectateFP ? '第一人称' : '跟随环绕';
+      const nextMode = G.spectateFP ? (G.cpuOnly ? '自由飞行' : '跟随环绕') : '第一人称';
+      const controls = `${G.spectateFP ? '' : '鼠标旋转 · '}${bindingBadge('jump')} 切换目标 · ${bindingBadge('spectate')} ${nextMode}`;
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
+        `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
+    } else if (freeSpec) {
+      txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
     } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
@@ -1111,6 +1136,7 @@ function onMatchEndUI() {
 
 /* ---------------- game state transitions (UI side) ---------------- */
 function startGameFromMenu(noLock = false, options = {}) {
+  G.spectateFree = false;
   stopBindingCapture();
   blurActive();
   Sound.init(); Sound.resume();
@@ -1304,7 +1330,7 @@ function bindEvents() {
         sy -= dx * sens;
         if (sy > Math.PI) sy -= Math.PI * 2; else if (sy < -Math.PI) sy += Math.PI * 2;
         G.specYaw = sy;
-        G.specPitch = clamp(((G.specPitch === null || G.specPitch === undefined) ? 0.22 : G.specPitch) - dy * sens, -0.5, 1.2);
+        G.specPitch = clamp(((G.specPitch === null || G.specPitch === undefined) ? 0.22 : G.specPitch) - dy * sens, isFreeSpectator() ? -1.5 : -0.5, isFreeSpectator() ? 1.5 : 1.2);
       }
       return;
     }
@@ -1334,7 +1360,7 @@ function bindEvents() {
     if (!G.locked && !G.fallbackLock) return;
     if (!G.locked) tryRelock();
     if (!player || !player.alive) {
-      if (e.button === 0) cycleSpectatedBot();
+      if (e.button === 0 && !isFreeSpectator()) cycleSpectatedBot();
       return;
     }
     if (e.button === 0) {
@@ -1412,12 +1438,12 @@ function bindEvents() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (!player.alive) {
-      if (code === 'Space') cycleSpectatedBot();
-      else if (code === 'KeyV') { G.spectateFP = !G.spectateFP; }
+      if (code === 'Space' && !isFreeSpectator()) cycleSpectatedBot();
+      else if (code === 'KeyV') cycleSpectatePerspective();
       return;
     }
     if (code === 'KeyE') interactPressed();
-    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') startReload(); }
+    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') pressPlayerReload(); }
     else if (code === 'Space') input.jumpQueued = true;
     else if (code === 'Digit1') switchSlot('primary');
     else if (code === 'Digit2') switchSlot('secondary');
@@ -1458,6 +1484,13 @@ function bindEvents() {
   UI.pauseTabs.addEventListener('click', e => {
     const button = e.target.closest('[data-pause-tab]');
     if (button) setPauseTab(button.dataset.pauseTab);
+  });
+  $('reloadPreference').addEventListener('click', e => {
+    const mode = e.target.closest('[data-reload-mode]')?.dataset.reloadMode;
+    if (!G.paused || (mode !== 'hold' && mode !== 'toggle')) return;
+    G.reloadPreference = mode;
+    saveSettings();
+    syncSettingsUI();
   });
   // Shared controls work both before a match and while paused.
   for (const el of [UI.videoMenu, UI.videoPause]) {

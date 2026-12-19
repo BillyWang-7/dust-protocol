@@ -47,6 +47,7 @@ function updatePlayer(dt) {
   if (G.flashTimer > 0) G.flashTimer = Math.max(0, G.flashTimer - dt);
   if (!player.alive) {
     hideTrajPreview();
+    if (player.reloading) cancelPlayerReload();
     if (view.model) view.model.outer.visible = false;
     return;
   }
@@ -249,15 +250,7 @@ function updatePlayer(dt) {
   player.swayX = damp(player.swayX, 0, 9, dt);
   player.swayY = damp(player.swayY, 0, 9, dt);
   if (player.reloading) {
-    player.reloadT -= dt;
-    if (player.reloadT <= 0) {
-      const d = curGunDef();
-      const ammo = curAmmo();
-      if (d && ammo) {
-        Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
-      }
-      player.reloading = false; player.reloadT = 0;
-    }
+    advancePlayerReload(dt);
   } else if (player.autoReloadAt > 0 && G.time >= player.autoReloadAt) {
     player.autoReloadAt = 0;
     startReload();
@@ -314,14 +307,11 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     rot.z += e * 0.22;
   }
   // reload animation
-  if (player.reloading) {
-    const p = clamp(1 - player.reloadT / player.reloadDur, 0, 1);
-    const s = Math.sin(Math.PI * p);
-    pos.y -= s * 0.17;
-    pos.x -= s * 0.025;
-    rot.x -= s * 0.48;
-    rot.z += s * 0.34;
-    rot.y += s * 0.12;
+  const reloadProgress=player.reloading&&player.reloadMode!=='pending'
+    ? clamp(1-player.reloadT/Math.max(.01,player.reloadDur),0,1):null;
+  if(!poseViewModelReload(m,reloadProgress,pos,rot)&&reloadProgress!==null){
+    const carry=Math.sin(Math.PI*reloadProgress);
+    pos.y-=carry*.091;pos.x-=carry*.044;rot.x-=carry*.24;rot.z+=carry*.28;rot.y+=carry*.17;
   }
   // knife slash
   if (player.knifeAnim > 0) {
@@ -385,10 +375,11 @@ function updateSpectateViewModel(bot, dt) {
   pos.y += -Math.abs(Math.cos(bot.walkT)) * 0.0075 * sp + Math.sin(G.time * 1.4) * 0.0025;
   const k = bot.gunKick;
   pos.z += k * 0.062; pos.y += k * 0.012; rot.x += k * 0.11; rot.z += k * 0.02;
-  if (bot.reloading) {
-    const def = WEAPONS[bot.weapon];
-    const pr = clamp(1 - bot.reloadT / ((def && def.reload) || 2.3), 0, 1), sn = Math.sin(Math.PI * pr);
-    pos.y -= sn * 0.17; rot.x -= sn * 0.48; rot.z += sn * 0.34; rot.y += sn * 0.12;
+  const fullReload=WEAPONS[bot.weapon]?.reload||2.3;
+  const reloadProgress=bot.reloading?clamp(1-bot.reloadT/fullReload,0,1):null;
+  if(!poseViewModelReload(m,reloadProgress,pos,rot)&&reloadProgress!==null){
+    const carry=Math.sin(Math.PI*reloadProgress);
+    pos.y-=carry*.091;rot.x-=carry*.24;rot.z+=carry*.28;rot.y+=carry*.17;
   }
   if (bot.throwT > 0) {
     const sn = Math.sin(Math.PI * clamp(1 - bot.throwT / 0.35, 0, 1));
@@ -420,9 +411,33 @@ const specDesired = new THREE.Vector3();
 const specFrom = new THREE.Vector3();
 const specArm = new THREE.Vector3();
 let lastSpectateMode = '';
+function isFreeSpectator() { return !!(G.cpuOnly && G.spectateFree); }
+function cycleSpectatePerspective() {
+  if (isFreeSpectator()) { G.spectateFree = false; G.spectateFP = false; G.specYaw = null; }
+  else if (G.cpuOnly && G.spectateFP) {
+    G.spectateFP = false; G.spectateFree = true;
+    G.specYaw = camera.rotation.y; G.specPitch = camera.rotation.x;
+  } else G.spectateFP = !G.spectateFP;
+}
 
 function updateSpectate(dt) {
   for (const b of bots) b.specHide = false;
+  if (isFreeSpectator()) {
+    lastSpectateMode = 'free';
+    G.spectateBot = null;
+    if (view.model) view.model.outer.visible = false;
+    const yaw = G.specYaw ?? camera.rotation.y, pitch = G.specPitch ?? camera.rotation.x;
+    const forward = Number(!!keys.KeyW) - Number(!!keys.KeyS);
+    const strafe = Number(!!keys.KeyD) - Number(!!keys.KeyA);
+    const rise = Number(!!keys.Space) - Number(!!(keys.ControlLeft || keys.ControlRight || keys.KeyC));
+    const amount = dt * (keys.ShiftLeft ? 18 : 8) / (Math.hypot(forward, strafe, rise) || 1);
+    camera.position.x = clamp(camera.position.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * amount, -GW * TILE / 2, GW * TILE / 2);
+    camera.position.z = clamp(camera.position.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * amount, -GH * TILE / 2, GH * TILE / 2);
+    camera.position.y = clamp(camera.position.y + rise * amount, 1.2, 30);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
+    return;
+  }
   const b = getSpectatedBot();
   const mode = b ? (G.spectateFP ? 'eyes' : 'orbit') : 'overview';
   const cut = b !== G.spectateBot || lastSpectateMode !== mode;

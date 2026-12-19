@@ -868,6 +868,12 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .ledger-winner.ct{color:var(--ct);}
 .ledger-winner.t{color:var(--t);}
 @media(max-width:580px){.round-ledger ol{grid-template-columns:repeat(2,minmax(0,1fr));}.score-panel{max-height:95vh;overflow:auto;padding:10px;}}
+.pip.watched{outline:1px solid #fff;outline-offset:2px;}
+.spec-controls{color:#bdd2d1;font-size:10px;line-height:1.5;margin:3px 0 5px;}
+.spec-team{padding:1px 4px;border:1px solid currentColor;}
+.spec-team.ct{color:var(--ct);}
+.spec-team.t{color:var(--t);}
+.free-observer #vitals,.free-observer #ammoBox{display:none;}
 </style>
 </head>
 <body>
@@ -903,7 +909,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
       <div class="team-panel ct" id="ctSide">
         <div class="team-info">
           <div class="team-name">反恐精英 <span>CT</span><em class="local-side-badge">你</em></div>
-          <div class="pips" id="ctPips"></div>
+          <div class="pips" id="ctPips" role="img"></div>
         </div>
         <div class="team-score" id="ctScore">0</div>
       </div>
@@ -915,7 +921,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <div class="team-score" id="tScore">0</div>
         <div class="team-info right">
           <div class="team-name"><em class="local-side-badge">你</em><span>T</span> 恐怖分子</div>
-          <div class="pips" id="tPips"></div>
+          <div class="pips" id="tPips" role="img"></div>
         </div>
       </div>
     </div>
@@ -1214,6 +1220,14 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         </div>
         </div>
         <div class="pause-section hidden" id="pauseKeys" data-pause-panel="keys">
+          <div class="setting-row">
+            <span class="setting-label" id="reloadPreferenceLabel">静音换弹</span>
+            <div class="seg" id="reloadPreference" role="group" aria-labelledby="reloadPreferenceLabel">
+              <button type="button" data-reload-mode="hold" aria-pressed="true">按住</button>
+              <button type="button" data-reload-mode="toggle" aria-pressed="false">切换</button>
+            </div>
+            <p class="aim-style-note" id="reloadPreferenceHint">轻按快速换弹；长按静音换弹。</p>
+          </div>
           <div class="binding-toolbar">
             <span>点选动作，再按一个新键。Esc 取消。</span>
             <button class="btn-ghost" id="bindingReset" type="button">恢复默认</button>
@@ -1382,6 +1396,7 @@ function loadSettings() {
     if (typeof s.volume === 'number' && isFinite(s.volume)) G.volume = clamp(s.volume, 0, 1);
     if (s.difficulty && typeof DIFFICULTY !== 'undefined' && Object.hasOwn(DIFFICULTY, s.difficulty)) G.difficulty = s.difficulty;
     if (typeof s.traj === 'boolean') G.traj = s.traj;
+    if (s.reloadPreference === 'hold' || s.reloadPreference === 'toggle') G.reloadPreference = s.reloadPreference;
     if (s.cross && typeof s.cross === 'object') {
       const c = s.cross;
       if (['dynamic', 'static', 'dot'].includes(c.mode)) G.cross.mode = c.mode;
@@ -1396,7 +1411,8 @@ function loadSettings() {
 function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross
+      sensitivity: G.sensitivity, volume: G.volume, difficulty: G.difficulty, traj: G.traj, cross: G.cross,
+      reloadPreference: G.reloadPreference
     }));
   } catch (e) { /* ignore */ }
 }
@@ -1767,6 +1783,7 @@ const G = {
   ot: 0, otScore: { CT: 0, T: 0 }, otHalf: 1, otRoundInHalf: 0,
   cross: { mode: CROSS_DEFAULT.mode, color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
   traj: true,
+  reloadPreference: 'hold',
   stats: { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 },
   bestStreak: 0,
   currentStreak: 0
@@ -2863,6 +2880,7 @@ function batchViewModel(root) {
   const visit=(n,prev)=>{
     n.updateMatrix();
     const matrix=new THREE.Matrix4().multiplyMatrices(prev,n.matrix);
+    if(n.userData.reloadPart)return;
     if(n.isMesh&&!n.material.transparent&&!Array.isArray(n.material)){
       merger.add(n.geometry,n.material,matrix);done.push(n);return;
     }
@@ -2931,7 +2949,8 @@ function addScrew(g, x, y, z, axis = 'x', r = 0.0055) {
   else addCyl(g, VM.steelDark, r, r, 0.007, x, y, z, 0, 0, 0, 8);
 }
 
-function addArmTo(g, handPos, handRot, endPos) {
+function addArmTo(parent, handPos, handRot, endPos) {
+  const g=new THREE.Group(); g.userData.armPivot=endPos; parent.add(g);
   const hand=new THREE.Group();hand.position.set(...handPos);hand.rotation.set(...handRot);
   addSculptBox(hand,VM.glove,.084,.081,.101,0,.002,.004,-.08,0,0,.012);
   addSculptBox(hand,VM.glovePad,.079,.030,.069,.001,.044,.006,-.11,.045,0,.009);
@@ -3252,9 +3271,10 @@ function buildM4A4() {
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.108, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.09, 0, -0.076, -0.01, 0.1, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
-  addBox(g, VM.metal, 0.052, 0.20, 0.086, 0, -0.15, -0.085, -0.14, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.036, -0.079 + i * 0.005, -0.14, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.02, 0.094, 0, -0.252, -0.058, -0.14, 0, 0);
+  const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+  addBox(mag, VM.metal, 0.052, 0.20, 0.086, 0, -0.15, -0.085, -0.14, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(mag, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.036, -0.079 + i * 0.005, -0.14, 0, 0);
+  addBox(mag, VM.dark, 0.058, 0.02, 0.094, 0, -0.252, -0.058, -0.14, 0, 0);
   addScrew(g, 0.042, 0.012, 0.07, 'x', 0.007);
   addArmTo(g, [0.012, -0.108, 0.1], [0.22, 0.05, -0.08], [0.18, -0.46, 0.36]);
   addArmTo(g, [-0.02, -0.075, -0.33], [0.28, -0.15, 0.35], [-0.19, -0.44, 0.12]);
@@ -3286,9 +3306,10 @@ function buildM4A1S() {
   addBox(g, VM.polymer, 0.056, 0.132, 0.066, 0, -0.105, 0.075, 0.3, 0, 0);
   addBox(g, VM.black, 0.022, 0.012, 0.088, 0, -0.075, -0.01, 0.1, 0, 0);
   addBox(g, VM.black, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.155, 0.082, 0, -0.128, -0.085, -0.12, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.09 - i * 0.036, -0.08 + i * 0.005, -0.12, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.02, 0.09, 0, -0.208, -0.07, -0.12, 0, 0);
+  const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+  addBox(mag, VM.metalDark, 0.05, 0.155, 0.082, 0, -0.128, -0.085, -0.12, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(mag, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.09 - i * 0.036, -0.08 + i * 0.005, -0.12, 0, 0);
+  addBox(mag, VM.dark, 0.056, 0.02, 0.09, 0, -0.208, -0.07, -0.12, 0, 0);
   addScrew(g, 0.042, 0.012, 0.07, 'x', 0.007);
   addArmTo(g, [0.012, -0.105, 0.1], [0.22, 0.05, -0.08], [0.18, -0.46, 0.36]);
   addArmTo(g, [-0.02, -0.075, -0.33], [0.28, -0.15, 0.35], [-0.19, -0.44, 0.12]);
@@ -3358,7 +3379,8 @@ function buildAWPLike(ssg) {
     addCyl(g, VM.steel, 0.012, 0.012, 0.10, 0.075, 0.02, 0.06, 0, 0, Math.PI / 2.6, 8);
     addSphere(g, VM.steel, 0.022, 0.115, -0.012, 0.06, 1, 1, 1, 10);
     addCyl(g, VM.steel, 0.02, 0.02, 0.09, 0.028, 0.02, 0.06, Math.PI / 2, 0, 0, 10);
-    addBox(g, VM.metal, 0.062, 0.10, 0.115, 0, -0.088, -0.01);
+    const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addBox(mag, VM.metal, 0.062, 0.10, 0.115, 0, -0.088, -0.01);
     addBox(g, VM.dark, 0.024, 0.012, 0.09, 0, -0.075, -0.12, 0.15, 0, 0);
     addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.005, -0.115, 0.3, 0, 0);
     addCyl(g, VM.dark, 0.011, 0.011, 0.28, 0.035, -0.035, -0.62, Math.PI / 2 + 0.12, 0, 0.1, 8);
@@ -3387,7 +3409,8 @@ function buildAWPLike(ssg) {
     addCyl(g, VM.steel, 0.011, 0.011, 0.095, 0.062, 0.022, 0.05, 0, 0, Math.PI / 2.5, 8);
     addSphere(g, VM.steel, 0.02, 0.098, -0.008, 0.05, 1, 1, 1, 10);
     addCyl(g, VM.steel, 0.017, 0.017, 0.08, 0.024, 0.022, 0.05, Math.PI / 2, 0, 0, 10);
-    addBox(g, VM.metalDark, 0.052, 0.09, 0.1, 0, -0.082, -0.02);
+    const mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addBox(mag, VM.metalDark, 0.052, 0.09, 0.1, 0, -0.082, -0.02);
     addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.07, -0.12, 0.15, 0, 0);
     addBox(g, VM.dark, 0.014, 0.028, 0.014, 0, -0.002, -0.115, 0.3, 0, 0);
     addBox(g, VM.polymer, 0.05, 0.12, 0.06, 0, -0.098, 0.06, 0.25, 0, 0);
@@ -3675,7 +3698,42 @@ function finishViewModel(id,model) {
         addSculptBox(g,VM.polymerLight,width*.89,.022,.070,x,y-height*.42,z-depth*.30,0,0,0,.006);
     }
   }
-  bevelBoxSurfaces(g);batchViewModel(g);
+  bevelBoxSurfaces(g);
+  const magazine=g.children.find(o=>o.userData.magazine),arms=g.children.filter(o=>o.userData.armPivot && o.userData.armPivot[0]<0);
+  if(magazine && arms.length){
+    const arm=arms[0];
+    for(const part of [magazine,arm]){batchViewModel(part);part.userData.reloadPart=true;}
+    model.reloadRig={magazine,arm,pivot:new THREE.Vector3(...arm.userData.armPivot),heavy:id==='awp'||id==='ssg08'};
+  }
+  batchViewModel(g);
+}
+
+// Keyed game-art motion, driven by the same normalized clock as the ammo transfer.
+function poseViewModelReload(model,progress,pos,rot){
+  const rig=model.reloadRig;
+  if(!rig)return false;
+  const smooth=(a,b,p)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
+  const p=Number.isFinite(progress)?Math.max(0,Math.min(progress,1)):0;
+  const heavy=rig.heavy;
+  const offer=smooth(.02,.22,p)*(1-smooth(.76,1,p));
+  const pull=smooth(.20,.39,p)*(1-smooth(.55,.72,p));
+  const reach=smooth(.05,.24,p)*(1-smooth(.72,.92,p));
+  const tap=smooth(.68,.76,p)*(1-smooth(.76,.84,p));
+  const {arm,magazine,pivot}=rig;
+  magazine.position.set(-(.028+(!heavy?.017:0))*pull,-(heavy?.185:.225)*pull,.077*pull);
+  magazine.rotation.set((heavy?-.21:.33)*pull,.14*pull,-.18*pull);
+  arm.rotation.set((heavy?.60:.48)*reach,-.12*reach,-.24*reach);
+  // Keep the sleeve rooted near its elbow while the glove changes position.
+  arm.userData.reloadPivotScratch ||= new THREE.Vector3();
+  const anchor=arm.userData.reloadPivotScratch.copy(pivot).applyEuler(arm.rotation);
+  arm.position.copy(pivot).sub(anchor);
+  arm.position.x-=.033*pull;arm.position.y-=.188*reach+.100*pull;arm.position.z+=.113*reach+.042*pull;
+  if(pos&&rot){
+    pos.x-=(heavy?.064:.11)*offer;pos.y+=.055*offer-.016*tap;pos.z+=.11*offer;
+    rot.x-=(heavy?.28:.20)*offer;rot.y+=(heavy?.21:.43)*offer;
+    rot.z+=(heavy?.37:.57)*offer+.028*tap;
+  }
+  return true;
 }
 
 function buildViewModels() {
@@ -6676,7 +6734,8 @@ function switchSlot(slot, silent = false) {
   }
   if (slot === player.slot && view.id === modelIdForSlot(slot)) return false;
   if (player.scoped) clearScope();
-  player.reloading = false; player.reloadT = 0; player.autoReloadAt = 0;
+  cancelPlayerReload();
+  player.autoReloadAt = 0;
   player.throwAnim = 0; player.knifeAnim = 0;
   player.bloom = 0; player.sprayCount = 0;
   player.slot = slot;
@@ -6711,7 +6770,25 @@ function setScoped(on) {
   ch.classList.toggle('keep', on && !(G.cross && G.cross.hideScoped));
   if (on) Sound.scope(true);
 }
-function startReload() {
+const RELOAD_HOLD_TIME = 0.2;
+const RELOAD_SILENT_MULTIPLIER = 1.5;
+
+function cancelPlayerReload() {
+  if (!player) return;
+  player.reloading = false;
+  player.reloadT = player.reloadDur = player.reloadStage = player.reloadHeldFor = 0;
+  player.reloadMode = player.reloadWeapon = player.reloadInputMode = null;
+}
+function commitFastReload() {
+  const progress = 1 - player.reloadT / player.reloadDur;
+  // If an almost-complete silent reload becomes audible, play the current
+  // action instead of sounding like a fresh reload or replaying skipped cues.
+  player.reloadStage = progress >= .82 ? 3 : progress >= .55 ? 2 : 1;
+  player.reloadMode = 'fast';
+  Sound.reload(['out', 'in', 'bolt'][player.reloadStage - 1]);
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
+}
+function startReload(mode = 'fast') {
   const d = curGunDef();
   if (!d || !player.alive) return;
   if (player.reloading || player.drawT > 0) return;
@@ -6720,12 +6797,51 @@ function startReload() {
   if (player.scoped) setScoped(false);
   player.reloading = true;
   player.reloadT = d.reload; player.reloadDur = d.reload; player.reloadStage = 0;
+  player.reloadWeapon = d.id;
+  player.reloadInputMode = G.reloadPreference === 'toggle' ? 'toggle' : 'hold';
+  player.reloadHeldFor = 0;
   player.autoReloadAt = 0;
-  Sound.reload('out');
-  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
-  const slotAt = player.slot;
-  later(d.reload * 0.55, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('in'); } });
-  later(d.reload * 0.82, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('bolt'); } });
+  if (mode === 'manual') player.reloadMode = 'pending';
+  else commitFastReload();
+}
+function pressPlayerReload() {
+  if (!player || !player.alive) return;
+  if (!player.reloading) startReload('manual');
+  else if (player.reloadMode === 'silent' && player.reloadInputMode === 'toggle') commitFastReload();
+}
+function cancelHeldPlayerReload() {
+  // Losing keyboard focus is not an intentional release into an audible reload.
+  if (player?.reloading && (player.reloadMode === 'pending'
+      || (player.reloadMode === 'silent' && player.reloadInputMode === 'hold'))) cancelPlayerReload();
+}
+function advancePlayerReload(dt, held = !!keys.KeyR) {
+  if (!player?.reloading) return;
+  const d = curGunDef(), ammo = curAmmo();
+  if (!player.alive || !d || !ammo || d.id !== player.reloadWeapon) { cancelPlayerReload(); return; }
+  if (player.reloadMode === 'pending') {
+    if (held) {
+      player.reloadHeldFor += dt;
+      if (player.reloadHeldFor + 1e-9 >= RELOAD_HOLD_TIME) player.reloadMode = 'silent';
+      return; // the decision window grants no banked progress to either mode
+    }
+    commitFastReload();
+  } else if (player.reloadMode === 'silent' && player.reloadInputMode === 'hold' && !held) {
+    commitFastReload();
+  }
+  const fast = player.reloadMode === 'fast';
+  player.reloadT = Math.max(0, player.reloadT - dt / (fast ? 1 : RELOAD_SILENT_MULTIPLIER));
+  if (fast && player.reloadStage < 2 && player.reloadT <= player.reloadDur * .45) {
+    player.reloadStage = 2;
+    Sound.reload('in');
+  }
+  if (fast && player.reloadStage < 3 && player.reloadT <= player.reloadDur * .18) {
+    player.reloadStage = 3;
+    Sound.reload('bolt');
+  }
+  if (player.reloadT <= 1e-9) {
+    Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
+    cancelPlayerReload();
+  }
 }
 
 
@@ -6775,10 +6891,15 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
         if (t > 0.05 && t < maxDist && (!best || t < best.t)) best = { t, bot: b, zone: 'head' };
       }
     }
-    // torso
+    // Torso hit volumes track the standing/crouching presentation.
     {
-      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + .86 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + 1.10 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
       if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'body' };
+    }
+    // The stomach is covered by a vest, but is more vulnerable than the chest.
+    {
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - .27, by + .86 - drop, bz - .26, bx + .27, by + 1.10 - drop, bz + .26);
+      if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'stomach' };
     }
     // legs
     {
@@ -6871,7 +6992,7 @@ function fireGun() {
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
-        if (bHit.bot.armor > 0 && bHit.zone !== 'legs' && res.dmg > 0) {
+        if (res.absorbed && res.dmg > 0) {
           // metallic sparks when rounds glance off kevlar
           for (let si = 0; si < 3; si++) {
             spawnParticle(hitPoint, new THREE.Vector3(rand(-1.8, 1.8), rand(0.3, 1.7), rand(-1.8, 1.8)), { glow: true, additive: true, color: 0xffd27a, size: rand(0.05, 0.095), grow: 0.5, opacity: 0.95, life: rand(0.1, 0.2), grav: 4.5 });
@@ -6904,6 +7025,7 @@ function fireGun() {
         const skip = wHit.tmax + 0.03;
         o = o.clone().addScaledVector(dir, skip);
         remaining -= skip;
+        traveled += skip - wHit.t; // Include cover thickness in total distance.
         if (remaining <= 0.1) { endPoint = o; break; }
         continue;
       }
@@ -7385,6 +7507,7 @@ let pickupSeq = 0;
 function disposePickup(p){
   if (p.group.parent) p.group.parent.remove(p.group);
   p.ring?.geometry?.dispose(); p.ringMat?.dispose(); p.glowMat?.dispose();
+  if (p.kind === 'kit') p.itemMesh?.traverse(o => o.geometry?.dispose());
 }
 function clearPickups() {
   for (const p of pickups) disposePickup(p);
@@ -7405,7 +7528,7 @@ function spawnPickup(kind, id, pos, opt = {}) {
   if (isBlockedAt(fx, fz) || circleBlocked(fx, fz, 0.3)) { fx = pos.x; fz = pos.z; }
   const g = new THREE.Group();
   g.position.set(fx, 0, fz);
-  const color = kind === 'weapon' ? 0xffc069 : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
+  const color = kind === 'weapon' ? 0xffc069 : kind === 'kit' ? 0x77deff : (id === 'he' ? 0xff9a4a : id === 'flash' ? 0xbfe3ff : 0xc8d0d6);
   const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 26), ringMat);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; g.add(ring);
@@ -7419,6 +7542,15 @@ function spawnPickup(kind, id, pos, opt = {}) {
     itemMesh.rotation.set(0, rand(0, 6.28), Math.PI / 2 * 0.92);
     itemMesh.position.set(0, 0.17, 0);
     itemMesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.add(itemMesh);
+  } else if (kind === 'kit') {
+    itemMesh = new THREE.Group();
+    addBox(itemMesh, VM.polymer, 0.39, 0.12, 0.27, 0, 0, 0);
+    addBox(itemMesh, VM.steel, 0.27, 0.018, 0.045, 0, 0.067, 0);
+    addBox(itemMesh, VM.steel, 0.045, 0.018, 0.18, 0, 0.068, 0);
+    addBox(itemMesh, VM.steelDark, 0.16, 0.045, 0.04, 0, 0.025, 0.16);
+    itemMesh.position.y = 0.2;
+    itemMesh.rotation.y = rand(0, 6.28);
     g.add(itemMesh);
   } else {
     itemMesh = new THREE.Group();
@@ -7441,7 +7573,46 @@ function spawnPickup(kind, id, pos, opt = {}) {
   return p;
 }
 
+const KIT_PICKUP_RADIUS = 1.2;
+function dropDefuseKit(entity) {
+  if (entity.team !== CT || !entity.defuseKit) return null;
+  entity.defuseKit = false;
+  return spawnPickup('kit', 'defusekit', entity.pos, {delay:0.5});
+}
+
+function canCollectKit(entity) {
+  return entity?.alive && entity.team === CT && !entity.defuseKit && !entity.defusing;
+}
+
+function giveDroppedKit(entity,p,maxDist = KIT_PICKUP_RADIUS) {
+  if (p?.kind !== 'kit' || !canCollectKit(entity) ||
+      !['live','planted','roundEnd'].includes(G.phase) || G.state !== 'playing' || G.paused || G.buyOpen ||
+      G.time < p.readyAt || Math.hypot(p.x-entity.pos.x,p.z-entity.pos.z)>=maxDist ||
+      !losClear(entity.pos.x,entity.pos.z,p.x,p.z,true) || !removePickupFromWorld(p)) return false;
+  entity.defuseKit=true;
+  if (entity===player) { showToast('\u5df2\u62fe\u53d6\u62c6\u5f39\u94b3'); Sound.buy(); updateHUD(true); }
+  return true;
+}
+
+function recoverNearbyKits() {
+  if (!['live','planted','roundEnd'].includes(G.phase) || G.state !== 'playing' || G.paused || G.buyOpen) return;
+  for (let i=pickups.length-1;i>=0;i--) {
+    const p=pickups[i];
+    if (p.kind!=='kit' || G.time<p.readyAt) continue;
+    let best=null, closest=KIT_PICKUP_RADIUS;
+    for (let j=-1;j<bots.length;j++) {
+      const actor=j<0?player:bots[j];
+      if (!canCollectKit(actor)) continue;
+      const d=Math.hypot(p.x-actor.pos.x,p.z-actor.pos.z);
+      if (d>=closest || !losClear(actor.pos.x,actor.pos.z,p.x,p.z,true)) continue;
+      best=actor;closest=d;
+    }
+    if (best) giveDroppedKit(best,p);
+  }
+}
+
 function pickupDisplayName(p) {
+  if (p.kind === 'kit') return '\u62c6\u5f39\u94b3';
   if (p.kind === 'weapon') { const w = WEAPONS[p.weaponId]; return w ? w.name : p.weaponId; }
   const n = NADES[p.nadeType]; return n ? n.name + (p.count > 1 ? ' ×' + p.count : '') : '投掷物';
 }
@@ -7469,6 +7640,7 @@ function interactPressed(){
 }
 
 function updatePickups(dt) {
+  recoverNearbyKits();
   player.nearBombDrop = false;
   if (!player.nearPickups) player.nearPickups = [];
   const list = player.nearPickups;
@@ -7478,7 +7650,7 @@ function updatePickups(dt) {
   } else {
     if (player.alive && G.state === 'playing' && G.phase !== 'buy') {
       for (const p of pickups) {
-        if (G.time < p.readyAt) continue;
+        if (G.time < p.readyAt || (p.kind==='kit' && !canCollectKit(player))) continue;
         const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
         if (d < 2.1 && losClear(player.pos.x,player.pos.z,p.x,p.z,true)) { p._dist = d; list.push(p); }
       }
@@ -7562,6 +7734,7 @@ function tryPickupNearby() {
   const p = player.nearPickup;
   if (!p || !player.alive || G.phase === 'buy' || G.paused || G.buyOpen ||
       !pickups.includes(p) || G.time < p.readyAt || !canReachInteraction(p.x,p.z,2.1)) return false;
+  if (p.kind === 'kit') return giveDroppedKit(player,p,2.1);
   if (p.kind === 'nade') {
     const cur = player.inv.nades[p.nadeType] || 0;
     const cap = (typeof NADE_CAPS !== 'undefined' && NADE_CAPS[p.nadeType]) || 2;
@@ -7669,6 +7842,7 @@ function updatePlayer(dt) {
   if (G.flashTimer > 0) G.flashTimer = Math.max(0, G.flashTimer - dt);
   if (!player.alive) {
     hideTrajPreview();
+    if (player.reloading) cancelPlayerReload();
     if (view.model) view.model.outer.visible = false;
     return;
   }
@@ -7871,15 +8045,7 @@ function updatePlayer(dt) {
   player.swayX = damp(player.swayX, 0, 9, dt);
   player.swayY = damp(player.swayY, 0, 9, dt);
   if (player.reloading) {
-    player.reloadT -= dt;
-    if (player.reloadT <= 0) {
-      const d = curGunDef();
-      const ammo = curAmmo();
-      if (d && ammo) {
-        Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
-      }
-      player.reloading = false; player.reloadT = 0;
-    }
+    advancePlayerReload(dt);
   } else if (player.autoReloadAt > 0 && G.time >= player.autoReloadAt) {
     player.autoReloadAt = 0;
     startReload();
@@ -7936,14 +8102,11 @@ function updateViewModel(dt, speedRatio, ix, walking) {
     rot.z += e * 0.22;
   }
   // reload animation
-  if (player.reloading) {
-    const p = clamp(1 - player.reloadT / player.reloadDur, 0, 1);
-    const s = Math.sin(Math.PI * p);
-    pos.y -= s * 0.17;
-    pos.x -= s * 0.025;
-    rot.x -= s * 0.48;
-    rot.z += s * 0.34;
-    rot.y += s * 0.12;
+  const reloadProgress=player.reloading&&player.reloadMode!=='pending'
+    ? clamp(1-player.reloadT/Math.max(.01,player.reloadDur),0,1):null;
+  if(!poseViewModelReload(m,reloadProgress,pos,rot)&&reloadProgress!==null){
+    const carry=Math.sin(Math.PI*reloadProgress);
+    pos.y-=carry*.091;pos.x-=carry*.044;rot.x-=carry*.24;rot.z+=carry*.28;rot.y+=carry*.17;
   }
   // knife slash
   if (player.knifeAnim > 0) {
@@ -8007,10 +8170,11 @@ function updateSpectateViewModel(bot, dt) {
   pos.y += -Math.abs(Math.cos(bot.walkT)) * 0.0075 * sp + Math.sin(G.time * 1.4) * 0.0025;
   const k = bot.gunKick;
   pos.z += k * 0.062; pos.y += k * 0.012; rot.x += k * 0.11; rot.z += k * 0.02;
-  if (bot.reloading) {
-    const def = WEAPONS[bot.weapon];
-    const pr = clamp(1 - bot.reloadT / ((def && def.reload) || 2.3), 0, 1), sn = Math.sin(Math.PI * pr);
-    pos.y -= sn * 0.17; rot.x -= sn * 0.48; rot.z += sn * 0.34; rot.y += sn * 0.12;
+  const fullReload=WEAPONS[bot.weapon]?.reload||2.3;
+  const reloadProgress=bot.reloading?clamp(1-bot.reloadT/fullReload,0,1):null;
+  if(!poseViewModelReload(m,reloadProgress,pos,rot)&&reloadProgress!==null){
+    const carry=Math.sin(Math.PI*reloadProgress);
+    pos.y-=carry*.091;rot.x-=carry*.24;rot.z+=carry*.28;rot.y+=carry*.17;
   }
   if (bot.throwT > 0) {
     const sn = Math.sin(Math.PI * clamp(1 - bot.throwT / 0.35, 0, 1));
@@ -8042,9 +8206,33 @@ const specDesired = new THREE.Vector3();
 const specFrom = new THREE.Vector3();
 const specArm = new THREE.Vector3();
 let lastSpectateMode = '';
+function isFreeSpectator() { return !!(G.cpuOnly && G.spectateFree); }
+function cycleSpectatePerspective() {
+  if (isFreeSpectator()) { G.spectateFree = false; G.spectateFP = false; G.specYaw = null; }
+  else if (G.cpuOnly && G.spectateFP) {
+    G.spectateFP = false; G.spectateFree = true;
+    G.specYaw = camera.rotation.y; G.specPitch = camera.rotation.x;
+  } else G.spectateFP = !G.spectateFP;
+}
 
 function updateSpectate(dt) {
   for (const b of bots) b.specHide = false;
+  if (isFreeSpectator()) {
+    lastSpectateMode = 'free';
+    G.spectateBot = null;
+    if (view.model) view.model.outer.visible = false;
+    const yaw = G.specYaw ?? camera.rotation.y, pitch = G.specPitch ?? camera.rotation.x;
+    const forward = Number(!!keys.KeyW) - Number(!!keys.KeyS);
+    const strafe = Number(!!keys.KeyD) - Number(!!keys.KeyA);
+    const rise = Number(!!keys.Space) - Number(!!(keys.ControlLeft || keys.ControlRight || keys.KeyC));
+    const amount = dt * (keys.ShiftLeft ? 18 : 8) / (Math.hypot(forward, strafe, rise) || 1);
+    camera.position.x = clamp(camera.position.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * amount, -GW * TILE / 2, GW * TILE / 2);
+    camera.position.z = clamp(camera.position.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * amount, -GH * TILE / 2, GH * TILE / 2);
+    camera.position.y = clamp(camera.position.y + rise * amount, 1.2, 30);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    if (camera.fov !== 75) { camera.fov = 75; camera.updateProjectionMatrix(); }
+    return;
+  }
   const b = getSpectatedBot();
   const mode = b ? (G.spectateFP ? 'eyes' : 'orbit') : 'overview';
   const cut = b !== G.spectateBot || lastSpectateMode !== mode;
@@ -8917,28 +9105,37 @@ function explodeBomb() {
    DUST PROTOCOL — damage, assists, deaths and loot generation
    ============================================================ */
 /* ---------------- damage & kills ---------------- */
+// CS2 game-data armor ratios, translated to HP damage (vdata ratio / 2).
+// Range and base damage still use DUST PROTOCOL's own arena tuning.
+const WEAPON_ARMOR_HP = Object.freeze({
+  awp: .975, ssg08: .85, ak47: .775, m4a4: .70, m4a1s: .70,
+  aug: .90, sg553: 1, famas: .70, galil: .775,
+  usp: .505, glock: .47, p250: .64, fiveseven: .9115, deagle: .932,
+  mp9: .60, mac10: .575, mp5sd: .625, ump45: .65, p90: .69, mag7: .75
+});
+function computeHitDamage(raw, zone, weaponId, wdef, armor, helmet) {
+  const head = zone === 'head', legs = zone === 'legs';
+  const guarded = (zone === 'body' || zone === 'stomach' || (head && helmet)) && armor > 0;
+  const shot = wdef?.kind === 'gun';
+  const headMult = weaponId === 'ak47' || weaponId === 'm4a4' ? 4 :
+    (weaponId === 'm4a1s' ? 3.475 : (wdef?.headMult || 3));
+  const preArmor = raw * (head ? headMult : (legs ? .75 : (zone === 'stomach' ? 1.25 : 1)));
+  if (!guarded) return { dmg: Math.max(1, Math.round(preArmor)), armor, absorbed: false };
+  // Keep pre-existing blast/knife behavior; bullets spend only the armor that absorbs damage.
+  if (!shot) {
+    return { dmg: Math.max(1, Math.round(preArmor * (head ? .62 : .55))),
+      armor: Math.max(0, armor - raw * .5), absorbed: true };
+  }
+  const desired = preArmor * (WEAPON_ARMOR_HP[weaponId] ?? .55);
+  const spent = Math.min(armor, Math.max(0, preArmor - desired) * .5);
+  return { dmg: Math.max(1, Math.round(preArmor - spent * 2)), armor: armor - spent, absorbed: spent > 0 };
+}
 function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   if (!entity || !entity.alive) return { killed: false, dmg: 0 };
-  // post-round window: players may keep moving and shooting, but nothing can be damaged any more
+  // Post-round movement and shooting may continue, but damage is disabled.
   if (G.phase === 'roundEnd' || G.state !== 'playing') return { killed: false, dmg: 0 };
-  const wdef = WEAPONS[weaponId];
-  let dmg = raw;
-  if (zone === 'head') {
-    const hm = wdef && wdef.headMult ? wdef.headMult : 3.0;
-    dmg *= hm;
-    if (entity.helmet && entity.armor > 0) {
-      dmg *= 0.62;
-      entity.armor = Math.max(0, entity.armor - raw * 0.5);
-    }
-  } else if (zone === 'legs') {
-    dmg *= 0.75;
-  } else if (zone === 'body') {
-    if (entity.armor > 0) {
-      dmg *= 0.55;
-      entity.armor = Math.max(0, entity.armor - raw * 0.5);
-    }
-  }
-  dmg = Math.max(1, Math.round(dmg));
+  const { dmg, armor, absorbed } = computeHitDamage(raw, zone, weaponId, WEAPONS[weaponId], entity.armor || 0, entity.helmet);
+  entity.armor = armor;
   const hpBefore = entity.health;
   const eff = Math.min(dmg, Math.max(0, entity.health));   // overkill is not credited as damage
   entity.health -= dmg;
@@ -8959,9 +9156,9 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
     if (entity.health <= 0) {
       entity.health = 0;
       killPlayer(attacker, weaponId, zone === 'head', flags);
-      return { killed: true, dmg };
+      return { killed: true, dmg, absorbed };
     }
-    return { killed: false, dmg };
+    return { killed: false, dmg, absorbed };
   }
   // bot
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
@@ -8975,9 +9172,9 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   if (entity.health <= 0) {
     entity.health = 0;
     killBot(entity, attacker, weaponId, zone === 'head', flags);
-    return { killed: true, dmg };
+    return { killed: true, dmg, absorbed };
   }
-  return { killed: false, dmg };
+  return { killed: false, dmg, absorbed };
 }
 
 // Enemy loadout is hidden intel: only record the weapon when our side actually sees the bot using it.
@@ -9008,6 +9205,7 @@ function killFlags(flags) {
 function killPlayer(attacker, weaponId, headshot, flags) {
   if (!player.alive) return;
   player.alive = false; player.wasDead = true; player.defusing = false;
+  if (player.team === CT && player.defuseKit) dropDefuseKit(player);
   G.stats.deaths++; player.deaths++;
   G.currentStreak = 0;
   if (player.scoped) { player.scoped = false; $('scopeOverlay').classList.remove('on'); $('crosshair').classList.remove('scoped'); }
@@ -9057,6 +9255,7 @@ function grantAssists(bot, attacker) {
 function dropBotLoot(bot) {
   if (!bot || !bot.pos) return;
   const dropPos = { x: bot.pos.x, z: bot.pos.z };
+  if (bot.team === CT && bot.defuseKit) dropDefuseKit(bot);
   // remaining grenades drop as individual pickups at the body
   if (bot.nades) {
     for (const type of ['he', 'flash', 'smoke', 'molotov']) {
@@ -11349,6 +11548,17 @@ function syncVideoUI() {
 }
 function syncSettingsUI() {
   syncVideoUI();
+  const reloadControl = $('reloadPreference');
+  if (reloadControl) {
+    for (const button of reloadControl.querySelectorAll('[data-reload-mode]')) {
+      const active = button.dataset.reloadMode === G.reloadPreference;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    $('reloadPreferenceHint').textContent = G.reloadPreference === 'toggle'
+      ? '长按进入静音后可松键；再轻按恢复快速换弹。'
+      : '轻按快速换弹；长按静音慢换，松键恢复快速换弹。';
+  }
   if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
   if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
   if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
@@ -11425,6 +11635,7 @@ function resizeFxCanvas() {
 
 
 function clearHeldInput() {
+  cancelHeldPlayerReload();
   heldGamePhysical.clear();
   for (const code in keys) keys[code] = false;
   input.fireHeld = input.firePressed = input.jumpQueued = false;
@@ -11958,14 +12169,20 @@ function updateHUD(force) {
   setText(UI.phaseLabel, 'phaseLabel', pTxt);
   setClass(UI.timerPanel, 'timerPanel', 'live', phase === 'live');
   setClass(UI.timerPanel, 'timerPanel', 'alert', phase === 'planted');
-  // pips
-  const ctAlive = player.team === CT ? [player.alive] : [];
-  for (const b of bots) if (b.team === CT) ctAlive.push(b.alive);
-  const tAlive = player.team === TT ? [player.alive] : [];
-  for (const b of bots) if (b.team === TT) tAlive.push(b.alive);
-  for (let i = 0; i < 5; i++) {
-    setClass(UI.ctPipEls[i], 'ctpip' + i, 'dead', !ctAlive[i]);
-    setClass(UI.tPipEls[i], 'tpip' + i, 'dead', !tAlive[i]);
+  const showSpec = G.state === 'playing' && !player.alive;
+  const freeSpec = showSpec && isFreeSpectator();
+  const watching = showSpec && !freeSpec ? getSpectatedBot() : null;
+  for (const [team, holder, pips] of [[CT, UI.ctPips, UI.ctPipEls], [TT, UI.tPips, UI.tPipEls]]) {
+    const roster = !G.cpuOnly && player.team === team ? [player] : [];
+    for (const b of bots) if (b.team === team) roster.push(b);
+    const alive = roster.filter(m => m.alive).length;
+    const label = `${team}：${alive}/${roster.length} 存活`;
+    if (holder.getAttribute('aria-label') !== label) holder.setAttribute('aria-label', label);
+    for (let i = 0; i < pips.length; i++) {
+      const m = roster[i];
+      setClass(pips[i], team + 'pip' + i, 'dead', !m?.alive);
+      setClass(pips[i], team + 'pip' + i, 'watched', !!m && m === watching);
+    }
   }
   // bomb strip
   const showBomb = phase === 'planted' && bomb.state === 'planted';
@@ -11981,8 +12198,6 @@ function updateHUD(force) {
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
   // vitals — while spectating, the panel follows the teammate currently being watched
   setText(UI.moneyVal, 'money', player.money.toLocaleString('en-US'));
-  const showSpec = G.state === 'playing' && !player.alive;
-  const watching = showSpec ? getSpectatedBot() : null;
   const hp = Math.max(0, Math.ceil(watching ? watching.health : player.health));
   setText(UI.hpVal, 'hpVal', String(hp));
   setStyle(UI.hpFill, 'hpFill', 'width', clamp(hp, 0, 100) + '%');
@@ -12082,6 +12297,8 @@ function updateHUD(force) {
   if (showReload) {
     const pct = clamp(1 - player.reloadT / player.reloadDur, 0, 1) * 100;
     setStyle(UI.reloadBarFill, 'reloadFill', 'width', pct.toFixed(0) + '%');
+    setText($('reloadLabel'), 'reloadMode', player.reloadMode === 'silent' ? '静音换弹 · 较慢'
+      : player.reloadMode === 'pending' ? '长按切换静音换弹' : '快速换弹');
   }
   // phase hint (buy phase instructions / post-round looting countdown)
   const showPhaseHint = (phase === 'buy' || phase === 'roundEnd') && G.state === 'playing';
@@ -12123,6 +12340,7 @@ function updateHUD(force) {
   }
   // spectate bar
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
+  setClass(UI.hud, 'hud', 'free-observer', freeSpec);
   if (showSpec) {
     let txt;
     if (watching) {
@@ -12137,9 +12355,15 @@ function updateHUD(force) {
       else if (b.target) act = '交火中';
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
-      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩 · ' + b.team : '已阵亡 · 观战'} <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · ${bindingBadge('jump')} 切换观摩对象 · ${bindingBadge('spectate')} 切换视角 · 鼠标自由观察</div>` +
+      const perspective = G.spectateFP ? '第一人称' : '跟随环绕';
+      const nextMode = G.spectateFP ? (G.cpuOnly ? '自由飞行' : '跟随环绕') : '第一人称';
+      const controls = `${G.spectateFP ? '' : '鼠标旋转 · '}${bindingBadge('jump')} 切换目标 · ${bindingBadge('spectate')} ${nextMode}`;
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
+        `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
+    } else if (freeSpec) {
+      txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
     } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
@@ -12283,6 +12507,7 @@ function onMatchEndUI() {
 
 /* ---------------- game state transitions (UI side) ---------------- */
 function startGameFromMenu(noLock = false, options = {}) {
+  G.spectateFree = false;
   stopBindingCapture();
   blurActive();
   Sound.init(); Sound.resume();
@@ -12476,7 +12701,7 @@ function bindEvents() {
         sy -= dx * sens;
         if (sy > Math.PI) sy -= Math.PI * 2; else if (sy < -Math.PI) sy += Math.PI * 2;
         G.specYaw = sy;
-        G.specPitch = clamp(((G.specPitch === null || G.specPitch === undefined) ? 0.22 : G.specPitch) - dy * sens, -0.5, 1.2);
+        G.specPitch = clamp(((G.specPitch === null || G.specPitch === undefined) ? 0.22 : G.specPitch) - dy * sens, isFreeSpectator() ? -1.5 : -0.5, isFreeSpectator() ? 1.5 : 1.2);
       }
       return;
     }
@@ -12506,7 +12731,7 @@ function bindEvents() {
     if (!G.locked && !G.fallbackLock) return;
     if (!G.locked) tryRelock();
     if (!player || !player.alive) {
-      if (e.button === 0) cycleSpectatedBot();
+      if (e.button === 0 && !isFreeSpectator()) cycleSpectatedBot();
       return;
     }
     if (e.button === 0) {
@@ -12584,12 +12809,12 @@ function bindEvents() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (!player.alive) {
-      if (code === 'Space') cycleSpectatedBot();
-      else if (code === 'KeyV') { G.spectateFP = !G.spectateFP; }
+      if (code === 'Space' && !isFreeSpectator()) cycleSpectatedBot();
+      else if (code === 'KeyV') cycleSpectatePerspective();
       return;
     }
     if (code === 'KeyE') interactPressed();
-    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') startReload(); }
+    else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') pressPlayerReload(); }
     else if (code === 'Space') input.jumpQueued = true;
     else if (code === 'Digit1') switchSlot('primary');
     else if (code === 'Digit2') switchSlot('secondary');
@@ -12630,6 +12855,13 @@ function bindEvents() {
   UI.pauseTabs.addEventListener('click', e => {
     const button = e.target.closest('[data-pause-tab]');
     if (button) setPauseTab(button.dataset.pauseTab);
+  });
+  $('reloadPreference').addEventListener('click', e => {
+    const mode = e.target.closest('[data-reload-mode]')?.dataset.reloadMode;
+    if (!G.paused || (mode !== 'hold' && mode !== 'toggle')) return;
+    G.reloadPreference = mode;
+    saveSettings();
+    syncSettingsUI();
   });
   // Shared controls work both before a match and while paused.
   for (const el of [UI.videoMenu, UI.videoPause]) {

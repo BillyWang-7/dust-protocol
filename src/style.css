@@ -861,3 +861,9 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .ledger-winner.ct{color:var(--ct);}
 .ledger-winner.t{color:var(--t);}
 @media(max-width:580px){.round-ledger ol{grid-template-columns:repeat(2,minmax(0,1fr));}.score-panel{max-height:95vh;overflow:auto;padding:10px;}}
+.pip.watched{outline:1px solid #fff;outline-offset:2px;}
+.spec-controls{color:#bdd2d1;font-size:10px;line-height:1.5;margin:3px 0 5px;}
+.spec-team{padding:1px 4px;border:1px solid currentColor;}
+.spec-team.ct{color:var(--ct);}
+.spec-team.t{color:var(--t);}
+.free-observer #vitals,.free-observer #ammoBox{display:none;}

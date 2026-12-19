@@ -41,7 +41,7 @@
       <div class="team-panel ct" id="ctSide">
         <div class="team-info">
           <div class="team-name">反恐精英 <span>CT</span><em class="local-side-badge">你</em></div>
-          <div class="pips" id="ctPips"></div>
+          <div class="pips" id="ctPips" role="img"></div>
         </div>
         <div class="team-score" id="ctScore">0</div>
       </div>
@@ -53,7 +53,7 @@
         <div class="team-score" id="tScore">0</div>
         <div class="team-info right">
           <div class="team-name"><em class="local-side-badge">你</em><span>T</span> 恐怖分子</div>
-          <div class="pips" id="tPips"></div>
+          <div class="pips" id="tPips" role="img"></div>
         </div>
       </div>
     </div>
@@ -352,6 +352,14 @@
         </div>
         </div>
         <div class="pause-section hidden" id="pauseKeys" data-pause-panel="keys">
+          <div class="setting-row">
+            <span class="setting-label" id="reloadPreferenceLabel">静音换弹</span>
+            <div class="seg" id="reloadPreference" role="group" aria-labelledby="reloadPreferenceLabel">
+              <button type="button" data-reload-mode="hold" aria-pressed="true">按住</button>
+              <button type="button" data-reload-mode="toggle" aria-pressed="false">切换</button>
+            </div>
+            <p class="aim-style-note" id="reloadPreferenceHint">轻按快速换弹；长按静音换弹。</p>
+          </div>
           <div class="binding-toolbar">
             <span>点选动作，再按一个新键。Esc 取消。</span>
             <button class="btn-ghost" id="bindingReset" type="button">恢复默认</button>

@@ -240,7 +240,8 @@ function switchSlot(slot, silent = false) {
   }
   if (slot === player.slot && view.id === modelIdForSlot(slot)) return false;
   if (player.scoped) clearScope();
-  player.reloading = false; player.reloadT = 0; player.autoReloadAt = 0;
+  cancelPlayerReload();
+  player.autoReloadAt = 0;
   player.throwAnim = 0; player.knifeAnim = 0;
   player.bloom = 0; player.sprayCount = 0;
   player.slot = slot;
@@ -275,7 +276,25 @@ function setScoped(on) {
   ch.classList.toggle('keep', on && !(G.cross && G.cross.hideScoped));
   if (on) Sound.scope(true);
 }
-function startReload() {
+const RELOAD_HOLD_TIME = 0.2;
+const RELOAD_SILENT_MULTIPLIER = 1.5;
+
+function cancelPlayerReload() {
+  if (!player) return;
+  player.reloading = false;
+  player.reloadT = player.reloadDur = player.reloadStage = player.reloadHeldFor = 0;
+  player.reloadMode = player.reloadWeapon = player.reloadInputMode = null;
+}
+function commitFastReload() {
+  const progress = 1 - player.reloadT / player.reloadDur;
+  // If an almost-complete silent reload becomes audible, play the current
+  // action instead of sounding like a fresh reload or replaying skipped cues.
+  player.reloadStage = progress >= .82 ? 3 : progress >= .55 ? 2 : 1;
+  player.reloadMode = 'fast';
+  Sound.reload(['out', 'in', 'bolt'][player.reloadStage - 1]);
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
+}
+function startReload(mode = 'fast') {
   const d = curGunDef();
   if (!d || !player.alive) return;
   if (player.reloading || player.drawT > 0) return;
@@ -284,10 +303,49 @@ function startReload() {
   if (player.scoped) setScoped(false);
   player.reloading = true;
   player.reloadT = d.reload; player.reloadDur = d.reload; player.reloadStage = 0;
+  player.reloadWeapon = d.id;
+  player.reloadInputMode = G.reloadPreference === 'toggle' ? 'toggle' : 'hold';
+  player.reloadHeldFor = 0;
   player.autoReloadAt = 0;
-  Sound.reload('out');
-  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
-  const slotAt = player.slot;
-  later(d.reload * 0.55, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('in'); } });
-  later(d.reload * 0.82, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('bolt'); } });
+  if (mode === 'manual') player.reloadMode = 'pending';
+  else commitFastReload();
+}
+function pressPlayerReload() {
+  if (!player || !player.alive) return;
+  if (!player.reloading) startReload('manual');
+  else if (player.reloadMode === 'silent' && player.reloadInputMode === 'toggle') commitFastReload();
+}
+function cancelHeldPlayerReload() {
+  // Losing keyboard focus is not an intentional release into an audible reload.
+  if (player?.reloading && (player.reloadMode === 'pending'
+      || (player.reloadMode === 'silent' && player.reloadInputMode === 'hold'))) cancelPlayerReload();
+}
+function advancePlayerReload(dt, held = !!keys.KeyR) {
+  if (!player?.reloading) return;
+  const d = curGunDef(), ammo = curAmmo();
+  if (!player.alive || !d || !ammo || d.id !== player.reloadWeapon) { cancelPlayerReload(); return; }
+  if (player.reloadMode === 'pending') {
+    if (held) {
+      player.reloadHeldFor += dt;
+      if (player.reloadHeldFor + 1e-9 >= RELOAD_HOLD_TIME) player.reloadMode = 'silent';
+      return; // the decision window grants no banked progress to either mode
+    }
+    commitFastReload();
+  } else if (player.reloadMode === 'silent' && player.reloadInputMode === 'hold' && !held) {
+    commitFastReload();
+  }
+  const fast = player.reloadMode === 'fast';
+  player.reloadT = Math.max(0, player.reloadT - dt / (fast ? 1 : RELOAD_SILENT_MULTIPLIER));
+  if (fast && player.reloadStage < 2 && player.reloadT <= player.reloadDur * .45) {
+    player.reloadStage = 2;
+    Sound.reload('in');
+  }
+  if (fast && player.reloadStage < 3 && player.reloadT <= player.reloadDur * .18) {
+    player.reloadStage = 3;
+    Sound.reload('bolt');
+  }
+  if (player.reloadT <= 1e-9) {
+    Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
+    cancelPlayerReload();
+  }
 }

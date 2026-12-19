@@ -43,10 +43,15 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
         if (t > 0.05 && t < maxDist && (!best || t < best.t)) best = { t, bot: b, zone: 'head' };
       }
     }
-    // torso
+    // Torso hit volumes track the standing/crouching presentation.
     {
-      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + .86 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + 1.10 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
       if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'body' };
+    }
+    // The stomach is covered by a vest, but is more vulnerable than the chest.
+    {
+      const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - .27, by + .86 - drop, bz - .26, bx + .27, by + 1.10 - drop, bz + .26);
+      if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'stomach' };
     }
     // legs
     {
@@ -139,7 +144,7 @@ function fireGun() {
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
-        if (bHit.bot.armor > 0 && bHit.zone !== 'legs' && res.dmg > 0) {
+        if (res.absorbed && res.dmg > 0) {
           // metallic sparks when rounds glance off kevlar
           for (let si = 0; si < 3; si++) {
             spawnParticle(hitPoint, new THREE.Vector3(rand(-1.8, 1.8), rand(0.3, 1.7), rand(-1.8, 1.8)), { glow: true, additive: true, color: 0xffd27a, size: rand(0.05, 0.095), grow: 0.5, opacity: 0.95, life: rand(0.1, 0.2), grav: 4.5 });
@@ -172,6 +177,7 @@ function fireGun() {
         const skip = wHit.tmax + 0.03;
         o = o.clone().addScaledVector(dir, skip);
         remaining -= skip;
+        traveled += skip - wHit.t; // Include cover thickness in total distance.
         if (remaining <= 0.1) { endPoint = o; break; }
         continue;
       }
