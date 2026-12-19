@@ -1027,3 +1027,19 @@ button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-vis
 .release-body code{color:#ffdb9b;overflow-wrap:anywhere;}
 .release-body li + li{margin-top:.35em;}
 @media(max-width:480px){.release-head,.release-picker,.release-body{padding-inline:12px;}.release-picker{align-items:flex-start;flex-direction:column;}.release-picker select{width:100%;}}
+
+.hub-player-stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px;margin:5px 0;}
+.hub-player-stats article{border:1px solid #426066;border-radius:6px;background:#132a30;padding:8px;}
+.hub-player-stats article h4{margin:0 0 5px;font-size:12px;color:#f5d4a1;}
+.hub-player-fact{display:flex;justify-content:space-between;gap:8px;margin:3px 0;}
+.hub-player-fact small{font-size:10px;color:#bdd5d3;}
+.hub-player-fact strong{font:700 11px var(--mono);}
+.hub-performance,.hub-leader-list{margin:8px 0;}
+.hub-career-records li small{display:block;margin:2px 0 7px;color:#b6cdca;line-height:1.5}
+#majorPlayerShortcut{font-size:10px;padding:2px 6px;border:1px solid #577471;border-radius:4px;background:#163239;color:#d5ebe3;cursor:pointer}
+#majorPlayerShortcut:focus-visible,.hub-performance:focus-visible{outline:2px solid #f2cb85;outline-offset:3px}
+.hub-leader-list{display:grid;gap:5px;}
+.hub-map-players{grid-column:1/-1;width:100%;}
+.hub-map-players summary,.hub-career-records summary{cursor:pointer;color:#f2ce95;font-size:11px;}
+.hub-map-players th[scope=col]{white-space:normal;}
+.hub-career-records ol{font-size:11px;line-height:1.6;}

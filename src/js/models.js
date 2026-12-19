@@ -1524,6 +1524,23 @@ function createBotMesh(team, weaponId, variant = 0) {
     addSculptBox(head,matCloth,.094,.149,.066,.102,-.118,.112,.19,.09,.24,.012);
     if(variant===2)addCyl(head,matGear,.159,.152,.026,0,.124,.003,0,0,0,10);
   }
+  // Shared color remains secondary at range: outline and rear panel shape carry the team read.
+  if(isCT){
+    for(const side of [-1,1]){
+      addSculptBox(body,matGear,.147,.085,.248,side*.326,1.505,.031,0,0,-side*.21,.024);
+      addSculptBox(body,matAccent,.106,.027,.177,side*.339,1.552,.035,0,0,-side*.19,.007);
+    }
+    addSculptBox(head,matGear,.278,.096,.079,0,.072,.150,.08,0,0,.027);
+    addSculptBox(head,matMark,.149,.029,.016,0,.075,.188,.08,0,0,.005);
+    addSculptBox(body,matGear,.285,.126,.036,0,1.288,.325,0,0,0,.012);
+    addSculptBox(body,matMark,.210,.038,.010,0,1.303,.348,0,0,0,.004);
+  }else{
+    addSculptBox(head,matCloth,.108,.086,.095,.116,.049,.125,.16,.05,-.34,.020);
+    addSculptBox(body,matCloth,.108,.254,.063,.151,1.389,.251,.28,-.13,-.26,.016);
+    addSculptBox(body,matAccent,.084,.183,.043,.108,1.276,.310,.27,-.13,-.27,.010);
+    addSculptBox(body,matGear,.057,.225,.033,-.067,1.243,.325,.12,0,.57,.008);
+    addSculptBox(body,matMark,.074,.070,.012,-.117,1.186,.349,.10,0,.79,.008);
+  }
   body.add(head);
 
   bevelBoxSurfaces(body,.012);

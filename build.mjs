@@ -12,6 +12,8 @@ const jsFiles = [
   'src/js/core.js',
   'src/js/major-rosters.js',
   'src/js/major-history.js',
+  'src/js/major-player-stats.js',
+  'src/js/major-performance.js',
   'src/js/major-engine.js',
   'src/js/team-radio-audio.js',
   'src/js/audio.js',

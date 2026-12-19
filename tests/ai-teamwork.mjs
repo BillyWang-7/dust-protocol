@@ -65,6 +65,8 @@ for(const site of ['A','B']) for(const kind of ['rush','split','default']) for (
   check(roles.includes('entry')&&roles.includes('support')&&roles.includes('carrier')===!humanCarries&&orders.roles.length===side.length,
     site+' '+kind+' intentional roles, human carrier='+humanCarries);
   check(kind==='rush'?lanes.size===1:lanes.size>=2,'distinct lanes for '+site+' '+kind+' '+humanCarries);
+  if(site==='A'&&kind==='default') check(orders.roles.some(r=>r.role==='support'&&r.lane===1&&!r.fallback)&&orders.roles.some(r=>r.role==='entry'&&r.lane===0),
+    'default A always uses authored Short and retains Long, human carrier='+humanCarries);
   check(new Set(orders.roles.map(r=>r.target.join())).size===side.length,'separate objectives for '+site+' '+kind+' '+humanCarries);
   check(orders.roles.every(r=>!r.fallback&&r.startIn>=0&&r.startIn<=9)&&side.every(b=>b.path.length>0),
     'reachable authored paths and bounded pace '+site+' '+kind+' '+humanCarries);

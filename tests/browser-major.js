@@ -50,6 +50,7 @@
     d.debug.simulate(5.3,.05);
     must(G.state==='matchEnd','game map reaches formal result');
   };
+  Object.assign(G.stats,{kills:17,deaths:8,assists:6,damage:1460,shots:31,hits:19});
   wonMap();
   career=d.debug.majorCampaign();
   must(E('btnAgain').textContent.includes('Major')&&career.state.matches.some(m=>m.teamA===career.teamId&&m.score[0]===1||m.teamB===career.teamId&&m.score[1]===1),'one played win advances the series by exactly one map');
@@ -57,6 +58,10 @@
   must(E('majorSeries').textContent.includes('1:0') && E('majorPlay').textContent.includes('第 2'),'continue from played map two, rather than restarting the series');
   const save=JSON.parse(localStorage.getItem('dust_protocol_major_singapore_2026_v1'));
   must(save.handle==='KSCERATO' && save.state.matches.length===career.state.matches.length,'map result saved locally');
+  must(save.playerPerformance?.length===1&&save.playerPerformance[0].kills===17&&save.playerPerformance[0].damage===1460,
+       'only this finished game map contributes the human performance record');
+  must(E('majorPlayerPerformance').textContent.includes('17')&&E('majorPlayerPerformance').textContent.includes('KSCERATO'),
+       'career dashboard shows saved game figures next to, not as, the replaced pro data');
   E('majorPlay').click();wonMap();E('btnAgain').click();
   must(E('majorRecord').textContent.includes('1 胜') && E('majorResults').textContent.includes('2:0'),'second map win completes BO3 and dashboard records the series');
   let extraMaps=0;

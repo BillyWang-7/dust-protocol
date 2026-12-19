@@ -144,5 +144,20 @@ const gSlope=a.rayWorld(t(gx,4,gallery.maxZ-.6),t(0,-1,0),5,.075);
 assert.ok(onGallery?.solid===gallery && gSlope?.solid===gallery);
 close(onGallery.point.y,1.28);
 assert.ok(gSlope.normal.z>.6 && gSlope.normal.y>.6);
+const short=a.terrainRises.find(x=>x.id==='a-short-rise');
+assert.ok(short);
+sceneSolids.push(short);a.staticWorld.hitGrid=a.buildBlockerGrid(sceneSolids);
+const sx=(short.minX+short.maxX)/2,sz=(short.minZ+short.maxZ)/2;
+close(a.terrainHeightAt(sx,sz),1.12);
+const sWalker=t(sx,0,short.maxZ+.25);
+let shortPeak=0;
+for(let i=0;i<108;i++){
+ a.moveGroundedEntity(sWalker,0,-.1,.36);
+ shortPeak=Math.max(shortPeak,sWalker.y);
+}
+close(shortPeak,1.12);
+assert.ok(sWalker.z<short.minZ);
+const shortSlope=a.rayWorld(t(sx,3,short.maxZ-.7),t(0,-1,0),4,.075);
+assert.ok(shortSlope?.solid===short && shortSlope.normal.z>.4);
 console.log('Walkable terrain: 0.66m crest, continuous ascent/descent, exact slope/crest hits and round cast normals.');
 console.log('Visible crate parts, rounded throwable contacts, rotated cover normals, ground sweep, and round props passed.');

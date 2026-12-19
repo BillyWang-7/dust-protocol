@@ -158,6 +158,9 @@ const MajorMode = (() => {
     if(!match||!campaign)return false;
     const draft=JSON.parse(JSON.stringify(campaign));
     try{if(!MajorEngine.playMap(draft.state,win,match.token))return false;}catch(error){console.error(error);return false;}
+    const score=player.team===CT?[G.ctScore,G.tScore]:[G.tScore,G.ctScore];
+    const rounds=G.roundHistory?.length?Math.max(G.roundHistory.length,G.round):0;
+    MajorPerformance.record(draft,match,G.stats,{won:win,score,rounds});
     campaign=draft;save();
     return true;
   }
@@ -185,6 +188,10 @@ const MajorMode = (() => {
     for(const id of ['majorBack','majorExit']) E(id).addEventListener('click',()=>closePanel());
     E('majorNew').addEventListener('click',newCareer);
     E('majorPlay').addEventListener('click',()=>launch());
+    E('majorPlayerShortcut').addEventListener('click',()=>{
+      const stats=E('majorPlayerPerformance');
+      if(stats){stats.focus({preventScroll:true});stats.scrollIntoView({block:'nearest'});}
+    });
     E('majorPanel').addEventListener('keydown',event=>{
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closePanel();}
       if(event.key!=='Tab')return;

@@ -9,6 +9,7 @@ function buildGrid() {
   const grid = Array.from({ length: GH }, () => new Array(GW).fill(0));
   for (const [c0, r0, c1, r1] of FLOOR_RECTS)
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) grid[r][c] = 1;
+  for (const [c,r] of MASONRY_DIVIDERS) grid[r][c]=0;
   for (const p of CRATE_PAIRS) for (const [c, r] of p.tiles) grid[r][c] = 2;
   for (const [c, r] of CRATE_SINGLES) grid[r][c] = 2;
   for (const [c, r] of FOUNTAIN.tiles) grid[r][c] = 3;

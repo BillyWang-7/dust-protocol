@@ -44,6 +44,54 @@ const MajorHub = (() => {
       if(profile) b.append(el('span','hub-role',roleLabel[profile.role]||''));
       b.addEventListener('click',()=>{commit(personSel,p.handle);updateSelection();[...people.children].find(x=>x.dataset.handle===p.handle)?.focus();});people.append(b);
     }
+    const handle=personSel.value;
+    if(handle)people.append(playerStatsBox(handle));
+  }
+  const historyStats=()=>typeof MAJOR_PLAYER_STATS==='undefined'?{}:MAJOR_PLAYER_STATS;
+  const mapStats=()=>typeof MAJOR_PLAYER_MAP_STATS==='undefined'?{}:MAJOR_PLAYER_MAP_STATS;
+  const number=(n,d=0)=>typeof n==='number'&&Number.isFinite(n)?n.toFixed(d):'—';
+  const approx=(n,suffix='')=>Number.isFinite(n)?'≈'+number(n,1)+suffix:'—';
+  function kda(s){return [s?.kills,s?.deaths,s?.assists].map(x=>number(x)).join(' / ');}
+  function playerFact(label,value){const n=el('div','hub-player-fact');n.append(el('small','',label),el('strong','',value));return n;}
+  function playerStatsBox(handle,personal){
+    const box=el('section','hub-player-stats');
+    const real=historyStats()[handle];
+    const history=el('article');history.append(el('h4','','真实赛事 · '+handle));
+    if(real) history.append(playerFact('地图 / 回合',number(real.maps)+' / '+number(real.rounds)),playerFact('击杀 / 死亡 / 助攻',kda(real)),playerFact('ADR · KAST',approx(real.adr)+' · '+approx(real.kast,'%')),playerFact('爆头击杀',number(real.headshots)));
+    else history.append(el('p','hub-subnote','此选手暂无可展示的赛事统计。'));
+    box.append(history);
+    if(personal!==undefined){
+      const save=el('article');save.append(el('h4','','你的存档 · 仅本人实打'));
+      if(personal?.maps)save.append(playerFact('已完成地图',number(personal.maps)),playerFact('击杀 / 死亡 / 助攻',kda(personal)),playerFact('ADR · 伤害',number(personal.adr,1)+' · '+number(personal.damage)),playerFact('开火 · 命中',number(personal.shots)+' · '+number(personal.hits)));
+      else save.append(el('p','hub-subnote','完成一局后显示你的数据。'));
+      box.append(save);
+    }
+    return box;
+  }
+  function leaders(host){
+    host.append(el('p','hub-subnote','真实赛事资料按已收录地图的 ADR 排序，不是官方 MVP 排名；不同选手的覆盖场次可能不同。'));
+    const grid=el('div','hub-leader-list');
+    const data=Object.entries(historyStats()).filter(([,s])=>Number.isFinite(s?.adr)).sort((a,b)=>b[1].adr-a[1].adr||b[1].maps-a[1].maps||a[0].localeCompare(b[0]));
+    for(const [handle,stats] of data.slice(0,12)){
+      const club=teams.find(t=>t.players?.some(p=>p.handle===handle));
+      const row=el('details','hub-archive-match'),summary=el('summary');
+      summary.textContent=handle+' · '+(club?.tag||club?.name||'—')+' · '+approx(stats.adr)+' ADR · '+number(stats.maps)+' 张图';
+      row.append(summary,playerStatsBox(handle));grid.append(row);
+    }
+    if(!data.length)grid.append(el('p','hub-subnote','暂无可核对的选手数据。'));
+    host.append(grid);
+  }
+  function historicalMapPlayers(rows){
+    const data=rows?.players||rows?.stats||rows;
+    const values=Object.entries(data||{}).filter(([,v])=>Array.isArray(v)&&v.length>=3);
+    if(!values.length)return null;
+    const details=el('details','hub-map-players');details.append(el('summary','','地图选手数据'));
+    const table=el('table','hub-standings'),head=el('thead'),header=el('tr');
+    for(const label of ['选手','击 / 死 / 助','爆头','ADR','KAST']){const th=el('th','',label);th.scope='col';header.append(th);}
+    head.append(header);table.append(head);
+    const body=el('tbody');
+    for(const [handle,v] of values){const tr=el('tr');tr.append(el('th','',handle),el('td','',v.slice(0,3).map(x=>number(x)).join(' / ')),el('td','',number(v[3])),el('td','',number(v[4],1)),el('td','',v[5]==null?'—':number(v[5],1)+'%'));body.append(tr);}
+    table.append(body);details.append(table);return details;
   }
   function teamLine(id){
     const n=el('span','hub-team-line'),t=byId(id);
@@ -97,7 +145,33 @@ const MajorHub = (() => {
     const stakes=row.wins===2&&row.losses===2?'本场胜则晋级，负则淘汰。':row.wins===2?'本场胜则晋级。':row.losses===2?'本场负则淘汰。':'';
     return '瑞士轮第 '+c.round+' 轮 · '+row.wins+'胜 '+row.losses+'负。'+rule+stakes;
   }
+  function drawPerformance(){
+    let section=E('majorPlayerPerformance');
+    if(!section){
+      section=el('section','hub-performance');section.id='majorPlayerPerformance';section.tabIndex=-1;
+      section.setAttribute('aria-label','选手档案：真实赛事及你的存档');
+      E('majorDashboard').querySelector('.major-actions')?.after(section);
+    }
+    section.replaceChildren();
+    const c=snapshot.campaign;
+    if(!c)return;
+    const stats=typeof MajorPerformance==='undefined'?null:MajorPerformance.summary(c);
+    section.append(playerStatsBox(c.handle,stats));
+    if(!stats?.records?.length)return;
+    const details=el('details','hub-career-records');details.append(el('summary','','你的已完成地图明细'));
+    const list=el('ol');
+    for(const r of stats.records.slice().reverse()){
+      const opponent=byId(r.opponent)?.name||r.opponent||'—';
+      const card=el('li');
+      card.append(el('strong','',stageNames[r.stage]+' · 第 '+(r.round??'—')+' 轮 · '+opponent+' · 第 '+((r.mapIndex??0)+1)+' 局 · '+(r.won?'胜':'负')+' · '+(Array.isArray(r.score)?r.score.join(' : ')+' · ':'')+kda(r)));
+      card.append(el('small','','伤害 '+number(r.damage)+' · 开火／命中 '+number(r.shots)+' / '+number(r.hits)
+        +' · 爆头 '+number(r.headshots)+' · 安放／拆除 '+number(r.plants)+' / '+number(r.defuses)));
+      list.append(card);
+    }
+    details.append(list);section.append(details);
+  }
   function drawFixture(){
+    drawPerformance();
     drawPath();
     const box=E('majorFixture'),c=snapshot.current,career=snapshot.campaign;
     box.classList.toggle('hidden',!c||!career);box.replaceChildren();
@@ -175,8 +249,8 @@ const MajorHub = (() => {
       line.append(teamLine(m.teams[0]),el('strong','',m.score.join(' : ')),teamLine(m.teams[1]));
       head.append(line);summary.append(head);item.append(summary);
       const maps=el('ol','hub-archive-maps');
-      for(const map of m.maps){
-        const row=el('li');row.append(el('b','',mapName(map.name)),el('span','',map.score.join(' : ')));maps.append(row);
+      for(const [mi,map] of m.maps.entries()){
+        const row=el('li');row.append(el('b','',mapName(map.name)),el('span','',map.score.join(' : ')));const details=historicalMapPlayers(mapStats()[m.id]?.[mi]);if(details)row.append(details);maps.append(row);
       }
       item.append(maps);list.append(item);
     }
@@ -193,8 +267,8 @@ const MajorHub = (() => {
   function updateCompetition(){
     const tabs=E('majorHubTabs'),host=E('majorHubContent');
     tabs.replaceChildren();host.replaceChildren();
-    for(const [id,label] of [['rules','赛制'],['schedule','赛程'],['standings','积分榜'],['archive','真实赛事']])press(tabs,label,id===view,()=>{view=id;updateCompetition();});
-    ({rules,schedule,standings,archive})[view](host);
+    for(const [id,label] of [['rules','赛制'],['schedule','赛程'],['standings','积分榜'],['archive','真实赛事'],['leaders','选手榜']])press(tabs,label,id===view,()=>{view=id;updateCompetition();});
+    ({rules,schedule,standings,archive,leaders})[view](host);
   }
   function init(source){
     if(wired||!E('majorClubPicker'))return;

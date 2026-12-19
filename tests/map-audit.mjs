@@ -147,13 +147,15 @@ const contactReport=(path,start,site='B')=>{
 };
 const dividerInner=m.tileCenter(15,47),dividerOuter=m.tileCenter(15,51);
 check(!m.losClear(dividerInner.x,dividerInner.z,dividerOuter.x,dividerOuter.z,true),'B bypass divider does not break crossfire');
-const bBypass=m.SPAWN_TILES.T.map(start=>{
+const olderBMainFirstContact=[32,26,34,40,40];
+const bBypass=m.SPAWN_TILES.T.map((start,slot)=>{
   const get=route=>m.planPath([start,...route,m.PLANT_TILES.B]);
   const main=get(m.T_ROUTES.B[0]), old=get(previousBOutside), outer=get(m.T_ROUTES.B[2]);
   const shared=(a,b)=>{const set=new Set(a.map(p=>p.x+','+p.z));return b.filter(p=>set.has(p.x+','+p.z)).length;};
   const commonBefore=shared(main,old),commonNow=shared(main,outer);
   const mainSight=contactReport(main,start), oldSight=contactReport(old,start), outsideSight=contactReport(outer,start);
   const firstFork=main.findIndex((p,i)=>!outer[i]||p.x!==outer[i].x||p.z!==outer[i].z);
+  check(mainSight?.meters>=olderBMainFirstContact[slot]+20,'B main reopened its long early sightline');
   check(firstFork>=0 && firstFork<10 && (firstFork+1)*2<mainSight?.meters, 'B main/bypass split too late');
   check(commonNow<commonBefore*.5,'B bypass still shares most of its center line with main');
   check(passes(outer,m.tileCenter(15,51))&&!passes(outer,m.tileCenter(12,46)),'B bypass still passes through old exposure');
@@ -177,5 +179,21 @@ const aGallery=m.SPAWN_TILES.T.map(start=>{
   check(gallerySight?.seen.every(i=>!mainSight?.seen.includes(i)),'A gallery sees the same opening defender set');
   return {start,firstFork,commonBefore:count(old),commonNow:count(gallery),mainTiles:main.length,oldTiles:old.length,galleryTiles:gallery.length,mainSight,oldSight,gallerySight};
 });
-console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,bBypass,aGallery,checkedLabels:labels.length},null,2));
+// Distinct last entry portals, not just different spawn-to-mid names.
+const entryMarkers=[[47,16],[39,15],[50,12]];
+const olderAShortFirstContact=[66,72,72,74,74];
+const aEntries=m.SPAWN_TILES.T.map((start,spawnIndex)=>m.T_ROUTES.A.map((route,index)=>{
+  const way=m.planPath([start,...route]);
+  const bodyMarker=m.tileCenter(...entryMarkers[index]);
+  check(passes(way,bodyMarker),'A lane does not cross its authored distinct portal');
+  check(entryMarkers.every((point,i)=>i===index||!passes(way,m.tileCenter(...point))),'A lanes merge before their doors');
+  const contact=contactReport(way,start,'A');
+  if(index===1)check(contact?.meters>=olderAShortFirstContact[spawnIndex], 'A short must not reopen an early spawn sightline');
+  return {index,tiles:way.length,contact};
+}));
+const doglegStart=m.tileCenter(54,51);
+check(m.CT_HOLDS.A.every(t=>{
+ const p=m.tileCenter(...t);return !m.losClear(doglegStart.x,doglegStart.z,p.x,p.z,true);
+}),'A freight dogleg opens an early line into site');
+console.log(JSON.stringify({floor:floor.length,reachable:walk.size,spawnFlags:counts,routes:lengths,laneTopology,approachQA,bBypass,aGallery,aEntries,checkedLabels:labels.length},null,2));
 assert.equal(errs,0,'map audit failures');

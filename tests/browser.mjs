@@ -100,6 +100,14 @@ try {
   out.visualTour=5;
  }
  const src=process.argv[4]||fileURLToPath(new URL('./browser-scenarios.js',import.meta.url));if(src!=='--smoke')out.scenarios=await ev(fs.readFileSync(src,'utf8'));
+ const replay=process.env.DUST_REPLAY_OUT;
+ if(replay){
+  const data=await ev('({video:window.__dustReplay,frames:window.__dustReplayFrames||[]})');
+  const decode=s=>Buffer.from(s.slice(s.indexOf(',')+1),'base64');
+  if(typeof data.video!=='string'||!data.video.startsWith('data:video/webm;'))throw Error('No browser-recorded replay');
+  fs.writeFileSync(replay,decode(data.video));
+  data.frames.forEach((frame,i)=>fs.writeFileSync(replay.replace(/\.webm$/i,'')+'-frame-'+i+'.jpg',decode(frame)));
+ }
  const afterShot=process.env.DUST_SCREENSHOT_AFTER;
  if(afterShot){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(afterShot,Buffer.from(p.data,'base64'));}
  out.errors=errors;out.external=external;

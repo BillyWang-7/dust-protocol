@@ -85,6 +85,17 @@ vm.runInContext(assets+`
   for(const team of [CT,TT]){
     const actor=createBotMesh(team,team===CT?'m4a4':'ak47',0);
     verifyMesh(actor.root,team+' actor');
+    const torso=actor.head.parent;
+    const baked=torso.children.filter(node=>node.isMesh);
+    assert.equal(baked.length,1,team+' added silhouette remains in a single torso draw');
+    const pts=baked[0].geometry.getAttribute('position');
+    let rearHigh=0,upperShoulderSides=new Set();
+    for(let i=0;i<pts.count;i++){const x=pts.getX(i),y=pts.getY(i),z=pts.getZ(i);
+      if(y>1.69&&z>.16)rearHigh++;
+      if(y>1.545&&Math.abs(x)>.313&&z>.04)upperShoulderSides.add(Math.sign(x));
+    }
+    if(team===CT){assert.equal(upperShoulderSides.size,2,'CT has visible squared shoulders');assert.ok(rearHigh>0,'CT silhouette has stepped helmet rim');}
+    else assert.ok(upperShoulderSides.size<2,'T silhouette is not a second square-shouldered CT');
     assert.equal(actor.roleKit.visible,false,team+' unassigned role has no kit');
     const roleDimensions=new Set(), shared=new Map();
     for(const role of ['entry','support','anchor','scout','carrier']){

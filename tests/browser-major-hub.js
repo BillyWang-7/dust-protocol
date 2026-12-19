@@ -13,6 +13,9 @@
   must(archive.length>=7 && E('majorHubContent').textContent.includes('FURIA'),'official playoff results available before creating a career');
   const finale=[...archive].find(node=>node.textContent.includes('FURIA')&&node.textContent.includes('Natus Vincere')&&node.textContent.includes('Cache'));
   must(!!finale && finale.querySelector('.hub-archive-maps').children.length===4,'official final expands to its four actually played maps');
+  finale.open=true;
+  const firstMap=finale.querySelector('.hub-map-players');firstMap.open=true;
+  must(firstMap.querySelectorAll('tbody tr').length===10&&firstMap.textContent.includes('KSCERATO')&&firstMap.textContent.includes('KAST'),'actual match map exposes all ten real players and verified detailed statistics');
   click('majorWorkspace','选队与首发');
   click('majorClubFilters','第三阶段');
   must(E('majorClubGrid').children.length===8,'entry stage filter returns eight stage-three seeds');
@@ -26,6 +29,11 @@
   must(E('majorFixture').querySelectorAll('.hub-crest').length===2&&E('majorFixture').textContent.includes('BO3'),'live career fixture displays both emblems and series format');
   must(E('majorPath').querySelectorAll('.hub-path-steps li').length===4&&E('majorPath').querySelector('[aria-current=step]').textContent.includes('第三阶段')&&E('majorPath').textContent.match(/直邀跳过/g).length===2,'qualification path distinguishes direct invite skips and current stage');
   must(E('majorFixture').querySelector('.hub-fixture-reason').textContent.includes('第三阶段所有系列赛为 BO3'),'fixture explains why this opening Swiss match is BO3');
+  must(E('majorPlayerPerformance').textContent.includes('真实赛事 · KSCERATO')&&E('majorPlayerPerformance').textContent.includes('你的存档')&&E('majorPlayerPerformance').textContent.includes('完成一局后'),'real pro stats and empty local career stats are visibly separate');
+  E('majorPlayerShortcut').click();
+  must(document.activeElement===E('majorPlayerPerformance'),'player profile shortcut focuses the archive card');
+  click('majorHubTabs','选手榜');
+  must(E('majorHubContent').querySelectorAll('.hub-leader-list details').length>0 && E('majorHubContent').textContent.includes('不是官方 MVP 排名'),'ADR leaderboard has real data and names its basis');
   const fixture=E('majorFixture').textContent;
   click('majorHubTabs','赛程');
   must(E('majorHubContent').querySelectorAll('.hub-match').length>0&&E('majorHubContent').textContent.includes('配对待定'),'schedule has resolved current fixtures and future placeholders');

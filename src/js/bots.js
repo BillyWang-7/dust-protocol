@@ -191,7 +191,9 @@ function assignAttackOrders(team, site, kind) {
   pickRole('entry', 0);
   if (kind === 'split') pickRole('splitLead', alternate);
   if (team.includes(carrier)) roles.push({ bot: carrier, role: 'carrier', lane: 0 });
-  pickRole('support', 0);
+  // Default A attacks always apply short pressure, even if the carrier plus lurker
+  // leave no spare trader in a human-led four-bot squad. Long keeps the entry and C4.
+  pickRole('support', site === 'A' && kind === 'default' ? alternate : 0);
   if (kind === 'default') pickRole('lurk', wide);
   if (!team.includes(carrier) && kind === 'rush') pickRole('escort', 0);
   while (remaining.length) pickRole(kind === 'rush' ? 'rear' : 'trade', kind === 'split' ? alternate : (kind === 'default' ? alternate : 0));
