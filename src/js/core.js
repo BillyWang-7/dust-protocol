@@ -218,7 +218,7 @@ const WEAPONS = {
     id: 'awp', name: 'AWP', short: 'AWP', en: 'AWP', kind: 'gun', slot: 'primary', price: 4750,
     desc: '重型狙击枪 · 右键开镜 · 一枪毙命 · 弹匣 5', damage: 115, headMult: 4.0, rpm: 41, auto: false, mag: 5, reserve: 25, reload: 3.4,
     spread: 0.0004, moveSpread: 0.10, recoilP: 0.068, recoilY: 0.012, bloom: 0, recover: 0.88, speed: 0.82, draw: 0.72,
-    killReward: 100, falloffStart: 95, falloffEnd: 130, scope: true, scopeFov: 22, unscopedSpread: 0.055,
+    killReward: 100, rangeRetention: .99, rangeInterval: 12.7, scope: true, scopeFov: 22, unscopedSpread: 0.055,
     scopedSpread: 0.00035, scopedMoveSpread: 0.09, sound: 'awp', bolt: true, pen: 2.0
   },
   // ---- T-side default & weapons ----
@@ -254,6 +254,15 @@ const WEAPONS = {
     scopedSpread: 0.0034, scopedMoveSpread: 0.068, sound: 'aug', pen: 1.0
   }
 };
+
+function weaponRangeDamage(def, distance, defaultMin = .62) {
+  // The AWP uses shallow multiplicative falloff. This is the fictional map's distance scale.
+  if (def.rangeRetention) return Math.pow(def.rangeRetention, Math.max(0, distance) / def.rangeInterval);
+  const floor = def.falloffMin ?? defaultMin;
+  const begin = def.falloffStart ?? 0, end = def.falloffEnd ?? 95;
+  const blend = Math.max(0, Math.min(1, (distance - begin) / Math.max(1, end - begin)));
+  return 1 - blend * (1 - floor);
+}
 
 // Reserve is stored in rounds for inventory compatibility, but reloads exchange a full magazine.
 function computeReloadAmmo(def, mag, reserve) {

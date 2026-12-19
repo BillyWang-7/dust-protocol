@@ -782,9 +782,9 @@ function botFire(bot, def, dt) {
     const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2);
     if (r < headChance) zone = 'head';
     else if (r < headChance + 0.2) zone = 'legs';
-    const dmgMult = diff.dmg;
-    const falloff=clamp((dist-(def.falloffStart || 0))/Math.max(1,(def.falloffEnd || 95)-(def.falloffStart || 0)),0,1);
-    const raw = def.damage * dmgMult * (1-falloff*(1-(def.falloffMin ?? 0.70))) * rand(0.92, 1.06);
+    const dmgMult = def.id === "awp" ? 1 : diff.dmg;
+    const falloff = weaponRangeDamage(def, dist, .70);
+    const raw = def.damage * dmgMult * falloff * (def.id === "awp" ? 1 : rand(0.92, 1.06));
     const flags = {
       smokeKill: smokes.length > 0 && smokeBlocksSeg(bot.pos.x, bot.pos.z, victim.pos.x, victim.pos.z),
       blindShooter: G.time < (bot.flashUntil || 0)

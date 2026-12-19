@@ -113,7 +113,7 @@ function fireGun() {
   spawnParticle(origin.clone().addScaledVector(fwd, 0.75).addScaledVector(up, -0.06), fwd.clone().multiplyScalar(1.4).addScaledVector(up, 0.55), { life: 0.45, size: 0.1, grow: 3.2, opacity: 0.22, color: 0xd9cab2, grav: -0.3 });
   const pellets = def.pellets || 1;
   const maxD = 190;
-  const fmin = def.falloffMin !== undefined ? def.falloffMin : 0.62;
+
   let anyHit = false, anyKill = false, anyHead = false;
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
@@ -135,7 +135,7 @@ function fireGun() {
         const hitPoint = o.clone().addScaledVector(dir, bHit.t);
         endPoint = hitPoint;
         traveled += bHit.t;
-        const falloff = traveled <= def.falloffStart ? 1 : clamp(1 - (traveled - def.falloffStart) / (def.falloffEnd - def.falloffStart) * (1 - fmin), fmin, 1);
+        const falloff = weaponRangeDamage(def, traveled);
         const flags = {
           wallbang: pens > 0,
           smokeKill: smokes.length > 0 && smokeBlocksSeg(origin.x, origin.z, bHit.bot.pos.x, bHit.bot.pos.z),

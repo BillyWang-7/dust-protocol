@@ -852,16 +852,20 @@ function updateHUD(force) {
   setClass(UI.vitals, 'vitals', 'dead', !player.alive && !watching);
   // weapon & ammo — the watched teammate's gun while spectating
   const def = watching ? WEAPONS[watching.weapon] : slotDef();
-  if (UI.ammoMeter) setClass(UI.ammoMeter, 'ammoMeter', 'hidden', def?.kind !== 'gun');
-  if (UI.ammoReserveUnit) setClass(UI.ammoReserveUnit, 'ammoReserveUnit', 'hidden', def?.kind !== 'gun');
+  const watchedThrow = !!watching && watching.throwT > 0;
+  const showGunNumbers = def?.kind === 'gun' && !watchedThrow;
+  const hideAmmoNumbers = !def || (!!watching && !showGunNumbers);
+  setClass(UI.ammoNums, 'ammoNums', 'hidden', hideAmmoNumbers);
+  if (UI.ammoMeter) setClass(UI.ammoMeter, 'ammoMeter', 'hidden', !showGunNumbers);
+  if (UI.ammoReserveUnit) setClass(UI.ammoReserveUnit, 'ammoReserveUnit', 'hidden', !showGunNumbers);
   if (def) {
-    setText(UI.weaponName, 'weaponName', def.name || '');
-    let sub = def.desc || '';
+    setText(UI.weaponName, 'weaponName', watchedThrow ? '投掷道具' : (def.name || ''));
+    let sub = watchedThrow ? '投掷中' : (def.desc || '');
     if (def.kind === 'melee') sub = '近战武器 · 背刺一击致命';
     else if (def.kind === 'grenade') sub = '投掷物 · 左键投掷';
     setText(UI.weaponSub, 'weaponSub', sub);
     if (UI.penTag) {
-      if (def.kind === 'gun') {
+      if (showGunNumbers) {
         const layers = penLayers(def.pen);
         setClass(UI.penTag, 'penTag', 'hidden', false);
         setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
@@ -870,7 +874,7 @@ function updateHUD(force) {
         setClass(UI.penTag, 'penTag', 'hidden', true);
       }
     }
-    if (def.kind === 'gun') {
+    if (showGunNumbers) {
       const ammo = curAmmo();
       const mag = watching ? (watching.ammoMag | 0) : (ammo ? ammo.mag : 0);
       const res = watching ? watching.ammoReserve : (ammo?.reserve || 0);
@@ -887,7 +891,7 @@ function updateHUD(force) {
       setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));
     } else {
       setClass(UI.ammoNums, 'ammoNums', 'critical', false);
-      const n = def.kind === 'grenade' ? player.inv.nades[def.id] : 1;
+      const n = def.kind === 'grenade' ? ((watching ? watching.nades : player.inv.nades)?.[def.id] || 0) : 1;
       setText(UI.ammoMag, 'ammoMag', def.kind === 'melee' ? '∞' : String(n));
       setText(UI.ammoReserve, 'ammoReserve', '');
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'none');
@@ -916,9 +920,9 @@ function updateHUD(force) {
   ];
   let slotHtml = '';
   for (const [s, k, label, owned] of slotData) {
-    slotHtml += `<span class="slot-chip ${player.slot === s ? 'active' : ''} ${owned ? '' : 'empty'}"><b>${k}</b>${label}</span>`;
+    slotHtml += `<span class="slot-chip ${(watching ? (!watchedThrow && s === 'watch') : player.slot === s) ? 'active' : ''} ${owned ? '' : 'empty'}"><b>${k}</b>${label}</span>`;
   }
-  if (!watching && bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
+  if (!freeSpec && bomb && bomb.state === 'carried' && bomb.carrier === (watching || player)) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
   // reload
   const showReload = player.reloading && player.alive && def && def.kind === 'gun';
@@ -990,7 +994,7 @@ function updateHUD(force) {
       txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
         `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
-        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
+        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${watchedThrow ? '投掷道具' : (wd?.name || b.weapon || '')}${showGunNumbers ? ' · ' + (b.ammoMag | 0) : ''}</span><span class="spec-state">${act}</span></div>`;
     } else if (freeSpec) {
       txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
     } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';

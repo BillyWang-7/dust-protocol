@@ -429,6 +429,10 @@ function setupDebugApi() {
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
     pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, reviewRetakeClock, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {
+      reloadVisual() {
+        const model = view.model, rig = model?.reloadRig;
+        return rig ? { id: rig.id, visible: model.outer.visible, magazine: rig.magazine.position.length(), arm: rig.arm.position.length() } : null;
+      },
       resetFrameTiming() { frameTiming.reset(); },
       start(startingSide, exhibition = false) {
         startGameFromMenu(true, { startingSide, exhibition });

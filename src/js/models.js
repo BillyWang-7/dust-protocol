@@ -169,7 +169,7 @@ function addScrew(g, x, y, z, axis = 'x', r = 0.0055) {
 }
 
 function addArmTo(parent, handPos, handRot, endPos) {
-  const g=new THREE.Group(); g.userData.armPivot=endPos; parent.add(g);
+  const g=new THREE.Group(); g.userData.armPivot=endPos; g.userData.handPos=handPos; parent.add(g);
   const hand=new THREE.Group();hand.position.set(...handPos);hand.rotation.set(...handRot);
   addSculptBox(hand,VM.glove,.084,.081,.101,0,.002,.004,-.08,0,0,.012);
   addSculptBox(hand,VM.glovePad,.079,.030,.069,.001,.044,.006,-.11,.045,0,.009);
@@ -314,9 +314,10 @@ function buildMP9() {
   addBox(g, VM.polymer, 0.092, 0.118, 0.028, 0, 0.0, 0.345);
   addBox(g, VM.steelDark, 0.094, 0.03, 0.036, 0, -0.04, 0.345);
   addBox(g, VM.polymer, 0.062, 0.13, 0.075, 0, -0.1, 0.09, 0.14, 0, 0);
-  addBox(g, VM.metal, 0.048, 0.21, 0.068, 0, -0.18, 0.092, 0.14, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.052, 0.012, 0.072, 0, -0.125 - i * 0.04, 0.086 + i * 0.006, 0.14, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.082, 0, -0.283, 0.108, 0.14, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.048, 0.21, 0.068, 0, -0.18, 0.092, 0.14, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.052, 0.012, 0.072, 0, -0.125 - i * 0.04, 0.086 + i * 0.006, 0.14, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.082, 0, -0.283, 0.108, 0.14, 0, 0);
   addBox(g, VM.polymer, 0.046, 0.105, 0.06, 0, -0.095, -0.205, -0.3, 0, 0);
   for (let i = 0; i < 4; i++) addBox(g, VM.dark, 0.05, 0.012, 0.014, 0, -0.07 - i * 0.022, -0.188 - i * 0.007, -0.3, 0, 0);
   addBox(g, VM.dark, 0.052, 0.022, 0.085, 0, 0.112, -0.06);
@@ -346,9 +347,10 @@ function buildUMP45() {
   addBox(g, VM.metal, 0.03, 0.1, 0.028, -0.036, -0.015, 0.36);
   addBox(g, VM.polymer, 0.096, 0.128, 0.03, 0, 0.005, 0.378);
   addBox(g, VM.dark, 0.098, 0.03, 0.034, 0, -0.04, 0.378);
-  addBox(g, VM.metal, 0.05, 0.23, 0.075, 0, -0.19, 0.085, 0.1, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.054, 0.01, 0.08, 0, -0.11 - i * 0.045, 0.08 + i * 0.004, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.024, 0.086, 0, -0.305, 0.107, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.23, 0.075, 0, -0.19, 0.085, 0.1, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.054, 0.01, 0.08, 0, -0.11 - i * 0.045, 0.08 + i * 0.004, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.024, 0.086, 0, -0.305, 0.107, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.062, 0.13, 0.075, 0, -0.105, 0.085, 0.22, 0, 0);
   addBox(g, VM.dark, 0.024, 0.012, 0.085, 0, -0.078, -0.005, 0.08, 0, 0);
   addBox(g, VM.dark, 0.018, 0.03, 0.014, 0, -0.008, 0.02, 0.3, 0, 0);
@@ -378,10 +380,11 @@ function buildMP5SD() {
   addBox(g, VM.black, 0.012, 0.022, 0.03, 0, 0.135, 0.03);
   addBox(g, VM.polymer, 0.082, 0.088, 0.2, 0, 0.0, -0.19);
   for (let i = 0; i < 4; i++) addBox(g, VM.black, 0.086, 0.018, 0.022, 0, 0.02, -0.125 - i * 0.042);
-  addBox(g, VM.metalDark, 0.05, 0.12, 0.072, 0, -0.095, 0.03, 0.08, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.12, 0.07, 0, -0.19, 0.055, -0.2, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.085, 0.064, 0, -0.27, 0.105, -0.48, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.022, 0.072, 0, -0.305, 0.14, -0.48, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metalDark, 0.05, 0.12, 0.072, 0, -0.095, 0.03, 0.08, 0, 0);
+  addBox(magazine, VM.metalDark, 0.05, 0.12, 0.07, 0, -0.19, 0.055, -0.2, 0, 0);
+  addBox(magazine, VM.metalDark, 0.05, 0.085, 0.064, 0, -0.27, 0.105, -0.48, 0, 0);
+  addBox(magazine, VM.dark, 0.056, 0.022, 0.072, 0, -0.305, 0.14, -0.48, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.14, 0.072, 0, -0.105, 0.095, 0.25, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.075, 0.0, 0.06, 0, 0);
   addBox(g, VM.dark, 0.016, 0.032, 0.014, 0, -0.002, 0.025, 0.3, 0, 0);
@@ -403,9 +406,10 @@ function buildP90() {
   addBox(g, VM.polymer, 0.104, 0.128, 0.44, 0, 0.0, -0.09);
   addBox(g, VM.polymerLight, 0.086, 0.04, 0.18, 0, -0.066, -0.16);
   addBox(g, VM.dark, 0.11, 0.03, 0.42, 0, -0.058, -0.09);
-  addBox(g, VM.magTint, 0.082, 0.04, 0.35, 0, 0.086, -0.1);
-  addBox(g, VM.brass, 0.062, 0.012, 0.32, 0, 0.088, -0.1);
-  for (let i = 0; i < 9; i++) addBox(g, VM.dark, 0.064, 0.014, 0.01, 0, 0.09, -0.235 + i * 0.034);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.magTint, 0.082, 0.04, 0.35, 0, 0.086, -0.1);
+  addBox(magazine, VM.brass, 0.062, 0.012, 0.32, 0, 0.088, -0.1);
+  for (let i = 0; i < 9; i++) addBox(magazine, VM.dark, 0.064, 0.014, 0.01, 0, 0.09, -0.235 + i * 0.034);
   addBox(g, VM.dark, 0.09, 0.016, 0.06, 0, 0.108, -0.26);
   addBox(g, VM.dark, 0.06, 0.014, 0.2, 0, 0.108, -0.05);
   addBox(g, VM.dark, 0.024, 0.05, 0.03, 0, 0.13, -0.17);
@@ -444,9 +448,10 @@ function buildFAMAS() {
   addCyl(g, VM.steelDark, 0.02, 0.02, 0.22, 0, 0.032, -0.53, Math.PI / 2, 0, 0, 12);
   addCyl(g, VM.metal, 0.031, 0.031, 0.085, 0, 0.032, -0.665, Math.PI / 2, 0, 0, 12);
   for (let i = 0; i < 3; i++) addBox(g, VM.dark, 0.066, 0.012, 0.012, 0, 0.032, -0.64 - i * 0.022);
-  addBox(g, VM.metal, 0.052, 0.2, 0.085, 0, -0.155, 0.145, 0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.05, 0.14 + i * 0.006, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.095, 0, -0.262, 0.158, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.052, 0.2, 0.085, 0, -0.155, 0.145, 0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.05, 0.14 + i * 0.006, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.095, 0, -0.262, 0.158, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.11, 0.02, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.076, -0.065, 0.14, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.005, -0.04, 0.28, 0, 0);
@@ -558,9 +563,10 @@ function buildAUG() {
   addBox(g, VM.dark, 0.07, 0.07, 0.16, 0, 0.03, -0.3);
   addBox(g, VM.polymer, 0.052, 0.135, 0.055, 0, -0.108, -0.28, -0.12, 0, 0);
   for (let i = 0; i < 4; i++) addBox(g, VM.dark, 0.056, 0.01, 0.058, 0, -0.075 - i * 0.028, -0.272 + i * 0.003, -0.12, 0, 0);
-  addBox(g, VM.metalDark, 0.052, 0.2, 0.085, 0, -0.155, 0.125, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.094, 0, -0.262, 0.138, 0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.11 - i * 0.045, 0.124 + i * 0.004, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metalDark, 0.052, 0.2, 0.085, 0, -0.155, 0.125, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.094, 0, -0.262, 0.138, 0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.11 - i * 0.045, 0.124 + i * 0.004, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.135, 0.07, 0, -0.108, 0.0, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.09, 0, -0.075, -0.08, 0.12, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, -0.045, 0.3, 0, 0);
@@ -664,8 +670,9 @@ function buildMag7() {
   addCyl(g, VM.metal, 0.024, 0.024, 0.34, 0, -0.008, -0.37, Math.PI / 2, 0, 0, 14);
   addCyl(g, VM.dark, 0.028, 0.028, 0.025, 0, -0.008, -0.535, Math.PI / 2, 0, 0, 14);
   addBox(g, VM.dark, 0.036, 0.03, 0.035, 0, 0.018, -0.5);
-  addBox(g, VM.tanDark, 0.078, 0.075, 0.16, 0, -0.008, -0.25);
-  for (let i = 0; i < 5; i++) addBox(g, VM.tan, 0.082, 0.01, 0.016, 0, -0.008, -0.19 - i * 0.03);
+  const cycle=new THREE.Group();cycle.userData.cycle=true;g.add(cycle);
+  addBox(cycle, VM.tanDark, 0.078, 0.075, 0.16, 0, -0.008, -0.25);
+  for (let i = 0; i < 5; i++) addBox(cycle, VM.tan, 0.082, 0.01, 0.016, 0, -0.008, -0.19 - i * 0.03);
   addBox(g, VM.polymer, 0.05, 0.075, 0.05, 0, -0.085, -0.24, -0.22, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.135, 0.07, 0, -0.105, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.074, -0.01, 0.08, 0, 0);
@@ -799,9 +806,10 @@ function buildMAC10() {
   addBox(g, VM.polymer, 0.088, 0.105, 0.026, 0, 0.015, 0.315);
   // grip & long mag
   addBox(g, VM.polymer, 0.06, 0.115, 0.072, 0, -0.085, 0.065, 0.16, 0, 0);
-  addBox(g, VM.metal, 0.05, 0.24, 0.068, 0, -0.185, 0.07, 0.16, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.072, 0, -0.11 - i * 0.046, 0.066 + i * 0.008, 0.16, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.08, 0, -0.31, 0.096, 0.16, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.24, 0.068, 0, -0.185, 0.07, 0.16, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.054, 0.012, 0.072, 0, -0.11 - i * 0.046, 0.066 + i * 0.008, 0.16, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.08, 0, -0.31, 0.096, 0.16, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.08, 0, -0.062, -0.035, 0.08, 0, 0);
   addBox(g, VM.dark, 0.014, 0.03, 0.014, 0, 0.0, -0.01, 0.3, 0, 0);
   addBox(g, VM.steelDark, 0.034, 0.02, 0.03, 0.052, 0.04, -0.08);
@@ -832,11 +840,12 @@ function buildAK47() {
   addBox(g, VM.woodDark, 0.078, 0.145, 0.035, 0, -0.032, 0.4);
   addBox(g, VM.wood, 0.06, 0.07, 0.16, 0, 0.055, 0.20, -0.12, 0, 0);
   // curved magazine (3 segments)
-  addBox(g, VM.metal, 0.054, 0.12, 0.078, 0, -0.11, -0.09, -0.18, 0, 0);
-  addBox(g, VM.metal, 0.054, 0.11, 0.074, 0, -0.2, -0.055, -0.42, 0, 0);
-  addBox(g, VM.metal, 0.054, 0.085, 0.07, 0, -0.275, 0.005, -0.68, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.058, 0.012, 0.08, 0, -0.1 - i * 0.04, -0.085 + i * 0.016, -0.3, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.02, 0.078, 0, -0.315, 0.04, -0.68, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.054, 0.12, 0.078, 0, -0.11, -0.09, -0.18, 0, 0);
+  addBox(magazine, VM.metal, 0.054, 0.11, 0.074, 0, -0.2, -0.055, -0.42, 0, 0);
+  addBox(magazine, VM.metal, 0.054, 0.085, 0.07, 0, -0.275, 0.005, -0.68, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.058, 0.012, 0.08, 0, -0.1 - i * 0.04, -0.085 + i * 0.016, -0.3, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.02, 0.078, 0, -0.315, 0.04, -0.68, 0, 0);
   // grip & trigger guard
   addBox(g, VM.woodDark, 0.058, 0.14, 0.07, 0, -0.115, 0.065, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.078, -0.03, 0.1, 0, 0);
@@ -870,9 +879,10 @@ function buildGalil() {
   addBox(g, VM.dark, 0.086, 0.15, 0.03, 0, 0.0, 0.385);
   addBox(g, VM.polymer, 0.072, 0.04, 0.15, 0, 0.065, 0.27);
   // straight-ish mag
-  addBox(g, VM.metal, 0.05, 0.2, 0.08, 0, -0.155, -0.085, -0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.1 - i * 0.045, -0.08 + i * 0.004, -0.1, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.02, 0.088, 0, -0.26, -0.067, -0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.2, 0.08, 0, -0.155, -0.085, -0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.1 - i * 0.045, -0.08 + i * 0.004, -0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.056, 0.02, 0.088, 0, -0.26, -0.067, -0.1, 0, 0);
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.108, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.076, -0.01, 0.1, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
@@ -897,6 +907,52 @@ function buildSG553() {
   return {inner:g,muzzle:m.muzzle,basePos:[.252,-.147,-.60],baseRot:[.021,-.083,0],scale:.8};
 }
 
+// Authored per-weapon game-art keyframe poses in model space; independent of ammo rules.
+// [arc, roll, yaw, lift, pullX, pullY, pullZ, gripTilt, releaseStart, insertEnd, settleStart]
+const VM_RELOAD=Object.freeze({
+  usp:      [.30,.45,.26,.041,-.029,-.157,.054,-.20,.24,.71,.81],
+  p250:     [.20,.38,.18,.052,-.052,-.143,.042, .20,.18,.67,.77],
+  fiveseven:[.32,.48,.32,.047,-.042,-.171,.048, .12,.21,.70,.79],
+  deagle:   [.34,.60,.23,.039,-.027,-.188,.081,-.32,.26,.74,.83],
+  glock:    [.22,.43,.31,.056,-.064,-.142,.061, .25,.19,.64,.75],
+  mp9:      [.21,.62,.43,.042,-.032,-.221,.082, .32,.18,.63,.76],
+  ump45:    [.31,.49,.35,.049,-.023,-.256,.055, .18,.22,.70,.82],
+  mp5sd:    [.25,.50,.38,.064,-.029,-.223,.116,-.30,.23,.70,.84],
+  p90:     [-.18,-.44,-.30,-.025,-.109,.159,.030, .38,.21,.72,.82],
+  famas:    [.29,.50,.42,.071,-.061,-.236,.074, .40,.23,.72,.81],
+  m4a4:     [.20,.57,.43,.055,-.045,-.225,.077, .33,.20,.72,.81],
+  m4a1s:    [.25,.53,.37,.052,-.039,-.201,.063, .20,.21,.70,.80],
+  aug:      [.24,.40,.46,.081,-.035,-.227,.083,-.30,.22,.73,.86],
+  ssg08:    [.24,.39,.25,.075,-.034,-.166,.073,-.29,.21,.68,.83],
+  awp:      [.28,.37,.21,.055,-.028,-.185,.077,-.21,.23,.72,.86],
+  mag7:     [.38,.42,.36,.060,-.045,-.190,.064, .40,.21,.66,.85],
+  mac10:    [.16,.57,.44,.039,-.036,-.252,.065, .14,.17,.64,.74],
+  ak47:     [.20,.64,.45,.050,-.061,-.232,-.096,-.56,.19,.71,.84],
+  galil:    [.24,.54,.40,.059,-.045,-.218,-.044,-.37,.22,.69,.81],
+  sg553:    [.18,.47,.48,.067,-.056,-.204,-.015,-.27,.24,.71,.85]
+});
+const VM_RELOAD_INSERTS={usp:[-.180,.066,.047,.062],p250:[-.193,.070,.048,.060],fiveseven:[-.209,.078,.052,.065],deagle:[-.214,.071,.055,.069],glock:[-.195,.073,.048,.062],mag7:[-.116,-.081,.068,.112]};
+function provisionReloadRig(model,id){
+  const profile=VM_RELOAD[id];if(!profile)return;
+  const g=model.inner;
+  let mag=g.children.find(o=>o.userData.magazine);
+  const arm=g.children.find(o=>o.userData.armPivot?.[0]<0);
+  if(!arm)return;
+  if(!mag){
+    const [y,z,w,d]=VM_RELOAD_INSERTS[id];
+    mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addSculptBox(mag,VM.steelDark,w,id==='mag7'?.102:.096,d,0,y+.019,z,.17,0,0,.009);
+    addSculptBox(mag,VM.dark,w+.012,.029,d+.013,0,y-.030,z+.006,.17,0,0,.006);
+    addBox(mag,VM.enamel,w*.66,.009,.014,0,y-.044,z+d*.25);
+  }
+  const grip=new THREE.Box3().setFromObject(mag).getCenter(new THREE.Vector3());
+  grip.y+=id==='p90'?.030:-.035;
+  const cycle=g.children.find(o=>o.userData.cycle);
+  model.reloadRig={magazine:mag,arm,grip,cycle,profile,id,
+    pivot:new THREE.Vector3(...arm.userData.armPivot),
+    hand:new THREE.Vector3(...arm.userData.handPos),scratch:new THREE.Vector3(),target:new THREE.Vector3()};
+}
+
 function finishViewModel(id,model) {
   const g=model.inner,def=WEAPONS[id];
   if(def&&def.kind==='gun'){
@@ -917,40 +973,38 @@ function finishViewModel(id,model) {
         addSculptBox(g,VM.polymerLight,width*.89,.022,.070,x,y-height*.42,z-depth*.30,0,0,0,.006);
     }
   }
+  provisionReloadRig(model,id);
   bevelBoxSurfaces(g);
-  const magazine=g.children.find(o=>o.userData.magazine),arms=g.children.filter(o=>o.userData.armPivot && o.userData.armPivot[0]<0);
-  if(magazine && arms.length){
-    const arm=arms[0];
-    for(const part of [magazine,arm]){batchViewModel(part);part.userData.reloadPart=true;}
-    model.reloadRig={magazine,arm,pivot:new THREE.Vector3(...arm.userData.armPivot),heavy:id==='awp'||id==='ssg08'};
+  if(model.reloadRig){
+    const {magazine,arm,cycle}=model.reloadRig;
+    for(const part of [magazine,arm,cycle])if(part){batchViewModel(part);part.userData.reloadPart=true;}
   }
   batchViewModel(g);
 }
 
-// Keyed game-art motion, driven by the same normalized clock as the ammo transfer.
 function poseViewModelReload(model,progress,pos,rot){
-  const rig=model.reloadRig;
-  if(!rig)return false;
+  const rig=model.reloadRig;if(!rig)return false;
   const smooth=(a,b,p)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
   const p=Number.isFinite(progress)?Math.max(0,Math.min(progress,1)):0;
-  const heavy=rig.heavy;
-  const offer=smooth(.02,.22,p)*(1-smooth(.76,1,p));
-  const pull=smooth(.20,.39,p)*(1-smooth(.55,.72,p));
-  const reach=smooth(.05,.24,p)*(1-smooth(.72,.92,p));
-  const tap=smooth(.68,.76,p)*(1-smooth(.76,.84,p));
-  const {arm,magazine,pivot}=rig;
-  magazine.position.set(-(.028+(!heavy?.017:0))*pull,-(heavy?.185:.225)*pull,.077*pull);
-  magazine.rotation.set((heavy?-.21:.33)*pull,.14*pull,-.18*pull);
-  arm.rotation.set((heavy?.60:.48)*reach,-.12*reach,-.24*reach);
-  // Keep the sleeve rooted near its elbow while the glove changes position.
-  arm.userData.reloadPivotScratch ||= new THREE.Vector3();
-  const anchor=arm.userData.reloadPivotScratch.copy(pivot).applyEuler(arm.rotation);
-  arm.position.copy(pivot).sub(anchor);
-  arm.position.x-=.033*pull;arm.position.y-=.188*reach+.100*pull;arm.position.z+=.113*reach+.042*pull;
+  const {magazine,arm,cycle,profile,grip,hand,pivot,scratch,target,id}=rig;
+  const [arc,roll,yaw,lift,pullX,pullY,pullZ,tilt,start,end,settle]=profile;
+  const offer=smooth(.02,start,p)*(1-smooth(settle,1,p));
+  const pull=smooth(start,start+.17,p)*(1-smooth(end-.16,end,p));
+  const reach=smooth(.035,start+.08,p)*(1-smooth(end+.005,settle+.065,p));
+  const tap=smooth(end-.035,end+.039,p)*(1-smooth(end+.039,settle+.035,p));
+  magazine.position.set(pullX*pull,pullY*pull,pullZ*pull);
+  magazine.rotation.set(tilt*pull,yaw*.38*pull,-roll*.29*pull);
+  // Align the gloved wrist to the moving cassette, then ease back into its original pose.
+  arm.rotation.set((grip.z-hand.z)*1.66*reach,(-yaw*.33)*reach,-roll*.38*reach);
+  const reachX=-.038-(id==='p90'?.006:0);
+  target.copy(grip).applyEuler(magazine.rotation).add(magazine.position);
+  target.x+=reachX;target.y-=.016;
+  scratch.copy(hand).lerp(target,reach).sub(target.copy(hand).applyEuler(arm.rotation));
+  arm.position.copy(scratch);
+  if(cycle)cycle.position.z=.111*tap;
   if(pos&&rot){
-    pos.x-=(heavy?.064:.11)*offer;pos.y+=.055*offer-.016*tap;pos.z+=.11*offer;
-    rot.x-=(heavy?.28:.20)*offer;rot.y+=(heavy?.21:.43)*offer;
-    rot.z+=(heavy?.37:.57)*offer+.028*tap;
+    pos.x-=Math.abs(yaw)*.24*offer;pos.y+=lift*offer-.016*tap;pos.z+=.106*offer;
+    rot.x-=arc*offer;rot.y+=yaw*offer;rot.z+=roll*offer+.028*tap;
   }
   return true;
 }

@@ -1513,7 +1513,7 @@ const WEAPONS = {
     id: 'awp', name: 'AWP', short: 'AWP', en: 'AWP', kind: 'gun', slot: 'primary', price: 4750,
     desc: '重型狙击枪 · 右键开镜 · 一枪毙命 · 弹匣 5', damage: 115, headMult: 4.0, rpm: 41, auto: false, mag: 5, reserve: 25, reload: 3.4,
     spread: 0.0004, moveSpread: 0.10, recoilP: 0.068, recoilY: 0.012, bloom: 0, recover: 0.88, speed: 0.82, draw: 0.72,
-    killReward: 100, falloffStart: 95, falloffEnd: 130, scope: true, scopeFov: 22, unscopedSpread: 0.055,
+    killReward: 100, rangeRetention: .99, rangeInterval: 12.7, scope: true, scopeFov: 22, unscopedSpread: 0.055,
     scopedSpread: 0.00035, scopedMoveSpread: 0.09, sound: 'awp', bolt: true, pen: 2.0
   },
   // ---- T-side default & weapons ----
@@ -1549,6 +1549,15 @@ const WEAPONS = {
     scopedSpread: 0.0034, scopedMoveSpread: 0.068, sound: 'aug', pen: 1.0
   }
 };
+
+function weaponRangeDamage(def, distance, defaultMin = .62) {
+  // The AWP uses shallow multiplicative falloff. This is the fictional map's distance scale.
+  if (def.rangeRetention) return Math.pow(def.rangeRetention, Math.max(0, distance) / def.rangeInterval);
+  const floor = def.falloffMin ?? defaultMin;
+  const begin = def.falloffStart ?? 0, end = def.falloffEnd ?? 95;
+  const blend = Math.max(0, Math.min(1, (distance - begin) / Math.max(1, end - begin)));
+  return 1 - blend * (1 - floor);
+}
 
 // Reserve is stored in rounds for inventory compatibility, but reloads exchange a full magazine.
 function computeReloadAmmo(def, mag, reserve) {
@@ -2950,7 +2959,7 @@ function addScrew(g, x, y, z, axis = 'x', r = 0.0055) {
 }
 
 function addArmTo(parent, handPos, handRot, endPos) {
-  const g=new THREE.Group(); g.userData.armPivot=endPos; parent.add(g);
+  const g=new THREE.Group(); g.userData.armPivot=endPos; g.userData.handPos=handPos; parent.add(g);
   const hand=new THREE.Group();hand.position.set(...handPos);hand.rotation.set(...handRot);
   addSculptBox(hand,VM.glove,.084,.081,.101,0,.002,.004,-.08,0,0,.012);
   addSculptBox(hand,VM.glovePad,.079,.030,.069,.001,.044,.006,-.11,.045,0,.009);
@@ -3095,9 +3104,10 @@ function buildMP9() {
   addBox(g, VM.polymer, 0.092, 0.118, 0.028, 0, 0.0, 0.345);
   addBox(g, VM.steelDark, 0.094, 0.03, 0.036, 0, -0.04, 0.345);
   addBox(g, VM.polymer, 0.062, 0.13, 0.075, 0, -0.1, 0.09, 0.14, 0, 0);
-  addBox(g, VM.metal, 0.048, 0.21, 0.068, 0, -0.18, 0.092, 0.14, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.052, 0.012, 0.072, 0, -0.125 - i * 0.04, 0.086 + i * 0.006, 0.14, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.082, 0, -0.283, 0.108, 0.14, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.048, 0.21, 0.068, 0, -0.18, 0.092, 0.14, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.052, 0.012, 0.072, 0, -0.125 - i * 0.04, 0.086 + i * 0.006, 0.14, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.082, 0, -0.283, 0.108, 0.14, 0, 0);
   addBox(g, VM.polymer, 0.046, 0.105, 0.06, 0, -0.095, -0.205, -0.3, 0, 0);
   for (let i = 0; i < 4; i++) addBox(g, VM.dark, 0.05, 0.012, 0.014, 0, -0.07 - i * 0.022, -0.188 - i * 0.007, -0.3, 0, 0);
   addBox(g, VM.dark, 0.052, 0.022, 0.085, 0, 0.112, -0.06);
@@ -3127,9 +3137,10 @@ function buildUMP45() {
   addBox(g, VM.metal, 0.03, 0.1, 0.028, -0.036, -0.015, 0.36);
   addBox(g, VM.polymer, 0.096, 0.128, 0.03, 0, 0.005, 0.378);
   addBox(g, VM.dark, 0.098, 0.03, 0.034, 0, -0.04, 0.378);
-  addBox(g, VM.metal, 0.05, 0.23, 0.075, 0, -0.19, 0.085, 0.1, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.054, 0.01, 0.08, 0, -0.11 - i * 0.045, 0.08 + i * 0.004, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.024, 0.086, 0, -0.305, 0.107, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.23, 0.075, 0, -0.19, 0.085, 0.1, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.054, 0.01, 0.08, 0, -0.11 - i * 0.045, 0.08 + i * 0.004, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.024, 0.086, 0, -0.305, 0.107, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.062, 0.13, 0.075, 0, -0.105, 0.085, 0.22, 0, 0);
   addBox(g, VM.dark, 0.024, 0.012, 0.085, 0, -0.078, -0.005, 0.08, 0, 0);
   addBox(g, VM.dark, 0.018, 0.03, 0.014, 0, -0.008, 0.02, 0.3, 0, 0);
@@ -3159,10 +3170,11 @@ function buildMP5SD() {
   addBox(g, VM.black, 0.012, 0.022, 0.03, 0, 0.135, 0.03);
   addBox(g, VM.polymer, 0.082, 0.088, 0.2, 0, 0.0, -0.19);
   for (let i = 0; i < 4; i++) addBox(g, VM.black, 0.086, 0.018, 0.022, 0, 0.02, -0.125 - i * 0.042);
-  addBox(g, VM.metalDark, 0.05, 0.12, 0.072, 0, -0.095, 0.03, 0.08, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.12, 0.07, 0, -0.19, 0.055, -0.2, 0, 0);
-  addBox(g, VM.metalDark, 0.05, 0.085, 0.064, 0, -0.27, 0.105, -0.48, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.022, 0.072, 0, -0.305, 0.14, -0.48, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metalDark, 0.05, 0.12, 0.072, 0, -0.095, 0.03, 0.08, 0, 0);
+  addBox(magazine, VM.metalDark, 0.05, 0.12, 0.07, 0, -0.19, 0.055, -0.2, 0, 0);
+  addBox(magazine, VM.metalDark, 0.05, 0.085, 0.064, 0, -0.27, 0.105, -0.48, 0, 0);
+  addBox(magazine, VM.dark, 0.056, 0.022, 0.072, 0, -0.305, 0.14, -0.48, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.14, 0.072, 0, -0.105, 0.095, 0.25, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.075, 0.0, 0.06, 0, 0);
   addBox(g, VM.dark, 0.016, 0.032, 0.014, 0, -0.002, 0.025, 0.3, 0, 0);
@@ -3184,9 +3196,10 @@ function buildP90() {
   addBox(g, VM.polymer, 0.104, 0.128, 0.44, 0, 0.0, -0.09);
   addBox(g, VM.polymerLight, 0.086, 0.04, 0.18, 0, -0.066, -0.16);
   addBox(g, VM.dark, 0.11, 0.03, 0.42, 0, -0.058, -0.09);
-  addBox(g, VM.magTint, 0.082, 0.04, 0.35, 0, 0.086, -0.1);
-  addBox(g, VM.brass, 0.062, 0.012, 0.32, 0, 0.088, -0.1);
-  for (let i = 0; i < 9; i++) addBox(g, VM.dark, 0.064, 0.014, 0.01, 0, 0.09, -0.235 + i * 0.034);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.magTint, 0.082, 0.04, 0.35, 0, 0.086, -0.1);
+  addBox(magazine, VM.brass, 0.062, 0.012, 0.32, 0, 0.088, -0.1);
+  for (let i = 0; i < 9; i++) addBox(magazine, VM.dark, 0.064, 0.014, 0.01, 0, 0.09, -0.235 + i * 0.034);
   addBox(g, VM.dark, 0.09, 0.016, 0.06, 0, 0.108, -0.26);
   addBox(g, VM.dark, 0.06, 0.014, 0.2, 0, 0.108, -0.05);
   addBox(g, VM.dark, 0.024, 0.05, 0.03, 0, 0.13, -0.17);
@@ -3225,9 +3238,10 @@ function buildFAMAS() {
   addCyl(g, VM.steelDark, 0.02, 0.02, 0.22, 0, 0.032, -0.53, Math.PI / 2, 0, 0, 12);
   addCyl(g, VM.metal, 0.031, 0.031, 0.085, 0, 0.032, -0.665, Math.PI / 2, 0, 0, 12);
   for (let i = 0; i < 3; i++) addBox(g, VM.dark, 0.066, 0.012, 0.012, 0, 0.032, -0.64 - i * 0.022);
-  addBox(g, VM.metal, 0.052, 0.2, 0.085, 0, -0.155, 0.145, 0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.05, 0.14 + i * 0.006, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.095, 0, -0.262, 0.158, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.052, 0.2, 0.085, 0, -0.155, 0.145, 0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.105 - i * 0.05, 0.14 + i * 0.006, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.095, 0, -0.262, 0.158, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.11, 0.02, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.085, 0, -0.076, -0.065, 0.14, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.005, -0.04, 0.28, 0, 0);
@@ -3339,9 +3353,10 @@ function buildAUG() {
   addBox(g, VM.dark, 0.07, 0.07, 0.16, 0, 0.03, -0.3);
   addBox(g, VM.polymer, 0.052, 0.135, 0.055, 0, -0.108, -0.28, -0.12, 0, 0);
   for (let i = 0; i < 4; i++) addBox(g, VM.dark, 0.056, 0.01, 0.058, 0, -0.075 - i * 0.028, -0.272 + i * 0.003, -0.12, 0, 0);
-  addBox(g, VM.metalDark, 0.052, 0.2, 0.085, 0, -0.155, 0.125, 0.1, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.094, 0, -0.262, 0.138, 0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.11 - i * 0.045, 0.124 + i * 0.004, 0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metalDark, 0.052, 0.2, 0.085, 0, -0.155, 0.125, 0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.094, 0, -0.262, 0.138, 0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.056, 0.012, 0.088, 0, -0.11 - i * 0.045, 0.124 + i * 0.004, 0.1, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.135, 0.07, 0, -0.108, 0.0, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.09, 0, -0.075, -0.08, 0.12, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, -0.045, 0.3, 0, 0);
@@ -3445,8 +3460,9 @@ function buildMag7() {
   addCyl(g, VM.metal, 0.024, 0.024, 0.34, 0, -0.008, -0.37, Math.PI / 2, 0, 0, 14);
   addCyl(g, VM.dark, 0.028, 0.028, 0.025, 0, -0.008, -0.535, Math.PI / 2, 0, 0, 14);
   addBox(g, VM.dark, 0.036, 0.03, 0.035, 0, 0.018, -0.5);
-  addBox(g, VM.tanDark, 0.078, 0.075, 0.16, 0, -0.008, -0.25);
-  for (let i = 0; i < 5; i++) addBox(g, VM.tan, 0.082, 0.01, 0.016, 0, -0.008, -0.19 - i * 0.03);
+  const cycle=new THREE.Group();cycle.userData.cycle=true;g.add(cycle);
+  addBox(cycle, VM.tanDark, 0.078, 0.075, 0.16, 0, -0.008, -0.25);
+  for (let i = 0; i < 5; i++) addBox(cycle, VM.tan, 0.082, 0.01, 0.016, 0, -0.008, -0.19 - i * 0.03);
   addBox(g, VM.polymer, 0.05, 0.075, 0.05, 0, -0.085, -0.24, -0.22, 0, 0);
   addBox(g, VM.polymer, 0.058, 0.135, 0.07, 0, -0.105, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.074, -0.01, 0.08, 0, 0);
@@ -3580,9 +3596,10 @@ function buildMAC10() {
   addBox(g, VM.polymer, 0.088, 0.105, 0.026, 0, 0.015, 0.315);
   // grip & long mag
   addBox(g, VM.polymer, 0.06, 0.115, 0.072, 0, -0.085, 0.065, 0.16, 0, 0);
-  addBox(g, VM.metal, 0.05, 0.24, 0.068, 0, -0.185, 0.07, 0.16, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.072, 0, -0.11 - i * 0.046, 0.066 + i * 0.008, 0.16, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.026, 0.08, 0, -0.31, 0.096, 0.16, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.24, 0.068, 0, -0.185, 0.07, 0.16, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.054, 0.012, 0.072, 0, -0.11 - i * 0.046, 0.066 + i * 0.008, 0.16, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.026, 0.08, 0, -0.31, 0.096, 0.16, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.08, 0, -0.062, -0.035, 0.08, 0, 0);
   addBox(g, VM.dark, 0.014, 0.03, 0.014, 0, 0.0, -0.01, 0.3, 0, 0);
   addBox(g, VM.steelDark, 0.034, 0.02, 0.03, 0.052, 0.04, -0.08);
@@ -3613,11 +3630,12 @@ function buildAK47() {
   addBox(g, VM.woodDark, 0.078, 0.145, 0.035, 0, -0.032, 0.4);
   addBox(g, VM.wood, 0.06, 0.07, 0.16, 0, 0.055, 0.20, -0.12, 0, 0);
   // curved magazine (3 segments)
-  addBox(g, VM.metal, 0.054, 0.12, 0.078, 0, -0.11, -0.09, -0.18, 0, 0);
-  addBox(g, VM.metal, 0.054, 0.11, 0.074, 0, -0.2, -0.055, -0.42, 0, 0);
-  addBox(g, VM.metal, 0.054, 0.085, 0.07, 0, -0.275, 0.005, -0.68, 0, 0);
-  for (let i = 0; i < 4; i++) addBox(g, VM.steelDark, 0.058, 0.012, 0.08, 0, -0.1 - i * 0.04, -0.085 + i * 0.016, -0.3, 0, 0);
-  addBox(g, VM.dark, 0.058, 0.02, 0.078, 0, -0.315, 0.04, -0.68, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.054, 0.12, 0.078, 0, -0.11, -0.09, -0.18, 0, 0);
+  addBox(magazine, VM.metal, 0.054, 0.11, 0.074, 0, -0.2, -0.055, -0.42, 0, 0);
+  addBox(magazine, VM.metal, 0.054, 0.085, 0.07, 0, -0.275, 0.005, -0.68, 0, 0);
+  for (let i = 0; i < 4; i++) addBox(magazine, VM.steelDark, 0.058, 0.012, 0.08, 0, -0.1 - i * 0.04, -0.085 + i * 0.016, -0.3, 0, 0);
+  addBox(magazine, VM.dark, 0.058, 0.02, 0.078, 0, -0.315, 0.04, -0.68, 0, 0);
   // grip & trigger guard
   addBox(g, VM.woodDark, 0.058, 0.14, 0.07, 0, -0.115, 0.065, 0.28, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.078, -0.03, 0.1, 0, 0);
@@ -3651,9 +3669,10 @@ function buildGalil() {
   addBox(g, VM.dark, 0.086, 0.15, 0.03, 0, 0.0, 0.385);
   addBox(g, VM.polymer, 0.072, 0.04, 0.15, 0, 0.065, 0.27);
   // straight-ish mag
-  addBox(g, VM.metal, 0.05, 0.2, 0.08, 0, -0.155, -0.085, -0.1, 0, 0);
-  for (let i = 0; i < 3; i++) addBox(g, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.1 - i * 0.045, -0.08 + i * 0.004, -0.1, 0, 0);
-  addBox(g, VM.dark, 0.056, 0.02, 0.088, 0, -0.26, -0.067, -0.1, 0, 0);
+  const magazine=new THREE.Group();magazine.userData.magazine=true;g.add(magazine);
+  addBox(magazine, VM.metal, 0.05, 0.2, 0.08, 0, -0.155, -0.085, -0.1, 0, 0);
+  for (let i = 0; i < 3; i++) addBox(magazine, VM.steelDark, 0.054, 0.012, 0.084, 0, -0.1 - i * 0.045, -0.08 + i * 0.004, -0.1, 0, 0);
+  addBox(magazine, VM.dark, 0.056, 0.02, 0.088, 0, -0.26, -0.067, -0.1, 0, 0);
   addBox(g, VM.polymer, 0.056, 0.135, 0.068, 0, -0.108, 0.075, 0.3, 0, 0);
   addBox(g, VM.dark, 0.022, 0.012, 0.088, 0, -0.076, -0.01, 0.1, 0, 0);
   addBox(g, VM.dark, 0.016, 0.03, 0.014, 0, -0.004, 0.022, 0.3, 0, 0);
@@ -3678,6 +3697,52 @@ function buildSG553() {
   return {inner:g,muzzle:m.muzzle,basePos:[.252,-.147,-.60],baseRot:[.021,-.083,0],scale:.8};
 }
 
+// Authored per-weapon game-art keyframe poses in model space; independent of ammo rules.
+// [arc, roll, yaw, lift, pullX, pullY, pullZ, gripTilt, releaseStart, insertEnd, settleStart]
+const VM_RELOAD=Object.freeze({
+  usp:      [.30,.45,.26,.041,-.029,-.157,.054,-.20,.24,.71,.81],
+  p250:     [.20,.38,.18,.052,-.052,-.143,.042, .20,.18,.67,.77],
+  fiveseven:[.32,.48,.32,.047,-.042,-.171,.048, .12,.21,.70,.79],
+  deagle:   [.34,.60,.23,.039,-.027,-.188,.081,-.32,.26,.74,.83],
+  glock:    [.22,.43,.31,.056,-.064,-.142,.061, .25,.19,.64,.75],
+  mp9:      [.21,.62,.43,.042,-.032,-.221,.082, .32,.18,.63,.76],
+  ump45:    [.31,.49,.35,.049,-.023,-.256,.055, .18,.22,.70,.82],
+  mp5sd:    [.25,.50,.38,.064,-.029,-.223,.116,-.30,.23,.70,.84],
+  p90:     [-.18,-.44,-.30,-.025,-.109,.159,.030, .38,.21,.72,.82],
+  famas:    [.29,.50,.42,.071,-.061,-.236,.074, .40,.23,.72,.81],
+  m4a4:     [.20,.57,.43,.055,-.045,-.225,.077, .33,.20,.72,.81],
+  m4a1s:    [.25,.53,.37,.052,-.039,-.201,.063, .20,.21,.70,.80],
+  aug:      [.24,.40,.46,.081,-.035,-.227,.083,-.30,.22,.73,.86],
+  ssg08:    [.24,.39,.25,.075,-.034,-.166,.073,-.29,.21,.68,.83],
+  awp:      [.28,.37,.21,.055,-.028,-.185,.077,-.21,.23,.72,.86],
+  mag7:     [.38,.42,.36,.060,-.045,-.190,.064, .40,.21,.66,.85],
+  mac10:    [.16,.57,.44,.039,-.036,-.252,.065, .14,.17,.64,.74],
+  ak47:     [.20,.64,.45,.050,-.061,-.232,-.096,-.56,.19,.71,.84],
+  galil:    [.24,.54,.40,.059,-.045,-.218,-.044,-.37,.22,.69,.81],
+  sg553:    [.18,.47,.48,.067,-.056,-.204,-.015,-.27,.24,.71,.85]
+});
+const VM_RELOAD_INSERTS={usp:[-.180,.066,.047,.062],p250:[-.193,.070,.048,.060],fiveseven:[-.209,.078,.052,.065],deagle:[-.214,.071,.055,.069],glock:[-.195,.073,.048,.062],mag7:[-.116,-.081,.068,.112]};
+function provisionReloadRig(model,id){
+  const profile=VM_RELOAD[id];if(!profile)return;
+  const g=model.inner;
+  let mag=g.children.find(o=>o.userData.magazine);
+  const arm=g.children.find(o=>o.userData.armPivot?.[0]<0);
+  if(!arm)return;
+  if(!mag){
+    const [y,z,w,d]=VM_RELOAD_INSERTS[id];
+    mag=new THREE.Group();mag.userData.magazine=true;g.add(mag);
+    addSculptBox(mag,VM.steelDark,w,id==='mag7'?.102:.096,d,0,y+.019,z,.17,0,0,.009);
+    addSculptBox(mag,VM.dark,w+.012,.029,d+.013,0,y-.030,z+.006,.17,0,0,.006);
+    addBox(mag,VM.enamel,w*.66,.009,.014,0,y-.044,z+d*.25);
+  }
+  const grip=new THREE.Box3().setFromObject(mag).getCenter(new THREE.Vector3());
+  grip.y+=id==='p90'?.030:-.035;
+  const cycle=g.children.find(o=>o.userData.cycle);
+  model.reloadRig={magazine:mag,arm,grip,cycle,profile,id,
+    pivot:new THREE.Vector3(...arm.userData.armPivot),
+    hand:new THREE.Vector3(...arm.userData.handPos),scratch:new THREE.Vector3(),target:new THREE.Vector3()};
+}
+
 function finishViewModel(id,model) {
   const g=model.inner,def=WEAPONS[id];
   if(def&&def.kind==='gun'){
@@ -3698,40 +3763,38 @@ function finishViewModel(id,model) {
         addSculptBox(g,VM.polymerLight,width*.89,.022,.070,x,y-height*.42,z-depth*.30,0,0,0,.006);
     }
   }
+  provisionReloadRig(model,id);
   bevelBoxSurfaces(g);
-  const magazine=g.children.find(o=>o.userData.magazine),arms=g.children.filter(o=>o.userData.armPivot && o.userData.armPivot[0]<0);
-  if(magazine && arms.length){
-    const arm=arms[0];
-    for(const part of [magazine,arm]){batchViewModel(part);part.userData.reloadPart=true;}
-    model.reloadRig={magazine,arm,pivot:new THREE.Vector3(...arm.userData.armPivot),heavy:id==='awp'||id==='ssg08'};
+  if(model.reloadRig){
+    const {magazine,arm,cycle}=model.reloadRig;
+    for(const part of [magazine,arm,cycle])if(part){batchViewModel(part);part.userData.reloadPart=true;}
   }
   batchViewModel(g);
 }
 
-// Keyed game-art motion, driven by the same normalized clock as the ammo transfer.
 function poseViewModelReload(model,progress,pos,rot){
-  const rig=model.reloadRig;
-  if(!rig)return false;
+  const rig=model.reloadRig;if(!rig)return false;
   const smooth=(a,b,p)=>{const t=Math.max(0,Math.min(1,(p-a)/(b-a)));return t*t*(3-2*t);};
   const p=Number.isFinite(progress)?Math.max(0,Math.min(progress,1)):0;
-  const heavy=rig.heavy;
-  const offer=smooth(.02,.22,p)*(1-smooth(.76,1,p));
-  const pull=smooth(.20,.39,p)*(1-smooth(.55,.72,p));
-  const reach=smooth(.05,.24,p)*(1-smooth(.72,.92,p));
-  const tap=smooth(.68,.76,p)*(1-smooth(.76,.84,p));
-  const {arm,magazine,pivot}=rig;
-  magazine.position.set(-(.028+(!heavy?.017:0))*pull,-(heavy?.185:.225)*pull,.077*pull);
-  magazine.rotation.set((heavy?-.21:.33)*pull,.14*pull,-.18*pull);
-  arm.rotation.set((heavy?.60:.48)*reach,-.12*reach,-.24*reach);
-  // Keep the sleeve rooted near its elbow while the glove changes position.
-  arm.userData.reloadPivotScratch ||= new THREE.Vector3();
-  const anchor=arm.userData.reloadPivotScratch.copy(pivot).applyEuler(arm.rotation);
-  arm.position.copy(pivot).sub(anchor);
-  arm.position.x-=.033*pull;arm.position.y-=.188*reach+.100*pull;arm.position.z+=.113*reach+.042*pull;
+  const {magazine,arm,cycle,profile,grip,hand,pivot,scratch,target,id}=rig;
+  const [arc,roll,yaw,lift,pullX,pullY,pullZ,tilt,start,end,settle]=profile;
+  const offer=smooth(.02,start,p)*(1-smooth(settle,1,p));
+  const pull=smooth(start,start+.17,p)*(1-smooth(end-.16,end,p));
+  const reach=smooth(.035,start+.08,p)*(1-smooth(end+.005,settle+.065,p));
+  const tap=smooth(end-.035,end+.039,p)*(1-smooth(end+.039,settle+.035,p));
+  magazine.position.set(pullX*pull,pullY*pull,pullZ*pull);
+  magazine.rotation.set(tilt*pull,yaw*.38*pull,-roll*.29*pull);
+  // Align the gloved wrist to the moving cassette, then ease back into its original pose.
+  arm.rotation.set((grip.z-hand.z)*1.66*reach,(-yaw*.33)*reach,-roll*.38*reach);
+  const reachX=-.038-(id==='p90'?.006:0);
+  target.copy(grip).applyEuler(magazine.rotation).add(magazine.position);
+  target.x+=reachX;target.y-=.016;
+  scratch.copy(hand).lerp(target,reach).sub(target.copy(hand).applyEuler(arm.rotation));
+  arm.position.copy(scratch);
+  if(cycle)cycle.position.z=.111*tap;
   if(pos&&rot){
-    pos.x-=(heavy?.064:.11)*offer;pos.y+=.055*offer-.016*tap;pos.z+=.11*offer;
-    rot.x-=(heavy?.28:.20)*offer;rot.y+=(heavy?.21:.43)*offer;
-    rot.z+=(heavy?.37:.57)*offer+.028*tap;
+    pos.x-=Math.abs(yaw)*.24*offer;pos.y+=lift*offer-.016*tap;pos.z+=.106*offer;
+    rot.x-=arc*offer;rot.y+=yaw*offer;rot.z+=roll*offer+.028*tap;
   }
   return true;
 }
@@ -6961,7 +7024,7 @@ function fireGun() {
   spawnParticle(origin.clone().addScaledVector(fwd, 0.75).addScaledVector(up, -0.06), fwd.clone().multiplyScalar(1.4).addScaledVector(up, 0.55), { life: 0.45, size: 0.1, grow: 3.2, opacity: 0.22, color: 0xd9cab2, grav: -0.3 });
   const pellets = def.pellets || 1;
   const maxD = 190;
-  const fmin = def.falloffMin !== undefined ? def.falloffMin : 0.62;
+
   let anyHit = false, anyKill = false, anyHead = false;
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
@@ -6983,7 +7046,7 @@ function fireGun() {
         const hitPoint = o.clone().addScaledVector(dir, bHit.t);
         endPoint = hitPoint;
         traveled += bHit.t;
-        const falloff = traveled <= def.falloffStart ? 1 : clamp(1 - (traveled - def.falloffStart) / (def.falloffEnd - def.falloffStart) * (1 - fmin), fmin, 1);
+        const falloff = weaponRangeDamage(def, traveled);
         const flags = {
           wallbang: pens > 0,
           smokeKill: smokes.length > 0 && smokeBlocksSeg(origin.x, origin.z, bHit.bot.pos.x, bHit.bot.pos.z),
@@ -10139,9 +10202,9 @@ function botFire(bot, def, dt) {
     const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2);
     if (r < headChance) zone = 'head';
     else if (r < headChance + 0.2) zone = 'legs';
-    const dmgMult = diff.dmg;
-    const falloff=clamp((dist-(def.falloffStart || 0))/Math.max(1,(def.falloffEnd || 95)-(def.falloffStart || 0)),0,1);
-    const raw = def.damage * dmgMult * (1-falloff*(1-(def.falloffMin ?? 0.70))) * rand(0.92, 1.06);
+    const dmgMult = def.id === "awp" ? 1 : diff.dmg;
+    const falloff = weaponRangeDamage(def, dist, .70);
+    const raw = def.damage * dmgMult * falloff * (def.id === "awp" ? 1 : rand(0.92, 1.06));
     const flags = {
       smokeKill: smokes.length > 0 && smokeBlocksSeg(bot.pos.x, bot.pos.z, victim.pos.x, victim.pos.z),
       blindShooter: G.time < (bot.flashUntil || 0)
@@ -12223,16 +12286,20 @@ function updateHUD(force) {
   setClass(UI.vitals, 'vitals', 'dead', !player.alive && !watching);
   // weapon & ammo — the watched teammate's gun while spectating
   const def = watching ? WEAPONS[watching.weapon] : slotDef();
-  if (UI.ammoMeter) setClass(UI.ammoMeter, 'ammoMeter', 'hidden', def?.kind !== 'gun');
-  if (UI.ammoReserveUnit) setClass(UI.ammoReserveUnit, 'ammoReserveUnit', 'hidden', def?.kind !== 'gun');
+  const watchedThrow = !!watching && watching.throwT > 0;
+  const showGunNumbers = def?.kind === 'gun' && !watchedThrow;
+  const hideAmmoNumbers = !def || (!!watching && !showGunNumbers);
+  setClass(UI.ammoNums, 'ammoNums', 'hidden', hideAmmoNumbers);
+  if (UI.ammoMeter) setClass(UI.ammoMeter, 'ammoMeter', 'hidden', !showGunNumbers);
+  if (UI.ammoReserveUnit) setClass(UI.ammoReserveUnit, 'ammoReserveUnit', 'hidden', !showGunNumbers);
   if (def) {
-    setText(UI.weaponName, 'weaponName', def.name || '');
-    let sub = def.desc || '';
+    setText(UI.weaponName, 'weaponName', watchedThrow ? '投掷道具' : (def.name || ''));
+    let sub = watchedThrow ? '投掷中' : (def.desc || '');
     if (def.kind === 'melee') sub = '近战武器 · 背刺一击致命';
     else if (def.kind === 'grenade') sub = '投掷物 · 左键投掷';
     setText(UI.weaponSub, 'weaponSub', sub);
     if (UI.penTag) {
-      if (def.kind === 'gun') {
+      if (showGunNumbers) {
         const layers = penLayers(def.pen);
         setClass(UI.penTag, 'penTag', 'hidden', false);
         setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
@@ -12241,7 +12308,7 @@ function updateHUD(force) {
         setClass(UI.penTag, 'penTag', 'hidden', true);
       }
     }
-    if (def.kind === 'gun') {
+    if (showGunNumbers) {
       const ammo = curAmmo();
       const mag = watching ? (watching.ammoMag | 0) : (ammo ? ammo.mag : 0);
       const res = watching ? watching.ammoReserve : (ammo?.reserve || 0);
@@ -12258,7 +12325,7 @@ function updateHUD(force) {
       setClass(UI.ammoNums, 'ammoNums', 'critical', mag > 0 && mag <= Math.max(1, Math.floor(def.mag * 0.25)));
     } else {
       setClass(UI.ammoNums, 'ammoNums', 'critical', false);
-      const n = def.kind === 'grenade' ? player.inv.nades[def.id] : 1;
+      const n = def.kind === 'grenade' ? ((watching ? watching.nades : player.inv.nades)?.[def.id] || 0) : 1;
       setText(UI.ammoMag, 'ammoMag', def.kind === 'melee' ? '∞' : String(n));
       setText(UI.ammoReserve, 'ammoReserve', '');
       setStyle(UI.ammoSlash, 'ammoSlash', 'display', 'none');
@@ -12287,9 +12354,9 @@ function updateHUD(force) {
   ];
   let slotHtml = '';
   for (const [s, k, label, owned] of slotData) {
-    slotHtml += `<span class="slot-chip ${player.slot === s ? 'active' : ''} ${owned ? '' : 'empty'}"><b>${k}</b>${label}</span>`;
+    slotHtml += `<span class="slot-chip ${(watching ? (!watchedThrow && s === 'watch') : player.slot === s) ? 'active' : ''} ${owned ? '' : 'empty'}"><b>${k}</b>${label}</span>`;
   }
-  if (!watching && bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
+  if (!freeSpec && bomb && bomb.state === 'carried' && bomb.carrier === (watching || player)) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
   // reload
   const showReload = player.reloading && player.alive && def && def.kind === 'gun';
@@ -12361,7 +12428,7 @@ function updateHUD(force) {
       txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
         `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
-        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
+        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${watchedThrow ? '投掷道具' : (wd?.name || b.weapon || '')}${showGunNumbers ? ' · ' + (b.ammoMag | 0) : ''}</span><span class="spec-state">${act}</span></div>`;
     } else if (freeSpec) {
       txt = `<div class="spec-top">AI 观摩 <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
     } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
@@ -13402,6 +13469,10 @@ function setupDebugApi() {
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
     pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, reviewRetakeClock, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {
+      reloadVisual() {
+        const model = view.model, rig = model?.reloadRig;
+        return rig ? { id: rig.id, visible: model.outer.visible, magazine: rig.magazine.position.length(), arm: rig.arm.position.length() } : null;
+      },
       resetFrameTiming() { frameTiming.reset(); },
       start(startingSide, exhibition = false) {
         startGameFromMenu(true, { startingSide, exhibition });

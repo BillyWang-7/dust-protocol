@@ -7,9 +7,13 @@ const v = vm.createContext({bots: [], THREE: { Vector3: class {} }});
 vm.runInContext(core.slice(core.indexOf('const WEAPONS ='), core.indexOf('// Reserve is')) +
   map.slice(map.indexOf('function rayAABB('), map.indexOf('function rayAABB(')+map.slice(map.indexOf('function rayAABB(')).indexOf('\nfunction ', 1)) +
   read('combat') + read('weapons') +
-  '\nthis.hit = (id, zone, armor = 100, helmet = true, scale = 1) => computeHitDamage(WEAPONS[id].damage * scale, zone, id, WEAPONS[id], armor, helmet);', v);
+  '\nthis.atRange = (id, d) => weaponRangeDamage(WEAPONS[id], d);\nthis.hit = (id, zone, armor = 100, helmet = true, scale = 1) => computeHitDamage(WEAPONS[id].damage * scale, zone, id, WEAPONS[id], armor, helmet);', v);
 
 assert.equal(v.hit('awp','body').dmg, 112);
+assert.ok(v.atRange('awp', 110) < v.atRange('awp', 30), 'AWP retains a shallow distance curve');
+assert.equal(v.hit('awp','body',100,true,v.atRange('awp',110)).dmg,103);
+assert.ok(v.hit('awp','legs',100,true,v.atRange('awp',110)).dmg < 100);
+assert.ok(v.hit('awp','body',100,true,.62*v.atRange('awp',110)).dmg < 100);
 assert.equal(v.hit('awp','stomach').dmg, 140);
 assert.equal(v.hit('awp','body',0,false).dmg,115);
 assert.equal(v.hit('awp','legs').dmg, 86);

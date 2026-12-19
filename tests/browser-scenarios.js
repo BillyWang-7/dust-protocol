@@ -182,6 +182,48 @@
   d.player.pos.set(droppedKit.x,0,droppedKit.z);
   G.time+=.6;d.updatePickups(.01);
   must(d.player.defuseKit && !d.pickups.includes(droppedKit),'nearby eligible CT automatically collects one kit');
+  fresh();
+  d.player.money=16000;
+  d.buyItem('awp');
+  must(d.player.inv.primary==='awp', 'AWP fixture uses a real buy');
+  d.beginLivePhase();
+  const rifleman=d.bots.find(b=>b.team==='T');
+  // Longest clear player-eye to standing chest ray among walkable tile-centres.
+  const pts=d.staticWorld.floorTiles.map(({c,r})=>d.tileCenter(c,r)).filter(p=>!d.circleBlocked(p.x,p.z,.36));
+  let far=null, farDist=0;
+  const A=new d.THREE.Vector3(), B=new d.THREE.Vector3(), heading=new d.THREE.Vector3();
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+    const a=pts[i],b=pts[j], sq=(a.x-b.x)**2+(a.z-b.z)**2;
+    if(sq<=farDist*farDist || !d.losClear(a.x,a.z,b.x,b.z,true))continue;
+    A.set(a.x,1.63,a.z);B.set(b.x,1.30,b.z);
+    heading.copy(B).sub(A).normalize();
+    if(d.rayWorld(A,heading,Math.sqrt(sq)))continue;
+    far=[a,b];farDist=Math.sqrt(sq);
+  }
+  must(farDist>40,'a genuine long, unobstructed arena line is available: '+farDist.toFixed(1)+' m');
+  d.player.pos.set(far[0].x,0,far[0].z);
+  for(const other of d.bots) if(other!==rifleman) other.pos.copy(d.player.pos);
+  rifleman.pos.set(far[1].x,0,far[1].z);
+  Object.assign(rifleman,{health:100,armor:100,helmet:true,state:'hold',crouchK:0});
+  d.switchSlot('primary',true);d.setScoped(true);
+  Object.assign(d.player,{bloom:0,onGround:true,crouchK:0});d.player.vel.set(0,0,0);
+  d.camera.position.set(far[0].x,1.63,far[0].z);d.camera.lookAt(far[1].x,1.30,far[1].z);
+  const direction=new d.THREE.Vector3(0,0,-1).applyQuaternion(d.camera.quaternion);
+  const contact=d.raycastBots(d.camera.position,direction,farDist+1,'T');
+  must(contact?.bot===rifleman && contact.zone==='body','long lane camera intersects target chest before random dispersion: '+JSON.stringify({zone:contact?.zone,dir:direction.toArray(),cam:d.camera.position.toArray(),target:rifleman.pos.toArray(),same:contact?.bot===rifleman}));
+  const rng=Math.random;
+  try {Math.random=()=>0;d.fireGun();} finally {Math.random=rng;}
+  must(!rifleman.alive,'a real centered scoped AWP shot kills an armored chest across '+farDist.toFixed(1)+' m (remaining HP: '+rifleman.health+')');
+  fresh();d.beginLivePhase();
+  for (const id of ['awp','m4a4','p90','deagle','ak47','mag7']) {
+    d.debug.give(id);d.player.ammo[id].mag=1;d.player.drawT=0;d.setScoped(false);d.startReload();
+    for(let j=0;j<180 && d.player.reloading && 1-d.player.reloadT/d.player.reloadDur<.46;j++)d.updatePlayer(.012);
+    d.renderScene();
+    const rig=d.debug.reloadVisual();
+    must(rig?.id===id && rig.visible && rig.magazine>.06 && rig.arm>.04, id+' animates its magazine and hand in a rendered live reload');
+    d.switchSlot('knife',true);d.switchSlot(d.WEAPONS[id].slot,true);d.updatePlayer(.012);
+    must(d.debug.reloadVisual()?.magazine<.001,id+' resets its magazine after a canceled reload');
+  }
   const preset=(v)=>document.querySelector('#videoMenu [data-video="'+v+'"]');
   preset('performance').click();
   must(d.renderStats.preset==='performance'&&d.renderStats.shadows===false,'performance mode disables dynamic shadows');

@@ -46,6 +46,25 @@ vm.runInContext(assets+`
     verifyMesh(VM_MODELS[id].inner,id);
   }
   assert.notEqual(VM_MODELS.aug.muzzle.z,VM_MODELS.sg553.muzzle.z);
+  const paired=new Set();
+  for(const id of weapons){
+    const m=VM_MODELS[id],offset=new THREE.Vector3(),angles=new THREE.Euler();
+    assert.ok(m.reloadRig,id+' has a separately rigged cassette and support arm');
+    const {magazine,arm,cycle}=m.reloadRig;
+    assert.ok(poseViewModelReload(m,.48,offset,angles));
+    assert.ok(magazine.position.length()>.09&&arm.position.length()>.04,id+' visible insert and glove travel');
+    paired.add([...magazine.position.toArray(),...angles.toArray().slice(0,3)].map(n=>n.toFixed(4)).join(','));
+    if(id==='p90') assert.ok(magazine.position.y>.1,'P90 lifts its top insert');
+    else assert.ok(magazine.position.y<-.08,id+' pulls downward');
+    if(id==='mag7'){
+      poseViewModelReload(m,.699);
+      assert.ok(cycle.position.z>.08,'MAG-7 fore-end changes position');
+    }
+    poseViewModelReload(m,null);
+    assert.equal(magazine.position.length(),0,id+' cancellation restores cassette');
+    assert.equal(arm.position.length(),0,id+' cancellation restores arm');
+  }
+  assert.equal(paired.size,weapons.length,'all 20 weapons have distinct poses at the same clock fraction');
   const reloadSlopes=[];
   for(const id of ['m4a4','m4a1s','awp','ssg08']){
     const m=VM_MODELS[id],offset=new THREE.Vector3(),angles=new THREE.Euler();
