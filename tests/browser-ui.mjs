@@ -144,7 +144,7 @@ try {
  await check('watch starts a neutral 5v5 without a fake player row','__DP.G.cpuOnly && !__DP.player.alive && __DP.bots.filter(b=>b.team==="CT"&&b.alive).length===5 && __DP.bots.filter(b=>b.team==="T"&&b.alive).length===5 && !document.querySelector("#scoreBody .me") && !document.querySelector("#topbar .is-local-side")');
  await check('new exhibition has an empty round ledger','document.querySelector("#roundLedger li").classList.contains("round-ledger-empty")');
  await ev('__DP.G.roundHistory=[{round:1,half:1,ot:0,winner:"T",site:"A",type:"explosion"},{round:13,half:2,ot:0,winner:"CT",type:"time"},{round:28,half:2,ot:1,otHalf:2,winner:"CT",site:"B",type:"defuse"}];__DP.renderScoreboard()');
- await check('round ledger shows newest first with historical side, phase and outcome','(()=>{const cells=[...document.querySelectorAll("#roundLedger li")];return cells.map(e=>e.dataset.round).join(",")==="28,13,1"&&cells[0].textContent.includes("OT1")&&cells[0].textContent.includes("B")&&cells[0].querySelector(".ledger-winner.ct")&&cells[2].querySelector(".ledger-winner.t");})()');
+ await check('round ledger shows newest first with historical side, phase and outcome','(()=>{const cells=[...document.querySelectorAll("#roundLedger li")];return cells.map(e=>e.dataset.round).join(",")==="28,13,1"&&cells[0].textContent.includes("OT1")&&cells[0].textContent.includes("B")&&cells[0].querySelector(".ledger-winner.ct")&&!!cells[2].querySelector(".ledger-winner.t");})()');
  await check('neutral exhibition shows all five living bots on each side','["#ctPips","#tPips"].every(id=>document.querySelectorAll(id+" .pip:not(.dead)").length===5)');
  await ev('__DP.G.spectateFP=false;__DP.G.spectateFree=false;__DP.updateHUD(true)');
  await tap('v','KeyV',86);
