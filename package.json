@@ -6,7 +6,9 @@
   "description": "单文件 5v5 3D 战术爆破射击游戏（Three.js，全程序化资源，离线可玩）",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/gameplay-rules.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test": "node tests/runtime-clock.mjs && node tests/map-audit.mjs && node tests/map-contact.mjs && node tests/gameplay-rules.mjs && node tests/trajectory.mjs && node tests/ai-teamwork.mjs && node tests/model-assets.mjs && node tests/effect-assets.mjs && node tests/graphics-policy.mjs",
+    "test:browser": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs && node tests/browser-ui.mjs && node tests/audio-mix.mjs && node tests/browser.mjs index.html test/graphics-workdraft.png tests/browser-graphics.js",
+    "test:match": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs index.html test/match-workdraft.png tests/browser-soak.js",
+    "test:faction": "node -e \"require('node:fs').mkdirSync('test',{recursive:true})\" && node tests/browser.mjs index.html test/faction-workdraft.png tests/browser-faction.js"
   }
 }

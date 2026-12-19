@@ -7,14 +7,113 @@ const killfeedItems = [];
 const damageDirs = [];
 let toastTimer = null, bannerTimer = null, moneyDeltaTimer = null, killPopTimer = null, hitmarkerTimer = null;
 let lockTimer = null;
+let lockGeneration = 0;
 let buyCards = {};
 let scoreboardBuilt = false;
-const pointerLook = { edgeX: 0, edgeY: 0, relockAt: 0 };
+const pointerLook = { edgeX: 0, edgeY: 0, relockAt: 0, expectedDrop: false };
 let radarLastT = -10;
 let buyMenuTeam = null;
+let activeBuyFilter = 'all';
+let captureBindingId = null;
+function bindingBadge(id) { return '<kbd>' + shortBindingLabel(id) + '</kbd>'; }
+function bindingStatus(message = '', error = false) {
+  UI.bindingStatus.textContent = message;
+  UI.bindingStatus.classList.toggle('warning', error);
+}
+function syncBindingUI() {
+  for (const el of document.querySelectorAll('[data-key-label]')) {
+    const id = el.dataset.keyLabel;
+    el.textContent = id === 'move'
+      ? ['forward', 'left', 'back', 'right'].map(shortBindingLabel).join(
+        ['forward', 'left', 'back', 'right'].some(a => shortBindingLabel(a).length > 1) ? ' / ' : '')
+      : shortBindingLabel(id);
+  }
+  for (const button of UI.bindingGrid.querySelectorAll('[data-rebind]')) {
+    const id = button.dataset.rebind;
+    const active = captureBindingId === id;
+    const action = keyActionsById.get(id);
+    button.classList.toggle('listening', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', action.label + '：' + fullBindingLabel(id) + '。点击修改');
+    button.querySelector('kbd').textContent = active ? '按下新键…' : fullBindingLabel(id);
+  }
+}
+function initBindingUI() {
+  readGameBindings();
+  UI.bindingGrid.innerHTML = ['移动', '动作'].map(group =>
+    '<div class="binding-column"><div class="binding-group-label">' + group + '</div>' +
+    GAME_KEY_ACTIONS.filter(a => a.group === group).map(a =>
+      '<button class="binding-row" type="button" data-rebind="' + a.id +
+      '" aria-pressed="false"><span>' + a.label + '</span><kbd></kbd></button>').join('') + '</div>').join('');
+  syncBindingUI();
+}
+function stopBindingCapture(message = '') {
+  if (!captureBindingId) return;
+  captureBindingId = null;
+  bindingStatus(message);
+  syncBindingUI();
+}
+function takeBindingKey(event) {
+  if (!captureBindingId) return false;
+  if (event.code === 'Tab') {
+    stopBindingCapture('已取消本次修改。');
+    return true; // Keep the browser's keyboard focus navigation.
+  }
+  event.preventDefault();
+  if (event.repeat || event.isComposing) return true;
+  if (event.code === 'Escape') {
+    stopBindingCapture('已取消本次修改。');
+    return true;
+  }
+  const bareModifier = /^(?:Shift|Control)(?:Left|Right)$/.test(event.code);
+  if (event.altKey || event.metaKey || ((event.ctrlKey || event.shiftKey) && !bareModifier) ||
+      (event.ctrlKey && event.shiftKey)) {
+    bindingStatus('请按一个键，不支持组合快捷键。', true);
+    return true;
+  }
+  const id = captureBindingId;
+  const result = changeGameBinding(id, event.code);
+  if (result.error) { bindingStatus(result.error, true); return true; }
+  clearHeldInput();
+  const label = keyActionsById.get(id).label + ' → ' + fullBindingLabel(id);
+  stopBindingCapture(result.persisted ? '已保存：' + label : '本次生效，浏览器禁用了保存：' + label);
+  if (G.state === 'playing') updateHUD(true);
+  return true;
+}
+
+
 const TEAM_LABEL = { CT: '反恐精英', T: '恐怖分子' };
+const SIDE_PREFERENCE_STORAGE = 'dust_protocol_side_v1';
+const SIDE_COPY = {
+  random: '开局抽签：可能先防守，也可能先进攻。',
+  CT: '先守 A / B 爆破点，阻止安放或拆除 C4。',
+  T: '先攻 A / B 爆破点，争取安放并守住 C4。'
+};
+function syncStartingSideUI() {
+  for (const button of UI.startSideGroup.querySelectorAll('[data-start-side]')) {
+    const active = button.dataset.startSide === G.startSidePreference;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  UI.startSideNote.textContent = SIDE_COPY[G.startSidePreference];
+}
+function loadStartingSidePreference() {
+  G.startSidePreference = 'random';
+  try {
+    const saved = localStorage.getItem(SIDE_PREFERENCE_STORAGE);
+    if (Object.hasOwn(SIDE_COPY, saved)) G.startSidePreference = saved;
+  } catch (_) { /* Start randomly when storage is unavailable. */ }
+  syncStartingSideUI();
+}
+function setStartingSidePreference(side) {
+  if (!Object.hasOwn(SIDE_COPY, side)) return;
+  G.startSidePreference = side;
+  try { localStorage.setItem(SIDE_PREFERENCE_STORAGE, side); } catch (_) {}
+  syncStartingSideUI();
+}
 function pTeamClass() { return player && player.team === TT ? 't' : 'ct'; }
 function teamObjective() {
+  if (G.cpuOnly) return 'AI 对局 · 观摩两队战术与站位，不控制角色';
   return player && player.team === TT
     ? '跟随队伍向 A / B 点推进，安放 C4 并守住 40 秒'
     : '守住 A / B 爆破点，阻止炸弹安放';
@@ -26,11 +125,11 @@ function initUI() {
     'killfeed', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
     'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'nadeRow', 'slotRow', 'vitals',
-    'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
-    'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
-    'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
+    'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'scoreBody',
+    'menu', 'menuRadar', 'btnStart', 'btnWatch', 'diffGroup', 'startSideGroup', 'startSideNote', 'ctSide', 'tSide', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
+    'btnQuit', 'pauseTabs', 'bindingGrid', 'bindingStatus', 'bindingReset', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
     'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
-    'videoMenu', 'videoPause', 'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
+    'videoMenu', 'videoPause', 'chSwatches', 'chMode', 'chModeNote', 'chPreview', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
   for (const id of ids) UI[id] = $(id);
   UI.timerPanel = UI.roundTimer.parentElement;
   UI.ammoNums = UI.ammoMag.parentElement;
@@ -41,11 +140,13 @@ function initUI() {
   UI.ctPipEls = Array.from(UI.ctPips.children);
   UI.tPipEls = Array.from(UI.tPips.children);
   // crosshair colour swatches
-  if (UI.chSwatches) UI.chSwatches.innerHTML = CROSS_COLORS.map(c => `<button class="swatch" type="button" data-color="${c}" style="--sw:${c}" title="准星颜色 ${c}"></button>`).join('');
+  if (UI.chSwatches) UI.chSwatches.innerHTML = CROSS_COLORS.map(c => `<button class="swatch" type="button" data-color="${c}" style="--sw:${c}" title="准星颜色 ${c}" aria-label="准星颜色 ${c}"></button>`).join('');
   // fx canvas sizing
   resizeFxCanvas();
   buildBuyMenu(CT);
   buildScoreboard();
+  initBindingUI();
+  loadStartingSidePreference();
   syncSettingsUI();
   drawMenuRadar();
 }
@@ -62,10 +163,11 @@ function syncVideoUI() {
     }
     const note = el.querySelector('.video-meter');
     if (note) {
-      const tier = graphicsTier();
+      const {shadowSize} = getRenderStats();
       const ratio = Math.round(renderer.getPixelRatio() * 100);
-      const description = tier.shadowEvery ? '动态阴影' : '关闭动态阴影';
-      note.textContent = ratio + '% 渲染比例 · ' + description;
+      const name = {performance:'流畅', balanced:'均衡', quality:'高画质', ultra:'极致'}[graphicsTierName()];
+      note.textContent = (video.preset === 'auto' ? name + ' · ' : '') + ratio + '% · ' +
+        (shadowSize ? '阴影 ' + shadowSize : '无阴影');
     }
   }
 }
@@ -75,18 +177,68 @@ function syncSettingsUI() {
   if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
   if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
   if (UI.volRange) { UI.volRange.value = Math.round(G.volume * 100); UI.volVal.textContent = Math.round(G.volume * 100); }
-  if (UI.diffGroup) UI.diffGroup.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.diff === G.difficulty));
-  if (UI.chSwatches) UI.chSwatches.querySelectorAll('.swatch').forEach(el => el.classList.toggle('active', String(el.dataset.color).toLowerCase() === String(G.cross.color).toLowerCase()));
+  if (UI.diffGroup) UI.diffGroup.querySelectorAll('button').forEach(b => {
+    const active = b.dataset.diff === G.difficulty;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  const crossMode = G.cross.mode || 'dynamic';
+  if (UI.chMode) UI.chMode.querySelectorAll('button').forEach(b => {
+    const active = b.dataset.crossMode === crossMode;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  if (UI.chModeNote) UI.chModeNote.textContent = crossMode === 'dynamic' ? '随持枪散布变化；第一人称观战使用固定准星。'
+    : crossMode === 'dot' ? '只显示中心圆点。' : '固定准星，不随散布变化。';
+  if (UI.chSwatches) UI.chSwatches.querySelectorAll('.swatch').forEach(el => {
+    const active = el.dataset.color.toLowerCase() === G.cross.color.toLowerCase();
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-pressed', String(active));
+  });
+  if (UI.chPreview) paintCrosshair(UI.chPreview, 'crosshairPreview', G.cross, crossMode, G.cross.gap);
   if (UI.chGap) { UI.chGap.value = G.cross.gap; UI.chGapVal.textContent = String(G.cross.gap); }
   if (UI.chLen) { UI.chLen.value = G.cross.len; UI.chLenVal.textContent = String(G.cross.len); }
-  if (UI.chDot) UI.chDot.classList.toggle('on', !!G.cross.dot);
-  if (UI.chHideScoped) UI.chHideScoped.classList.toggle('on', !!G.cross.hideScoped);
-  if (UI.chTraj) UI.chTraj.classList.toggle('on', !!G.traj);
+  if (UI.chGap) UI.chGap.disabled = crossMode === 'dot';
+  if (UI.chLen) UI.chLen.disabled = crossMode === 'dot';
+  if (UI.chDot) UI.chDot.disabled = crossMode === 'dot';
+  for (const [el, on] of [[UI.chDot, crossMode === 'dot' || G.cross.dot], [UI.chHideScoped, G.cross.hideScoped], [UI.chTraj, G.traj]]) {
+    if (!el) continue;
+    el.classList.toggle('on', !!on);
+    el.setAttribute('aria-pressed', String(!!on));
+  }
 }
 function applySettingsUI() {
   saveSettings();
   syncSettingsUI();
   if (G.state === 'playing') updateHUD(true);
+}
+
+function paintCrosshair(el, cache, cr, mode, gap) {
+  setStyle(el, cache, '--gap', gap + 'px');
+  setStyle(el, cache, '--len', cr.len + 'px');
+  setStyle(el, cache, '--ch-color', cr.color);
+  setClass(el, cache, 'no-dot', mode !== 'dot' && !cr.dot);
+  setClass(el, cache, 'dot-only', mode === 'dot');
+}
+function updateCrosshair(def, spectatedBot) {
+  const cr = G.cross || CROSS_DEFAULT;
+  const mode = cr.mode || 'dynamic';
+  const own = player.alive && !G.cpuOnly;
+  const firstPerson = !own && !!spectatedBot && G.spectateFP;
+  let gap = cr.gap;
+  if (mode === 'dynamic' && own && def && def.kind === 'gun') {
+    const sp = effectivePlayerGunSpread(def);
+    // Convert radians to CSS pixels using the current camera projection, retaining a readable center.
+    const fov = (camera.fov || 75) * Math.PI / 180;
+    const focalPx = window.innerHeight / (2 * Math.tan(fov * .5));
+    gap = Math.round(clamp(gap + Math.tan(sp) * focalPx, gap, gap + 28));
+  }
+  const scoped = own && !!player.scoped;
+  paintCrosshair(UI.crosshair, 'crosshair', cr, mode, gap);
+  setClass(UI.crosshair, 'crosshair', 'dead', !own && !firstPerson);
+  setClass(UI.crosshair, 'crosshair', 'scoped', scoped);
+  setClass(UI.crosshair, 'crosshair', 'keep', scoped && !cr.hideScoped);
+  setClass(UI.crosshair, 'crosshair', 'flashed', own && G.flashTimer > 0.35);
 }
 
 function resizeFxCanvas() {
@@ -96,6 +248,15 @@ function resizeFxCanvas() {
 }
 
 
+function clearHeldInput() {
+  heldGamePhysical.clear();
+  for (const code in keys) keys[code] = false;
+  input.fireHeld = input.firePressed = input.jumpQueued = false;
+  pointerLook.edgeX = pointerLook.edgeY = 0;
+}
+function focusControl(el) {
+  if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
+}
 function blurActive() {
   const el = document.activeElement;
   if (el && el !== document.body && typeof el.blur === 'function') el.blur();
@@ -205,9 +366,10 @@ function buildBuyMenu(team) {
     if (eyebrow) eyebrow.textContent = `ARMORY / 军火库 · ${t === TT ? '恐怖分子 T' : '反恐精英 CT'}`;
     if (h2) h2.textContent = t === TT ? '恐怖分子装备' : '反恐精英装备';
   }
+  const sections = getBuySections(t);
   let html = '';
-  for (const sec of getBuySections(t)) {
-    html += `<div class="buy-section"><div class="buy-sec-title">${sec.title}</div><div class="buy-cards">`;
+  for (const [i, sec] of sections.entries()) {
+    html += `<div class="buy-section" data-buy-section="${i}"><div class="buy-sec-title">${sec.title}</div><div class="buy-cards">`;
     for (const item of sec.items) {
       let name, en, desc, price, icon;
       if (item.type === 'weapon') {
@@ -229,6 +391,9 @@ function buildBuyMenu(team) {
     html += '</div></div>';
   }
   UI.buyGrid.innerHTML = html;
+  UI.buyFilters.innerHTML = ['全部', ...sections.map(sec => sec.title)].map((label, i) =>
+    `<button type="button" data-buy-filter="${i ? i - 1 : 'all'}" aria-pressed="false">${label}</button>`).join('');
+  setBuyFilter('all');
   buyCards = {};
   UI.buyGrid.querySelectorAll('.buy-card').forEach(el => {
     const id = el.dataset.id;
@@ -250,6 +415,32 @@ function buildBuyMenu(team) {
   });
 }
 
+function setBuyFilter(filter) {
+  const buttons = Array.from(UI.buyFilters.querySelectorAll('button'));
+  if (!buttons.some(button => button.dataset.buyFilter === filter)) return;
+  activeBuyFilter = filter;
+  for (const button of buttons) {
+    const active = button.dataset.buyFilter === activeBuyFilter;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  UI.buyGrid.classList.toggle('filtered', filter !== 'all');
+  for (const section of UI.buyGrid.querySelectorAll('[data-buy-section]')) {
+    section.classList.toggle('hidden', filter !== 'all' && section.dataset.buySection !== filter);
+  }
+  UI.buyGrid.scrollTop = 0;
+}
+function setPauseTab(tab) {
+  if (tab !== 'keys') stopBindingCapture();
+  for (const button of UI.pauseTabs.querySelectorAll('button')) {
+    const active = button.dataset.pauseTab === tab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  for (const section of UI.pause.querySelectorAll('[data-pause-panel]')) {
+    section.classList.toggle('hidden', section.dataset.pausePanel !== tab);
+  }
+}
 function refreshBuyMenu() {
   if (!player) return;
   if (buyMenuTeam !== player.team || !UI.buyGrid.children.length) buildBuyMenu(player.team);
@@ -282,14 +473,15 @@ function refreshBuyMenu() {
 function openBuyMenu() {
   if (G.state !== 'playing' || G.phase !== 'buy' || !player.alive || G.paused || G.buyOpen) return;
   blurActive();
+  hideScoreboard();
   G.buyOpen = true;
   G.softUnlock = true;
-  keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
-  input.fireHeld = false; input.firePressed = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  clearHeldInput();
+  releaseGamePointer();
   refreshBuyMenu();
   UI.buyMenu.classList.remove('hidden');
   UI.app.classList.add('ui-cursor');
+  focusControl(UI.btnCloseBuy);
 }
 function closeBuyMenu(skipLock = false) {
   if (!G.buyOpen) return;
@@ -310,13 +502,13 @@ function renderScoreboard() {
   UI.sbT.textContent = G.tScore;
   const make = (team) => {
     const list = [];
-    if (team === CT) list.push(player);
+    if (!G.cpuOnly && player.team === team) list.push(player);
     for (const b of bots) if (b.team === team) list.push(b);
-    let h = `<div class="sb-team"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
+    let h = `<div class="sb-team${!G.cpuOnly && team === player.team ? ' is-local-side' : ''}" data-team="${team}"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
       <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>武器</span><span>资金</span></div>`;
     for (const m of list) {
       const dotCls = m.alive ? (team === CT ? 'ct' : 't') : '';
-      const enemy = !m.isPlayer && team !== player.team;
+      const enemy = !G.cpuOnly && !m.isPlayer && team !== player.team;
       const sd = slotDef();
       const weapon = m.isPlayer ? fmtWeaponShort(sd ? sd.id : (player.inv.primary || player.inv.secondary))
         : (enemy ? (m.knownWeaponId ? fmtWeaponShort(m.knownWeaponId) : '未知') : fmtWeaponShort(m.weapon));
@@ -371,10 +563,12 @@ function drawMenuRadar() {
     const tCol = ['rgba(255,154,92,.44)', 'rgba(255,154,92,.3)', 'rgba(255,160,110,.3)'];
     for (const site of ['A', 'B']) T_ROUTES[site].forEach((rt, i) => path(rt, tCol[i % tCol.length]));
   }
-  // CT rotation lanes: through spawn, the northern courtyard and the two new flank yards
-  path([[27, 10], [27, 4], [37, 4], [39, 13], [44, 13]], 'rgba(110,210,255,.4)');
-  path([[27, 10], [21, 4], [17, 10], [12, 14]], 'rgba(110,210,255,.4)');
-  path([[44, 13], [44, 24], [53, 30], [53, 42], [46, 42]], 'rgba(110,210,255,.26)');
+  // Compute briefing routes from the current grid, not from superseded hand-drawn waypoints.
+  for (const site of ['A', 'B']) {
+    const start = SPAWN_TILES.CT[0], goal = PLANT_TILES[site];
+    const route = findPath(...start, ...goal);
+    if (route) path([start, ...route.map(p => [p.c, p.r])], 'rgba(110,210,255,.4)');
+  }
   ctx.strokeStyle = 'rgba(255,255,255,.1)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, S - 2, S - 2);
 }
 
@@ -541,6 +735,9 @@ function updateHUD(force) {
   const phase = G.phase;
   // side accent on the HUD (blue when CT, orange when T)
   setClass(UI.hud, 'hud', 'team-t', player.team === TT);
+  setClass(UI.hud, 'hudObserver', 'observer', !!G.cpuOnly);
+  setClass(UI.ctSide, 'localCT', 'is-local-side', !G.cpuOnly && player.team === CT);
+  setClass(UI.tSide, 'localT', 'is-local-side', !G.cpuOnly && player.team === TT);
   // top bar (score digits bump when a round is won)
   const ctStr = String(G.ctScore), tStr = String(G.tScore);
   if (hudCache.ctScore !== undefined && hudCache.ctScore !== ctStr) { UI.ctScore.classList.remove('bump'); void UI.ctScore.offsetWidth; UI.ctScore.classList.add('bump'); }
@@ -581,10 +778,8 @@ function updateHUD(force) {
   setText(UI.locLabel, 'locLabel', getZoneName(wt.c, wt.r));
   // vitals — while spectating, the panel follows the teammate currently being watched
   setText(UI.moneyVal, 'money', player.money.toLocaleString('en-US'));
-  const mates = bots.filter(b => b.alive && b.team === player.team);
-  const watching = (!player.alive && G.state === 'playing' && phase !== 'roundEnd')
-    ? ((G.spectateBot && G.spectateBot.alive && G.spectateBot.team === player.team) ? G.spectateBot : mates[((G.spectateIdx % mates.length) + mates.length) % mates.length] || null)
-    : null;
+  const showSpec = G.state === 'playing' && !player.alive;
+  const watching = showSpec ? getSpectatedBot() : null;
   const hp = Math.max(0, Math.ceil(watching ? watching.health : player.health));
   setText(UI.hpVal, 'hpVal', String(hp));
   setStyle(UI.hpFill, 'hpFill', 'width', clamp(hp, 0, 100) + '%');
@@ -670,21 +865,6 @@ function updateHUD(force) {
   }
   if (!watching && bomb && bomb.state === 'carried' && bomb.carrier === player) slotHtml += `<span class="slot-chip c4 active"><b>C4</b>携带中</span>`;
   if (hudCache.slotHtml !== slotHtml) { hudCache.slotHtml = slotHtml; UI.slotRow.innerHTML = slotHtml; }
-  // crosshair (style comes from the player's saved settings)
-  const cr = G.cross || CROSS_DEFAULT;
-  let gap = cr.gap;
-  if (def && def.kind === 'gun') {
-    const sp = computeSpread(def);
-    gap = clamp(cr.gap + sp * 400 + player.vmKick * 1.2, 3, 46);
-  } else if (def && def.kind === 'melee') gap = cr.gap + 1;
-  setStyle(UI.crosshair, 'crosshair', '--gap', gap.toFixed(1) + 'px');
-  setStyle(UI.crosshair, 'crosshair', '--len', cr.len + 'px');
-  setStyle(UI.crosshair, 'crosshair', '--ch-color', cr.color);
-  setClass(UI.crosshair, 'crosshair', 'no-dot', !cr.dot);
-  setClass(UI.crosshair, 'crosshair', 'dead', !player.alive);
-  setClass(UI.crosshair, 'crosshair', 'scoped', !!player.scoped);
-  setClass(UI.crosshair, 'crosshair', 'keep', !!player.scoped && !cr.hideScoped);
-  setClass(UI.crosshair, 'crosshair', 'flashed', G.flashTimer > 0.35);
   // reload
   const showReload = player.reloading && player.alive && def && def.kind === 'gun';
   setClass(UI.reloadWrap, 'reloadWrap', 'hidden', !showReload);
@@ -697,20 +877,20 @@ function updateHUD(force) {
   setClass(UI.phaseHint, 'phaseHint', 'hidden', !showPhaseHint);
   if (showPhaseHint) {
     const html = phase === 'buy'
-      ? `购买阶段 · 按 <kbd>B</kbd> 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`
+      ? (G.cpuOnly ? 'AI 对局 · 准备阶段 · 按 <kbd>Enter</kbd> 跳过准备' : `购买阶段 · 按 ${bindingBadge('buy')} 打开军火库 · 按 <kbd>Enter</kbd> 立即开始`)
       : `回合结束 · 可自由移动、开火与拾取装备（不造成伤害） · <b class="roundend-sec">${Math.max(0, Math.ceil((G.roundEndDur || 6) - (G.roundEndT || 0)))}</b> 秒后进入下一回合`;
     if (hudCache.phaseHintHtml !== html) { hudCache.phaseHintHtml = html; UI.phaseHint.innerHTML = html; }
   }
   // action hint / world progress / spectate
   let action = '';
   if (G.state === 'playing' && player.alive) {
-    if (phase === 'planted' && player.nearBomb && !player.defusing) action = '<kbd>E</kbd> 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 5 秒）' : '（10 秒）');
-    else if ((phase === 'live' || phase === 'roundEnd') && player.nearPlant && !player.planting) action = '<kbd>E</kbd> 按住安放 C4' + (phase === 'roundEnd' ? '（回合已结束 · 仍可拿安放奖励）' : '');
-    else if (phase !== 'roundEnd' && phase !== 'buy' && player.nearBombDrop) action = '<kbd>E</kbd> 拾取 C4';
+    if (phase === 'planted' && player.nearBomb && !player.defusing) action = bindingBadge('interact') + ' 按住拆除炸弹' + (player.defuseKit ? '（拆弹钳 5 秒）' : '（10 秒）');
+    else if ((phase === 'live' || phase === 'roundEnd') && player.nearPlant && !player.planting) action = bindingBadge('interact') + ' 按住安放 C4' + (phase === 'roundEnd' ? '（回合已结束 · 仍可拿安放奖励）' : '');
+    else if (phase !== 'buy' && player.nearBombDrop) action = bindingBadge('interact') + ' 拾取 C4';
     else if (phase !== 'buy' && phase !== 'matchEnd' && player.nearPickup) {
       const n = player.nearPickups ? player.nearPickups.length : 1;
       const idx = n > 1 ? ` <em class="pick-idx">${player.nearPickupIdx + 1}/${n}</em>` : '';
-      action = `<kbd>E</kbd> 拾取${idx} ${pickupDisplayName(player.nearPickup)}` + (n > 1 ? ' · <kbd>X</kbd> 切换' : '');
+      action = `${bindingBadge('interact')} 拾取${idx} ${pickupDisplayName(player.nearPickup)}` + (n > 1 ? ' · ' + bindingBadge('cycle') + ' 切换' : '');
     }
   }
   setClass(UI.actionHint, 'actionHint', 'hidden', !action);
@@ -731,13 +911,11 @@ function updateHUD(force) {
     setStyle(UI.worldProgressFill, 'wpFill', 'width', (clamp(wpPct, 0, 1) * 100).toFixed(0) + '%');
   }
   // spectate bar
-  const showSpec = G.state === 'playing' && !player.alive && phase !== 'roundEnd';
   setClass(UI.spectateBar, 'spectateBar', 'hidden', !showSpec);
   if (showSpec) {
-    const mates = bots.filter(b => b.team === player.team && b.alive);
     let txt;
-    if (mates.length) {
-      const b = mates[((G.spectateIdx % mates.length) + mates.length) % mates.length];
+    if (watching) {
+      const b = watching;
       const hp = Math.max(0, Math.round(b.health));
       const wd = WEAPONS[b.weapon];
       let act = '架枪守点';
@@ -748,14 +926,13 @@ function updateHUD(force) {
       else if (b.target) act = '交火中';
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
-      txt = `<div class="spec-top">已阵亡 · 观战 <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · <kbd>空格</kbd> 切换队友 · <kbd>V</kbd> 切换视角 · 鼠标自由观察</div>` +
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩 · ' + b.team : '已阵亡 · 观战'} <b>${b.name}</b> <span class="spec-mode">${G.spectateFP ? '第一人称' : '第三人称'}</span> · ${bindingBadge('jump')} 切换观摩对象 · ${bindingBadge('spectate')} 切换视角 · 鼠标自由观察</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
         `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${wd ? wd.name : (b.weapon || '')} · ${b.ammoMag | 0}</span><span class="spec-state">${act}</span></div>`;
-    } else txt = '已阵亡 · 观战中 · 等待回合结束';
+    } else txt = G.cpuOnly ? 'AI 观摩 · 等待下一回合' : '已阵亡 · 观战中 · 等待回合结束';
     if (hudCache.specHtml !== txt) { hudCache.specHtml = txt; UI.spectateBar.innerHTML = txt; }
   }
-  // spectating in first person shows the teammate's own crosshair
-  setClass(UI.crosshair, 'crosshair', 'dead', !player.alive && !(showSpec && G.spectateFP));
+  updateCrosshair(def, watching);
   // overlays
   setStyle(UI.flashOverlay, 'flash', 'opacity', clamp(G.flashTimer / 1.35, 0, 1).toFixed(2));
   setStyle(UI.dmgVignette, 'dmg', 'opacity', clamp(G.dmgFlash * 0.9, 0, 1).toFixed(2));
@@ -793,7 +970,10 @@ function onRoundStartUI(first) {
   G.buyOpen = false; G.scoreOpen = false; G.paused = false; G.softUnlock = false;
   G.flashTimer = 0; G.dmgFlash = 0;
   const tcls = pTeamClass();
-  if (G.ot > 0) {
+  if (G.cpuOnly && G.justSwapped) {
+    G.justSwapped = false;
+    showBanner(`ROUND ${G.round} · SIDE SWAP`, '双方换边', teamObjective(), '', 3.2);
+  } else if (G.ot > 0) {
     if (G.justSwapped) {
       G.justSwapped = false;
       const isT = player.team === TT;
@@ -850,7 +1030,7 @@ function onRoundEndUI(winner, reason, reward, type) {
   showBanner(
     `ROUND ${G.round} · ${isCT ? 'COUNTER-TERRORISTS WIN' : 'TERRORISTS WIN'}`,
     isCT ? '反恐精英胜利' : '恐怖分子胜利',
-    `${reason} · ${winner === player.team ? '我方获胜' : '我方失利'} · 回合奖励 +$${reward}`,
+    G.cpuOnly ? reason : `${reason} · ${winner === player.team ? '我方获胜' : '我方失利'} · 回合奖励 +${reward}`,
     isCT ? 'ct' : 't',
     4.4
   );
@@ -870,14 +1050,15 @@ function onMatchEndUI() {
   UI.flashOverlay.style.opacity = '0';
   UI.dmgVignette.style.opacity = '0';
   const win = player.team === CT ? G.ctScore > G.tScore : G.tScore > G.ctScore;
-  UI.matchEnd.querySelector('.end-panel').classList.toggle('defeat', !win);
-  UI.endEyebrow.textContent = win ? 'MISSION COMPLETE' : 'MISSION FAILED';
-  UI.endTitle.textContent = win ? '行动成功' : '行动失败';
+  const observing = !!G.cpuOnly;
+  UI.matchEnd.querySelector('.end-panel').classList.toggle('defeat', !observing && !win);
+  UI.endEyebrow.textContent = observing ? 'AI EXHIBITION COMPLETE' : win ? 'MISSION COMPLETE' : 'MISSION FAILED';
+  UI.endTitle.textContent = observing ? '观摩结束' : win ? '行动成功' : '行动失败';
   const winLine = G.ctScore > G.tScore ? `反恐精英以 ${G.ctScore} : ${G.tScore} 赢得本场爆破行动` : `恐怖分子以 ${G.tScore} : ${G.ctScore} 赢下本场爆破行动`;
-  UI.endSub.textContent = `${win ? '你所在的' + TEAM_LABEL[player.team] + '获胜' : '你所在的' + TEAM_LABEL[player.team] + '落败'} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
+  UI.endSub.textContent = `${observing ? 'AI 对局' : '你所在的' + TEAM_LABEL[player.team] + (win ? '获胜' : '落败')} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
   UI.endCt.textContent = G.ctScore; UI.endT.textContent = G.tScore;
   const acc = G.stats.shots > 0 ? Math.round(G.stats.hits / G.stats.shots * 100) : 0;
-  const cells = [
+  const cells = observing ? [] : [
     ['击杀', G.stats.kills], ['助攻', G.stats.assists || 0], ['死亡', G.stats.deaths], ['爆头击杀', G.stats.headshots],
     ['命中率', acc + '%'], ['造成伤害', Math.round(G.stats.damage || 0)], ['最高连杀', G.bestStreak], ['拆除炸弹', G.stats.defuses],
     ['安放炸弹', G.stats.plants || 0], ['剩余资金', fmtMoney(player.money)]
@@ -885,12 +1066,13 @@ function onMatchEndUI() {
   UI.endStats.innerHTML = cells.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
   UI.matchEnd.classList.remove('hidden');
   G.softUnlock = true;
-  if (document.pointerLockElement) document.exitPointerLock();
+  releaseGamePointer();
   UI.app.classList.remove('ui-cursor');
 }
 
 /* ---------------- game state transitions (UI side) ---------------- */
-function startGameFromMenu(noLock = false) {
+function startGameFromMenu(noLock = false, options = {}) {
+  stopBindingCapture();
   blurActive();
   Sound.init(); Sound.resume();
   UI.menu.classList.add('hidden');
@@ -904,7 +1086,7 @@ function startGameFromMenu(noLock = false) {
   pointerLook.edgeX = pointerLook.edgeY = 0; pointerLook.relockAt = 0;
   UI.app.classList.toggle('fallback-lock', !!noLock);
   camera.fov = 75; camera.updateProjectionMatrix();
-  startMatch();
+  startMatch(options);
   if (!noLock) requestLock();
 }
 
@@ -914,18 +1096,19 @@ function pauseGame() {
   if (G.buyOpen) { closeBuyMenu(true); }
   G.paused = true;
   G.pausedAt = performance.now();
-  keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
-  input.fireHeld = false; input.firePressed = false;
+  clearHeldInput();
   hideScoreboard();
   syncSettingsUI();
   UI.pause.classList.remove('hidden');
   UI.app.classList.add('paused-mode', 'ui-cursor');
+  focusControl(UI.btnResume);
   G.softUnlock = true;
-  if (document.pointerLockElement) document.exitPointerLock();
+  releaseGamePointer();
 }
 
 function resumeGame() {
   if (!G.paused) return;
+  stopBindingCapture();
   blurActive();
   G.paused = false;
   G.softUnlock = false;
@@ -935,16 +1118,18 @@ function resumeGame() {
 }
 
 function restartFromPause() {
+  stopBindingCapture();
   blurActive();
   G.paused = false; G.softUnlock = false;
   UI.pause.classList.add('hidden');
   UI.app.classList.remove('paused-mode', 'ui-cursor');
   camera.fov = 75; camera.updateProjectionMatrix();
-  startMatch();
+  startMatch({ exhibition: !!G.cpuOnly });
   requestLock();
 }
 
 function quitToMenu() {
+  stopBindingCapture();
   blurActive();
   G.state = 'menu'; G.paused = false; G.buyOpen = false; G.softUnlock = false; G.fallbackLock = false;
   G.flashTimer = 0; G.dmgFlash = 0; G.shake = 0;
@@ -962,15 +1147,26 @@ function quitToMenu() {
   if (typeof hideTrajPreview === 'function') hideTrajPreview();
   if (bomb) bomb.mesh.visible = false;
   if (view.model) view.model.outer.visible = false;
-  keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
-  input.fireHeld = false; input.firePressed = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  clearHeldInput();
+  releaseGamePointer();
   camera.fov = 52; camera.updateProjectionMatrix();
   G.menuT = 0;
   drawMenuRadar();
+  focusControl(UI.btnStart);
 }
 
 /* ---------------- pointer lock ---------------- */
+function pointerInputActive() {
+  return G.state === 'playing' && !G.paused && !G.buyOpen && !G.softUnlock;
+}
+function releaseGamePointer() {
+  lockGeneration++;
+  clearTimeout(lockTimer);
+  if (document.pointerLockElement === renderer.domElement) {
+    pointerLook.expectedDrop = true;
+    document.exitPointerLock();
+  }
+}
 function tryRelock() {
   if (G.locked || G.softUnlock || G.paused || G.buyOpen || G.state !== 'playing') return;
   const now = performance.now();
@@ -985,19 +1181,19 @@ function tryRelock() {
 }
 
 function requestLock() {
-  if (G.fallbackLock) return;
+  if (!pointerInputActive() || G.fallbackLock) return;
+  const generation = ++lockGeneration;
+  clearTimeout(lockTimer);
+  const fallback = () => {
+    if (generation === lockGeneration && pointerInputActive() && !G.locked) enableFallbackLock();
+  };
   const cvs = renderer.domElement;
-  if (!cvs.requestPointerLock) { enableFallbackLock(); return; }
+  if (!cvs.requestPointerLock) { fallback(); return; }
   try {
     const p = cvs.requestPointerLock();
-    if (p && p.catch) p.catch(() => { enableFallbackLock(); });
-  } catch (e) { enableFallbackLock(); return; }
-  clearTimeout(lockTimer);
-  lockTimer = setTimeout(() => {
-    if (!G.locked && G.state === 'playing' && !G.paused && !G.buyOpen && !G.softUnlock) {
-      enableFallbackLock();
-    }
-  }, 650);
+    if (p && p.catch) p.catch(fallback);
+  } catch (e) { fallback(); return; }
+  lockTimer = setTimeout(fallback, 650);
 }
 function enableFallbackLock() {
   if (G.fallbackLock) return;
@@ -1014,9 +1210,20 @@ function isTypingTarget(e) {
 
 function bindEvents() {
   window.addEventListener('resize', onResize);
-  window.addEventListener('blur', () => {
-    keys.KeyW = keys.KeyA = keys.KeyS = keys.KeyD = keys.ShiftLeft = keys.ControlLeft = keys.Space = keys.KeyE = false;
-    input.fireHeld = false; input.firePressed = false;
+  const onFocusLost = () => {
+    stopBindingCapture('已取消本次修改。');
+    clearHeldInput();
+    hideScoreboard();
+    if (pointerInputActive()) pauseGame();
+  };
+  window.addEventListener('blur', onFocusLost);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) onFocusLost();
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (!G.locked && !e.relatedTarget) {
+      pointerLook.edgeX = pointerLook.edgeY = 0;
+    }
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -1024,16 +1231,20 @@ function bindEvents() {
     G.locked = locked;
     pointerLook.edgeX = pointerLook.edgeY = 0;
     if (locked) {
+      if (!pointerInputActive()) { releaseGamePointer(); return; }
+      pointerLook.expectedDrop = false;
       clearTimeout(lockTimer);
       G.fallbackLock = false;
       UI.app.classList.remove('fallback-lock');
       if (UI.toast && !UI.toast.classList.contains('hidden') && UI.toast.textContent.includes('鼠标锁定')) UI.toast.classList.add('hidden');
-    } else if (G.state === 'playing' && !G.paused && !G.buyOpen && !G.softUnlock && !G.fallbackLock) {
+    } else if (pointerLook.expectedDrop) {
+      pointerLook.expectedDrop = false;
+    } else if (pointerInputActive() && !G.fallbackLock) {
       pauseGame();
     }
   });
   document.addEventListener('pointerlockerror', () => {
-    if (G.state === 'playing' && !G.paused && !G.buyOpen) enableFallbackLock();
+    if (pointerInputActive() && !G.locked) enableFallbackLock();
   });
 
   document.addEventListener('mousemove', (e) => {
@@ -1050,7 +1261,7 @@ function bindEvents() {
     if (!player.alive) {
       // spectating third person: free-look orbit camera (first person shows the teammate's own view)
       if (!G.spectateFP) {
-        let sy = (G.specYaw === null || G.specYaw === undefined) ? ((G.spectateBot ? G.spectateBot.yaw : player.yaw)) : G.specYaw;
+        let sy = (G.specYaw === null || G.specYaw === undefined) ? (getSpectatedBot()?.yaw ?? player.yaw) : G.specYaw;
         sy -= dx * sens;
         if (sy > Math.PI) sy -= Math.PI * 2; else if (sy < -Math.PI) sy += Math.PI * 2;
         G.specYaw = sy;
@@ -1084,7 +1295,7 @@ function bindEvents() {
     if (!G.locked && !G.fallbackLock) return;
     if (!G.locked) tryRelock();
     if (!player || !player.alive) {
-      if (e.button === 0) { G.spectateIdx++; G.specYaw = null; }
+      if (e.button === 0) cycleSpectatedBot();
       return;
     }
     if (e.button === 0) {
@@ -1101,53 +1312,72 @@ function bindEvents() {
   document.addEventListener('contextmenu', (e) => { e.preventDefault(); });
   document.addEventListener('wheel', (e) => {
     if (G.state !== 'playing' || G.paused || G.buyOpen || !player || !player.alive) return;
-    if (!G.locked && !G.fallbackLock) return;
+    if ((!G.locked && !G.fallbackLock) || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();
     cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });
 
   document.addEventListener('keydown', (e) => {
-    const code = e.code;
-    if (code === 'Tab') e.preventDefault();
+    if (takeBindingKey(e)) return;
+    if (e.isComposing || e.altKey || e.metaKey) return;
+    const code = logicalGameCode(e.code);
+    if (!code) return;
     if (code === 'Escape') {
+      if (e.repeat) return;
       if (G.buyOpen) { closeBuyMenu(); return; }
       if (G.scoreOpen) { hideScoreboard(); return; }
       if (G.state === 'playing' && G.paused) {
         if (performance.now() - (G.pausedAt || 0) > 260) resumeGame();
         return;
       }
-      if (G.state === 'playing' && !G.paused && (G.locked || G.fallbackLock)) { pauseGame(); return; }
+      if (G.state === 'playing' && !G.paused) { pauseGame(); return; }
       return;
     }
     if (G.state === 'playing' && G.paused) return;
     if (code === 'Tab') {
-      if (G.state === 'playing' && !G.buyOpen) showScoreboard();
+      if (pointerInputActive()) {
+        e.preventDefault();
+        showScoreboard();
+      }
       return;
     }
     if (code === 'KeyB' && !e.repeat) {
-      if (G.state !== 'playing') return;
+      if (G.state !== 'playing' || G.cpuOnly) return;
       if (G.buyOpen) { closeBuyMenu(); return; }
       if (G.phase === 'buy') { openBuyMenu(); return; }
       if (!G.paused) showToast('购买阶段已结束', 1.5);
       return;
     }
     if (G.buyOpen) {
-      if (code === 'Enter') { e.preventDefault(); closeBuyMenu(); }
+      if (code === 'Enter') {
+        const button = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (button && UI.buyMenu.contains(button)) {
+          e.preventDefault();
+          if (!e.repeat && !button.disabled) {
+            if (e.shiftKey && button.matches('.buy-card')) {
+              button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+            } else button.click();
+          }
+        } else if (!e.repeat && !isTypingTarget(e)) {
+          e.preventDefault();
+          closeBuyMenu();
+        }
+      }
       return;
     }
     if (G.state !== 'playing' || G.paused) return;
     if (!G.locked && G.fallbackLock) tryRelock();
     if (code === 'Enter' && G.phase === 'buy' && !e.repeat) { e.preventDefault(); beginLivePhase(); return; }
     if (isTypingTarget(e)) return;
-    keys[code] = true;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) e.preventDefault();
+    holdGamePhysical(e.code, code);
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (!player.alive) {
-      if (code === 'Space') { G.spectateIdx++; G.specYaw = null; }
+      if (code === 'Space') cycleSpectatedBot();
       else if (code === 'KeyV') { G.spectateFP = !G.spectateFP; }
       return;
     }
-    if (code === 'KeyE') { if (player.nearBombDrop) tryPickupBomb(); else tryPickupNearby(); }
+    if (code === 'KeyE') interactPressed();
     else if (code === 'KeyR') { if (G.phase === 'live' || G.phase === 'planted' || G.phase === 'roundEnd') startReload(); }
     else if (code === 'Space') input.jumpQueued = true;
     else if (code === 'Digit1') switchSlot('primary');
@@ -1161,10 +1391,35 @@ function bindEvents() {
     else if (code === 'KeyX') cyclePickupTarget();
   });
   document.addEventListener('keyup', (e) => {
-    keys[e.code] = false;
+    releaseGamePhysical(e.code);
     if (e.code === 'Tab') hideScoreboard();
   });
 
+  UI.bindingGrid.addEventListener('click', e => {
+    const button = e.target.closest('[data-rebind]');
+    if (!button || !G.paused) return;
+    const id = button.dataset.rebind;
+    if (captureBindingId === id) { stopBindingCapture('已取消本次修改。'); return; }
+    captureBindingId = id;
+    clearHeldInput();
+    bindingStatus('设置「' + keyActionsById.get(id).label + '」：按下新键，Esc 取消。');
+    syncBindingUI();
+  });
+  UI.bindingReset.addEventListener('click', () => {
+    stopBindingCapture();
+    clearHeldInput();
+    bindingStatus(resetGameBindings() ? '所有键位已恢复默认。' : '本次已恢复默认，浏览器禁用了保存。');
+    syncBindingUI();
+    if (G.state === 'playing') updateHUD(true);
+  });
+  UI.buyFilters.addEventListener('click', e => {
+    const button = e.target.closest('[data-buy-filter]');
+    if (button) setBuyFilter(button.dataset.buyFilter);
+  });
+  UI.pauseTabs.addEventListener('click', e => {
+    const button = e.target.closest('[data-pause-tab]');
+    if (button) setPauseTab(button.dataset.pauseTab);
+  });
   // Shared controls work both before a match and while paused.
   for (const el of [UI.videoMenu, UI.videoPause]) {
     if (!el) continue;
@@ -1177,6 +1432,11 @@ function bindEvents() {
   }
   // menu controls
   UI.btnStart.addEventListener('click', () => startGameFromMenu());
+  UI.btnWatch.addEventListener('click', () => startGameFromMenu(false, { exhibition: true }));
+  UI.startSideGroup.addEventListener('click', e => {
+    const button = e.target.closest('[data-start-side]');
+    if (button) setStartingSidePreference(button.dataset.startSide);
+  });
   UI.diffGroup.querySelectorAll('button').forEach(btn => {
     btn.addEventListener('click', () => {
       G.difficulty = btn.dataset.diff;
@@ -1211,7 +1471,13 @@ function bindEvents() {
     Sound.setVolume(v);
     saveSettings();
   });
-  // crosshair & interface settings (saved to localStorage)
+  // Crosshair and interface settings (saved to localStorage).
+  if (UI.chMode) UI.chMode.addEventListener('click', e => {
+    const b = e.target.closest('button[data-cross-mode]');
+    if (!b) return;
+    G.cross.mode = b.dataset.crossMode;
+    applySettingsUI();
+  });
   if (UI.chSwatches) UI.chSwatches.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.swatch');
     if (!b) return;
@@ -1240,7 +1506,7 @@ function bindEvents() {
     UI.matchEnd.classList.add('hidden');
     G.state = 'playing'; G.softUnlock = false;
     camera.fov = 75; camera.updateProjectionMatrix();
-    startMatch();
+    startMatch({ exhibition: !!G.cpuOnly });
     requestLock();
   });
   UI.btnMenu.addEventListener('click', () => quitToMenu());

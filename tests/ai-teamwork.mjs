@@ -1,0 +1,159 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const source = ['core','map-layout','map','bots'].map(n=>fs.readFileSync(new URL('../src/js/'+n+'.js',import.meta.url),'utf8')).join('\n');
+const context = vm.createContext({console});
+vm.runInContext(`
+class TestVector {
+  constructor(x=0,y=0,z=0){this.set(x,y,z);}
+  set(x,y,z){Object.assign(this,{x,y,z});return this;}
+  copy(v){return this.set(v.x,v.y,v.z);}
+  clone(){return new TestVector(this.x,this.y,this.z);}
+  addScaledVector(v,s){return this.set(this.x+v.x*s,this.y+v.y*s,this.z+v.z*s);}
+  distanceTo(v){return Math.hypot(this.x-v.x,this.y-v.y,this.z-v.z);}
+}
+const THREE={Vector3:TestVector};
+let seed=20261219;
+Math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+const localStorage = { v:null,setItem(k,v){this.v=v;},getItem(){return this.v;} };
+const Sound = {gun(){},_noise(){}};
+const spatialPan=()=>0;let tracer;const spawnTracer=(from,to)=>{tracer={from:from.clone(),to:to.clone()};};
+let shot = null;
+function applyDamage(target,raw,zone){shot={raw,zone};}
+`+source+`
+buildGrid();
+const checks=[];
+const check=(ok,desc)=>{if(!ok)throw Error(desc);checks.push(desc);};
+const names=Object.keys(DIFFICULTY);
+check(names.join(',')==='easy,trained,normal,hard,elite','five stable difficulty keys');
+check(names.every((key,i)=>{
+  if(i===0)return true;
+  const p=DIFFICULTY[names[i-1]],t=DIFFICULTY[key];
+  return t.aim>p.aim&&t.reaction<p.reaction&&t.dmg>=p.dmg&&t.thinkMin<p.thinkMin&&t.skill>p.skill;
+}),'tiers strictly progress in aim, reaction, sensory cadence and grenade judgement');
+for(const key of names) {
+  G.difficulty=key; saveSettings(); G.difficulty='normal'; loadSettings();
+  check(G.difficulty===key,'persistent '+key);
+}
+G.cross.mode='static';saveSettings();G.cross.mode='dynamic';loadSettings();
+check(G.cross.mode==='static','crosshair mode persists without breaking saved difficulty');
+const bot=(side,i,tile)=>({id:side+i,team:side,index:i,teamSlot:i,alive:true,pos:tileCenter(...tile),lastPos:new TestVector(),
+  buyStyle:['entry','utility','rifle','scope','rifle'][i],buyStance:'full',weapon:side===CT?'m4a4':'ak47',
+  nades:{flash:i===1?1:0,smoke:i===1?1:0,he:0,molotov:0},money:3500,armor:100,defuseKit:side===CT&&i===1,
+  moveSpeed:4.2, health:100, yaw:0, speedNow:0, crouchK:0, aimTime:.85, nadeCooldown:3,
+  lastSeenT:-10,lastSeenPos:new TestVector(),mesh:{flash:null}});
+const createSide=(side,n=5)=>Array.from({length:n},(_,i)=>bot(side,i,SPAWN_TILES[side][i]));
+for(const side of [CT,TT]) for(const [i,money] of [0,800,1450,2400,3700,6500].entries()){
+  const b=createSide(side)[i%5];b.money=money;
+  const buy=pickBotPurchase(b,i<=1?1:4,false,false);
+  check(buy.cash>=0&&buy.spent+buy.cash===money&&Object.entries(buy.nades).every(([k,n])=>n<=NADE_CAPS[k]),
+    side+' purchase balanced and capped at '+money);
+}
+const carried=createSide(CT)[1]; carried.money=800; carried.weapon='awp';carried.nades.flash=1;
+const held=pickBotPurchase(carried,4,true,true);
+check(held.id==='awp'&&held.armor===100&&held.kit&&held.nades.flash>=1,'survivors retain rifle/armor/kit/utility without paying again');
+
+G.phase='live';G.round=5;G.time=12;
+player={...bot(CT,0,SPAWN_TILES.CT[0]), isPlayer:true};
+let planCount=0;
+for(const site of ['A','B']) for(const kind of ['rush','split','default']) for (const humanCarries of [false,true]) {
+  const side=createSide(TT,humanCarries?4:5);bots=side;G.tSite=site;
+  bomb={state:'carried',carrier:humanCarries?{...side[0],id:null,isPlayer:true}:side.at(-1)};
+  const orders=assignAttackOrders(side,site,kind);
+  const roles=orders.roles.map(r=>r.role), lanes=new Set(orders.roles.map(r=>r.lane));
+  check(roles.includes('entry')&&roles.includes('support')&&roles.includes('carrier')===!humanCarries&&orders.roles.length===side.length,
+    site+' '+kind+' intentional roles, human carrier='+humanCarries);
+  check(kind==='rush'?lanes.size===1:lanes.size>=2,'distinct lanes for '+site+' '+kind+' '+humanCarries);
+  check(new Set(orders.roles.map(r=>r.target.join())).size===side.length,'separate objectives for '+site+' '+kind+' '+humanCarries);
+  check(orders.roles.every(r=>!r.fallback&&r.startIn>=0&&r.startIn<=9)&&side.every(b=>b.path.length>0),
+    'reachable authored paths and bounded pace '+site+' '+kind+' '+humanCarries);
+  if(kind==='default'){
+    const lurk=side.find(b=>b.tacticalRole==='lurk'), earlier=G.time;
+    check(lurk && lurk.routeSite!==site && lurk.lurkReleaseT-G.time>=50 &&
+      lurk.goalTile.join()===T_ROUTES[lurk.routeSite][0].at(-4).join(),
+      'default holds opposite map control before commitment '+site+' '+humanCarries);
+    releaseAttackLurk(lurk);
+    check(lurk.tacticalRole==='lurk','lurk does not quietly join early');
+    G.time=lurk.lurkReleaseT+1;releaseAttackLurk(lurk);
+    check(lurk.tacticalRole==='flank' && lurk.routeSite===site && lurk.path.length>0,'lurk rejoins safely if the plant stalls');
+    G.time=earlier;
+  }
+  if(!humanCarries) check(bomb.carrier.goalTile.join()===PLANT_TILES[site].join(),'carrier queues the actual plant tile');
+  planCount++;
+}
+for (const n of [4,5]) {
+  const ct=createSide(CT,n);bots=ct;
+  const plan=assignDefenseOrders(ct);
+  check(plan.roles.length===n&&plan.roles.filter(r=>r.role==='anchor').length===2&&new Set(plan.roles.map(r=>r.target.join())).size===n,
+    'CT holds both sites distinctly with '+n+' seats');
+}
+for(const site of ["A","B"]) CT_HOLDS[site].slice(0,3).forEach((tile,i)=>{
+ const a=tileCenter(...tile), t=tileCenter(...SITE_THREATS[site].fromT[i]);
+ check(losClear(a.x,a.z,t.x,t.z,true),site+' crossfire slot '+i+' can see its assigned lane');
+});
+const beforeSetupRandom=Math.random;
+Math.random=()=>0.05;
+const defense=createSide(CT,5);bots=defense;
+const setupWithReserve=assignDefenseOrders(defense);
+const reserve=defense.find(b=>b.homeSite==='MID');
+check(setupWithReserve.roles.filter(r=>r.site==='A').length===2 && setupWithReserve.roles.filter(r=>r.site==='B').length===2 && reserve?.tacticalRole==='reserve' && reserve.path.length>0,'5v5 balanced defense has two site pairs and one reachable swing reserve');
+G.phase='live'; G.time=200;G.ctRotateSite='';G.ctRotateT=0;G.nextCTPlanCheck=0;
+const aContact=tileCenter(...PLANT_TILES.A);
+G.ctTacticalContacts={first:{x:aContact.x,z:aContact.z,seenAt:G.time}};
+updateCTRotation();
+check(reserve.rotSite==='A'&&defense.filter(b=>b.rotating).length===1,'one confirmed attacker can call only the reserve');
+G.time+=2;G.ctTacticalContacts={first:{x:aContact.x,z:aContact.z,seenAt:G.time},second:{x:aContact.x+2,z:aContact.z,seenAt:G.time}};
+updateCTRotation();
+check(defense.filter(b=>b.rotating).length===2&&defense.filter(b=>b.tacticalRole==='anchor').every(b=>!b.rotating),'two confirmed contacts add nearest mobile support while anchors retain both sites');
+G.time+=1;G.ctTacticalContacts={identified:{x:aContact.x,z:aContact.z,seenAt:G.time,carries:true}};
+updateCTRotation();
+check(defense.some(b=>b.homeSite==='B'&&b.tacticalRole==='anchor'&&b.rotSite==='A'),
+      'only verified fresh bomb sighting releases the opposite anchor');
+Math.random=beforeSetupRandom;
+const normal=DIFFICULTY.normal;
+const shooter=createSide(CT)[0], opponent=createSide(TT)[0];
+shooter.pos.set(0,0,0);opponent.speedNow=3.8;
+check(botAccuracy(shooter,opponent,normal,18)===botAccuracy({...shooter,team:'T'},{...opponent,team:'CT',isPlayer:true},normal,18),
+      'accuracy same for mirrored teams and identical human/bot movement');
+check(botAccuracy({...shooter,weapon:'usp'},opponent,normal,25)>botAccuracy({...shooter,weapon:'glock'},opponent,normal,25) &&
+      botAccuracy({...shooter,weapon:'usp'},opponent,normal,4)===botAccuracy({...shooter,weapon:'glock'},opponent,normal,4),
+      'weapon cone affects ranged accuracy but not the point-blank probability floor');
+const oldLos=losClear; losClear=()=>true;
+player={...opponent,id:'player',alive:true,isPlayer:true,pos:new TestVector(0,0,-9.8)};
+const near={...opponent,alive:true,isPlayer:false,pos:new TestVector(0,0,-9)};
+bots=[shooter,near];G.phase='live';G.difficulty='normal';G.ctTacticalContacts=Object.create(null);
+botThink(shooter,false);
+check(shooter.target===near,'closer visible bot beats farther human');
+check(Object.keys(G.ctTacticalContacts).length===2,'CT sighting records distinct visible contacts, not radar duplication');
+const oldRandom=Math.random; Math.random=()=>0.05;
+function shoot(team,distance=9) {
+ shot=null; G.round=6;G.time=100;G.difficulty='normal';G.phase='live';
+ const b={...shooter,team,target:null,weapon:'p250',ammoMag:10,ammoReserve:20,knownWeaponId:'p250',nextFire:0,burstPause:0,aimTime:.9,yaw:0,pos:new TestVector(),spottedUntil:0};
+ const t={...opponent,team:team===CT?TT:CT,pos:new TestVector(0,0,-distance),speedNow:0,alive:true};
+ b.target=t;player.alive=false;bots=[b,t];camera={position:new TestVector()};
+ botFire(b,WEAPONS.p250,.02);
+ return shot && {...shot};
+}
+const oldSolids=staticWorld.solids;staticWorld.solids=[];const ct=shoot(CT), t=shoot(TT);
+check(ct && t && ct.raw===t.raw && ct.zone===t.zone,'same weapon and roll deal same damage for CT and T');
+check(shoot(CT,44)?.raw<ct.raw,'ranged virtual impact respects the gun damage falloff');
+staticWorld.solids=[{minX:-5,maxX:5,minY:0,maxY:3,minZ:-4.2,maxZ:-4,pen:0}];
+check(!shoot(CT)&&Math.abs(tracer.to.z+4)<1e-6,'scripted hit stops at matching visible world cover');
+Math.random=()=>.95;
+check(!shoot(TT)&&Math.abs(tracer.to.z+4)<1e-6,'scripted miss stops at matching visible world cover');
+staticWorld.solids=[{minX:-5,maxX:5,minY:0,maxY:3,minZ:-.65,maxZ:-.5,pen:0}];
+check(!shoot(TT)&&Math.abs(tracer.from.z)<1e-6&&Math.abs(tracer.to.z+.5)<1e-6,'unsafe visible muzzle cannot start across a near wall');
+staticWorld.solids=oldSolids;
+Math.random=oldRandom;
+botThrowSetup=()=>{throw Error('invalid utility aimed at world origin')};
+const grenadeGuy=createSide(TT)[0]; grenadeGuy.pos.set(0,0,0);grenadeGuy.nades={he:1,molotov:1,flash:0,smoke:0};grenadeGuy.nadeCooldown=0;
+bomb={state:'carried'};bots=[grenadeGuy];
+check(!botConsiderGrenade(grenadeGuy,{alive:true,pos:new TestVector(0,0,-61)}),'out-of-range throw cannot target the world origin');
+losClear=oldLos;
+circleBlocked=()=>false;
+const a=createSide(CT)[0], b=createSide(CT)[1];
+a.pos.set(0,0,0);b.pos.set(0,0,0);a.state='defuse';bots=[a,b];
+separateEntities();
+check(a.pos.x===0&&a.pos.z===0&&Math.hypot(b.pos.x,b.pos.z)>0.65,'exact overlap resolves without displacing the active defuser');
+console.log(JSON.stringify({passed:checks.length,planCombinations:planCount,tiers:names,checks},null,2));
+`,context,{filename:'dust-teamwork-vm.js'});

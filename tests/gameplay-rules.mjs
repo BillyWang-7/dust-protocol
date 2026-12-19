@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const code = fs.readFileSync(new URL('../src/js/bots.js', import.meta.url), 'utf8');
+const code = ['match','objective','combat','bots'].map(n => fs.readFileSync(new URL('../src/js/'+n+'.js', import.meta.url), 'utf8')).join('\n');
 class Vector {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
   set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
@@ -134,3 +134,72 @@ assert.notStrictEqual(shooter.target.pos, web.bomb.pos);
 web.player.pos.x += 1;
 assert.equal(shooter.target.pos.x, 0);
 console.log('Gameplay regressions: 10s / 5s, fuse order, released and transferred intent, wall/team checks, post-round fuse, sound occlusion, non-tracking smoke snapshots.');
+
+web = setup();
+const shooter2 = entity('CT', 0, 0);
+const enemy = entity('T', 0, -10);
+web.player.pos.set(0, 0, -9.6);
+assert.equal(web.botLineBlockedByAlly(shooter2, enemy), true, 'human teammate near target still blocks shot');
+web.player.pos.set(0, 0, -10.6);
+assert.equal(web.botLineBlockedByAlly(shooter2, enemy), false, 'teammate behind target does not block shot');
+web.player.pos.set(0.8, 0, -4);
+assert.equal(web.botLineBlockedByAlly(shooter2, enemy), false, 'teammate outside shot corridor does not block');
+
+web = setup();
+const toTile = (x, z) => ({ c: Math.round(x / 2), r: Math.round(z / 2) });
+const atTile = (c, r) => new Vector(c * 2, 0, r * 2);
+Object.assign(web, { TILE: 2, tileCenter: atTile, worldToTile: toTile,
+  isBlocked: (c,r) => c === 0 && r === 0,
+  planPath: ([[a,b],[c,r]]) => a === c && b === r ? [] : [{ c, r, x:c*2, z:r*2 }],
+});
+web.bomb.pos.set(1.8, 0, 0);
+web.player.pos.set(-20, 0, 0);
+const waiting = entity('CT', 18, 0);
+const kit = entity('CT', 16, 0, true);
+kit.isBot = waiting.isBot = true;
+web.bots.push(waiting, kit);
+web.reassignDefuser();
+assert.equal(kit.retakeDefuser, true);
+assert.equal(waiting.retakeDefuser, false);
+assert.ok(kit.path.length > 0);
+assert.ok(Math.hypot(kit.path.at(-1).x - web.bomb.pos.x, kit.path.at(-1).z - web.bomb.pos.z) < 2.35);
+kit.pos.set(2.5, 0, 0);
+kit.defusing = true;
+web.bomb.botDefuser = kit;
+web.bomb.activeDefuser = kit;
+waiting.pos.set(1.8, 0, 0);
+web.reassignDefuser();
+assert.equal(kit.retakeDefuser, true, 'other CT cannot steal an active defuse');
+assert.equal(waiting.retakeDefuser, false);
+kit.alive = false;
+web.reassignDefuser();
+assert.equal(waiting.retakeDefuser, true, 'dead defuser has a replacement');
+
+web = setup();
+const drops = [];
+Object.assign(web, {
+  pickups: [], NADE_CAPS:{ he:1, flash:2 }, staticWorld:{ grid:[[1]] },
+  tileCenter: atTile, worldToTile: () => ({c:0,r:0}), circleBlocked: () => false,
+  planPath: () => [], rand: (a,b) => (a+b)/2,
+  WEAPONS: {
+    usp: { id:'usp', kind:'gun', mag:12, reserve:24, price:200 },
+    ak47: { id:'ak47', kind:'gun', mag:30, reserve:90, price:2700, reload:2 },
+  },
+  spawnPickup: (...args) => drops.push(args),
+  removePickupFromWorld: p => web.pickups.splice(web.pickups.indexOf(p), 1),
+});
+vm.runInContext('replaceBotGun = () => {}; updateBotVisual = () => {};', web);
+const looter = entity('CT', 0, 0);
+looter.ammoMag = 0; looter.ammoReserve = 0;
+const item = { kind:'weapon', weaponId: 'ak47', ammo: { mag: 0, reserve: 3 }, readyAt: 99, x: 0.4,z:0 };
+web.pickups.push(item);
+web.updateBotRoundEnd(looter, 0.016);
+assert.equal(looter.weapon, 'ak47', 'takes nearby same tile loot even when A* returns []');
+assert.equal(looter.ammoMag, 0);
+assert.equal(looter.ammoReserve, 3);
+assert.equal(drops[0][3].ammo.mag, 0);
+assert.equal(drops[0][3].ammo.reserve, 0);
+looter.ammoReserve = 0;
+web.botStartReload(looter, web.WEAPONS.ak47);
+assert.ok(!looter.reloading, 'dry bot cannot reload nonexistent ammo');
+console.log('Additional gameplay regressions: human blocks the line of fire; CT routes to interaction range and keeps active ownership; same-tile pickup preserves ammo; empty reserve cannot reload.');

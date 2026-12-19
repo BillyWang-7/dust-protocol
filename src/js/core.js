@@ -89,7 +89,7 @@ function penLayers(pen) {
 /* ---------------- persistent settings ---------------- */
 const SETTINGS_KEY = 'dust_protocol_settings_v1';
 const CROSS_COLORS = ['#d5ffe1', '#7fe7ff', '#ff6fd8', '#ffe066', '#ffffff'];
-const CROSS_DEFAULT = { color: '#d5ffe1', gap: 5, len: 7, dot: true, hideScoped: true };
+const CROSS_DEFAULT = { mode: 'dynamic', color: '#d5ffe1', gap: 5, len: 7, dot: true, hideScoped: true };
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -97,10 +97,11 @@ function loadSettings() {
     const s = JSON.parse(raw);
     if (typeof s.sensitivity === 'number' && isFinite(s.sensitivity)) G.sensitivity = clamp(s.sensitivity, 0.4, 2.6);
     if (typeof s.volume === 'number' && isFinite(s.volume)) G.volume = clamp(s.volume, 0, 1);
-    if (s.difficulty && typeof DIFFICULTY !== 'undefined' && DIFFICULTY[s.difficulty]) G.difficulty = s.difficulty;
+    if (s.difficulty && typeof DIFFICULTY !== 'undefined' && Object.hasOwn(DIFFICULTY, s.difficulty)) G.difficulty = s.difficulty;
     if (typeof s.traj === 'boolean') G.traj = s.traj;
     if (s.cross && typeof s.cross === 'object') {
       const c = s.cross;
+      if (['dynamic', 'static', 'dot'].includes(c.mode)) G.cross.mode = c.mode;
       if (typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color)) G.cross.color = c.color;
       if (typeof c.gap === 'number' && isFinite(c.gap)) G.cross.gap = clamp(Math.round(c.gap), 2, 14);
       if (typeof c.len === 'number' && isFinite(c.len)) G.cross.len = clamp(Math.round(c.len), 3, 12);
@@ -366,10 +367,13 @@ const NADES = {
   smoke: { id: 'smoke', name: '烟雾弹', short: '烟雾', key: '6', slot: 'smoke', kind: 'grenade', speed: 1.04, desc: '投掷物 · 左键投掷 · 遮蔽视线' }
 };
 
+// Symmetric profiles: a tier changes the same abilities for every simulated bot, never team privileges.
 const DIFFICULTY = {
-  easy: { key: 'easy', label: '新兵', aim: 0.28, reaction: 0.78, dmg: 0.62, burstMin: 2, burstMax: 3, pauseMin: 0.62, pauseMax: 1.08, ctAim: 0.38, ctReact: 0.6 },
-  normal: { key: 'normal', label: '老兵', aim: 0.42, reaction: 0.55, dmg: 0.80, burstMin: 3, burstMax: 4, pauseMin: 0.46, pauseMax: 0.86, ctAim: 0.455, ctReact: 0.45 },
-  hard: { key: 'hard', label: '王牌', aim: 0.54, reaction: 0.35, dmg: 0.96, burstMin: 3, burstMax: 5, pauseMin: 0.34, pauseMax: 0.68, ctAim: 0.53, ctReact: 0.34 }
+  easy:    { key:'easy',    label:'新兵', aim:0.28, reaction:0.78, dmg:0.64, skill:0.50, thinkMin:0.126, thinkJitter:0.054, burstMin:2, burstMax:3, pauseMin:0.66, pauseMax:1.08 },
+  trained: { key:'trained', label:'熟练', aim:0.35, reaction:0.65, dmg:0.72, skill:0.65, thinkMin:0.109, thinkJitter:0.054, burstMin:2, burstMax:4, pauseMin:0.55, pauseMax:0.94 },
+  normal:  { key:'normal',  label:'老兵', aim:0.43, reaction:0.50, dmg:0.82, skill:0.80, thinkMin:0.091, thinkJitter:0.050, burstMin:3, burstMax:4, pauseMin:0.45, pauseMax:0.83 },
+  hard:    { key:'hard',    label:'王牌', aim:0.54, reaction:0.35, dmg:0.94, skill:0.93, thinkMin:0.082, thinkJitter:0.040, burstMin:3, burstMax:5, pauseMin:0.33, pauseMax:0.67 },
+  elite:   { key:'elite',   label:'精英', aim:0.62, reaction:0.26, dmg:1.00, skill:1.00, thinkMin:0.073, thinkJitter:0.034, burstMin:3, burstMax:5, pauseMin:0.25, pauseMax:0.54 }
 };
 
 const BOT_NAMES = {
@@ -467,7 +471,7 @@ const G = {
   ctRotateT: 0,
   half: 1, roundInHalf: 0, justSwapped: false,
   ot: 0, otScore: { CT: 0, T: 0 }, otHalf: 1, otRoundInHalf: 0,
-  cross: { color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
+  cross: { mode: CROSS_DEFAULT.mode, color: CROSS_DEFAULT.color, gap: CROSS_DEFAULT.gap, len: CROSS_DEFAULT.len, dot: CROSS_DEFAULT.dot, hideScoped: CROSS_DEFAULT.hideScoped },
   traj: true,
   stats: { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 },
   bestStreak: 0,

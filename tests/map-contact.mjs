@@ -1,0 +1,88 @@
+
+import vm from 'node:vm';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const js=['map-layout','map'].map(n=>fs.readFileSync('src/js/'+n+'.js','utf8')).join('\n');
+class V {
+  constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z});}
+  clone(){return new V(this.x,this.y,this.z);}
+  addScaledVector(v,k){this.x+=k*v.x;this.y+=k*v.y;this.z+=k*v.z;return this;}
+  normalize(){const n=Math.hypot(this.x,this.y,this.z)||1;this.x/=n;this.y/=n;this.z/=n;return this;}
+}
+const ctx=vm.createContext({THREE:{Vector3:V}});
+vm.runInContext(`
+const GW=56,GH=56,HALF_W=28,HALF_H=28,TILE=2,WALL_H=5.4;
+const staticWorld={solids:[]},worldGroup={},MAT={},smokes=[];
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const tileEdgeX=c=>(c-HALF_W)*TILE, tileEdgeZ=r=>(r-HALF_H)*TILE;
+const tileCenter=(c,r)=>({x:tileEdgeX(c)+1,z:tileEdgeZ(r)+1});
+const hash2=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453123;return x-Math.floor(x);};
+const rendered=[];
+function addBox(parent,mat,...dims){rendered.push(dims);return {};}
+`+js+`
+globalThis.a={rendered,staticWorld,addWorldBoxShape,addWorldRoundShape,addWorldFrustumShape,buildBlockerGrid,addWallChunk,addCratePair,addCrateSingle,
+rayWorld,physicalBlockedAt,CRATE_PAIRS,CRATE_SINGLES,tileCenter};
+`,ctx);
+const a=ctx.a,solids=a.staticWorld.solids,t=(x,y,z)=>new V(x,y,z);
+const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6, `expected ${expected}, got ${actual}`);
+for(const p of a.CRATE_PAIRS){
+  a.rendered.length=0;solids.length=0;a.addCratePair(p,solids);
+  assert.equal(solids.length,a.rendered.length);
+  for(let i=0;i<solids.length;i++) {
+    const b=solids[i], [w,h,d,x,y,z,,ry]=a.rendered[i];
+    close(b.hw,w/2);close(b.hh,h/2);close(b.hd,d/2);close(b.x,x);close(b.y,y);close(b.z,z);close(b.yaw,ry||0);
+  }
+  if(p.type.startsWith('stack')){
+    const [s]=solids, edge=p.dir==='h'?t(s.minX+.07,2.15,s.minZ-1):t(s.minX-1,2.15,s.minZ+.07);
+    const front=p.dir==='h'?t(0,0,1):t(1,0,0);
+    assert.equal(a.rayWorld(edge,front,5),null,'air beside narrow stacked crate');
+    const center=t(s.x,2.2,s.minZ-1);
+    assert.ok(a.rayWorld(center,t(0,0,1),6),'visible stack top still stops shots');
+    assert.equal(a.physicalBlockedAt(s.minX+.06,s.minZ+.06,.04,2.2),false);
+  }
+}
+for(const [i,[c,r]] of a.CRATE_SINGLES.entries()){
+  a.rendered.length=0;solids.length=0;a.addCrateSingle(c,r,i,solids);
+  assert.equal(solids.length,a.rendered.length);
+  assert.ok(solids.every((b,j)=>Math.abs(b.y-a.rendered[j][4])<1e-6));
+}
+solids.length=0;
+a.addWorldBoxShape(solids,2,2,2,0,1,0);
+assert.equal(a.rayWorld(t(1.085,3,1.085),t(0,-1,0),1.2,.1),null,'not a squared-off invisible corner');
+const top=a.rayWorld(t(.5,3,.1),t(0,-1,0),1.2,.1);close(top.t,.9);close(top.normal.y,1);
+const diagonal=t(-1,0,-1).normalize();
+const corner=a.rayWorld(t(2,1,2),diagonal,2,.1);
+close(corner.t,Math.SQRT2-.1);close(corner.normal.x,Math.SQRT1_2);close(corner.normal.z,Math.SQRT1_2);
+assert.equal(a.rayWorld(t(1.1,1,0),t(1,0,0),.2,.1),null,'separating contact does not bounce');
+const wall=a.rayWorld(t(2,1,.3),t(-1,0,0),1.8,.1);close(wall.t,.9);close(wall.normal.x,1);
+assert.equal(a.physicalBlockedAt(1.085,1.085,.1,1),false);
+assert.equal(a.physicalBlockedAt(1.05,1.05,.1,1),true);
+solids.length=0;
+a.addWorldBoxShape(solids,2,2,.3,0,1,0,Math.PI/4);
+assert.equal(a.rayWorld(t(-1.4,1,-.7),t(1,0,0),.8),null);
+const rotated=a.rayWorld(t(-1.2,1,-.7),t(1,0,0),2);
+assert.ok(rotated);close(rotated.normal.x,-Math.SQRT1_2);close(rotated.normal.z,-Math.SQRT1_2);
+const ground=a.rayWorld(t(10,1,0),t(0,-1,0),1,.08);close(ground.t,.92);
+const groundZero = a.rayWorld(t(10,.08,0),t(0,-1,0),.01,.08);assert.ok(groundZero&&groundZero.isGround);
+solids.length=0;
+a.addWorldRoundShape(solids,.25,0,1,0,0);
+assert.equal(a.rayWorld(t(.4,.5,.7),t(0,0,-1),1.4,.1),null);
+const round=a.rayWorld(t(.0,2,.0),t(0,-1,0),1.5,.1);close(round.t,.9);close(round.normal.y,1);
+
+solids.length=0;
+a.addWorldFrustumShape(solids,.25,.75,1,8,0,.5,0,'stone');
+a.staticWorld.hitGrid=a.buildBlockerGrid(solids);
+assert.equal(a.rayWorld(t(.6,.85,1),t(0,0,-1),2),null,'open air beside narrowed fountain tier');
+const slope=a.rayWorld(t(0,.4,1),t(0,0,-1),2);
+assert.ok(slope?.normal.y > .3 && slope.normal.z > .7,'fountain tier follows sloping rendered side');
+const topRound=a.rayWorld(t(0,2,0),t(0,-1,0),2);close(topRound.point.y,1);
+
+solids.length=0;
+const batch={addBox(){}};
+a.addWallChunk(1,3,2,6.95,{},solids,{wall:batch,base:batch,cap:batch});
+a.staticWorld.hitGrid=a.buildBlockerGrid(solids);
+const wp=a.tileCenter(2,2), cap=a.rayWorld(t(wp.x,8,wp.z),t(0,-1,0),3);
+assert.ok(cap?.point.y>=7.10-1e-6);
+assert.ok(a.physicalBlockedAt(wp.x,wp.z,.06,cap.point.y-.02));
+assert.ok(!a.physicalBlockedAt(wp.x,wp.z,.06,cap.point.y+.09));
+console.log('Visible crate parts, rounded throwable contacts, rotated cover normals, ground sweep, and round props passed.');

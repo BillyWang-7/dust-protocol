@@ -3,6 +3,7 @@
    ============================================================ */
 const VM = {};
 let VM_MODELS = {};
+let cachedViewFaction = null;
 
 function initVMMaterials() {
   VM.metal = new THREE.MeshStandardMaterial({ color: 0x515965, roughness: 0.36, metalness: 0.45 });
@@ -32,8 +33,86 @@ function initVMMaterials() {
   VM.lens = new THREE.MeshStandardMaterial({ color: 0x1a3347, roughness: 0.1, metalness: 0.55, emissive: 0x0b2236, emissiveIntensity: 0.6 });
   VM.sightDot = new THREE.MeshBasicMaterial({ color: 0xff4a3a });
   VM.magTint = new THREE.MeshStandardMaterial({ color: 0x7d8a90, roughness: 0.28, metalness: 0.2, transparent: true, opacity: 0.62 });
+  VM.enamel = new THREE.MeshStandardMaterial({ color: 0x37747e, roughness: 0.38, metalness: 0.18 });
+  VM.ceramic = new THREE.MeshStandardMaterial({ color: 0xdacbb3, roughness: 0.66 });
+  VM.umber = new THREE.MeshStandardMaterial({ color: 0xa35f3b, roughness: 0.62 });
+  VM.signal = new THREE.MeshStandardMaterial({ color: 0xe79244, roughness: 0.45 });
+  VM.glove.bumpMap = TEX.kitWeave; VM.glove.bumpScale = 0.0018;
+  VM.sleeve.bumpMap = TEX.kitWeave; VM.sleeve.bumpScale = 0.0016;
+  VM.polymer.bumpMap = TEX.kitWeave; VM.polymer.bumpScale = 0.0011;
   VM.flash = new THREE.MeshBasicMaterial({ map: TEX.flare, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  VM.flashSide = new THREE.MeshBasicMaterial({ color: 0xffc36b, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  VM.flashSide = new THREE.MeshBasicMaterial({ map:TEX.flareSide||TEX.flare, transparent:true, opacity:.84, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide });
+}
+
+// Cut the corners inwards to enrich the silhouette without increasing the authored bounds.
+function sculptBoxGeometry(w,h,d,edge) {
+  const r=[w/2,h/2,d/2], q=r.map(v=>Math.max(0,v-edge));
+  const pos=[], uv=[];
+  function face(points,n) {
+    const a=new THREE.Vector3(...points[0]), b=new THREE.Vector3(...points[1]), c=new THREE.Vector3(...points[2]);
+    if(b.sub(a).cross(c.sub(a)).dot(new THREE.Vector3(...n)) < 0) points.reverse();
+    const abs=n.map(Math.abs), ax=abs.indexOf(Math.max(...abs));
+    const U=(ax+2)%3,V=(ax+1)%3;
+    for(let j=1;j<points.length-1;j++){
+      for(const p of [points[0],points[j],points[j+1]]){
+        pos.push(...p);uv.push((p[U]/r[U]+1)*.5,(p[V]/r[V]+1)*.5);
+      }
+    }
+  }
+  for(let ax=0;ax<3;ax++){
+    const b=(ax+1)%3,c=(ax+2)%3;
+    for(const sign of [-1,1]){
+      const n=[0,0,0];n[ax]=sign;
+      face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([j,k])=>{
+        const p=[0,0,0];p[ax]=sign*r[ax];p[b]=j*q[b];p[c]=k*q[c];return p;
+      }),n);
+    }
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const n=[0,0,0];n[b]=i;n[c]=j;
+      face([[r[b],q[c],-q[ax]],[q[b],r[c],-q[ax]],[q[b],r[c],q[ax]],[r[b],q[c],q[ax]]].map(([a,v,k])=>{
+        const p=[0,0,0];p[ax]=k;p[b]=i*a;p[c]=j*v;return p;
+      }),n);
+    }
+  }
+  for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])
+    face([[a*r[0],b*q[1],c*q[2]],[a*q[0],b*r[1],c*q[2]],[a*q[0],b*q[1],c*r[2]]],[a,b,c]);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();return g;
+}
+function addSculptBox(parent,mat,w,h,d,x,y,z,rx=0,ry=0,rz=0,edge=.01) {
+  const m=new THREE.Mesh(sculptBoxGeometry(w,h,d,Math.min(edge,.29*Math.min(w,h,d))),mat);
+  m.position.set(x,y,z);m.rotation.set(rx,ry,rz); parent.add(m);return m;
+}
+function bevelBoxSurfaces(root,max=.012,min=.032) {
+  root.traverse(n=>{
+    if(!n.isMesh || n.geometry.type!=='BoxGeometry') return;
+    const g=n.geometry, {width:w,height:h,depth:d}=g.parameters, slim=Math.min(w,h,d);
+    if(slim<min) return;
+    n.geometry=sculptBoxGeometry(w,h,d,Math.min(max,slim*.21));g.dispose();
+  });
+}
+function batchViewModel(root) {
+  // Texture and material properties are retained. Leave alpha sorting pieces alone.
+  const merger=new MeshMerger(), done=[];
+  const visit=(n,prev)=>{
+    n.updateMatrix();
+    const matrix=new THREE.Matrix4().multiplyMatrices(prev,n.matrix);
+    if(n.isMesh&&!n.material.transparent&&!Array.isArray(n.material)){
+      merger.add(n.geometry,n.material,matrix);done.push(n);return;
+    }
+    for(const child of n.children)visit(child,matrix);
+  };
+  for(const child of root.children)visit(child,new THREE.Matrix4());
+  for(const n of done){n.removeFromParent();n.geometry.dispose();}
+  merger.build(root,false,false);
+}
+function setViewModelFaction(team) {
+  if(!VM.sleeve||cachedViewFaction===team)return;
+  VM.sleeve.color.setHex(team===TT?0x543826:0x243749);
+  VM.cuff.color.setHex(team===TT?0xb96c42:0x4c93ab);
+  cachedViewFaction=team;
 }
 
 function addBox(parent, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -88,30 +167,30 @@ function addScrew(g, x, y, z, axis = 'x', r = 0.0055) {
   else addCyl(g, VM.steelDark, r, r, 0.007, x, y, z, 0, 0, 0, 8);
 }
 
-function addArmTo(g, handPos, handRot, endPos, opt = {}) {
-  const hand = new THREE.Group();
-  hand.position.set(handPos[0], handPos[1], handPos[2]);
-  hand.rotation.set(handRot[0], handRot[1], handRot[2]);
-  addBox(hand, VM.glove, 0.078, 0.09, 0.10, 0, 0, 0);
-  addBox(hand, VM.glovePad, 0.086, 0.026, 0.064, 0, 0.048, 0.008);
-  addBox(hand, VM.gloveDark, 0.076, 0.02, 0.028, 0, -0.045, -0.038);
-  for (let i = 0; i < 4; i++) {
-    const fx = -0.031 + i * 0.0205;
-    addBox(hand, VM.glove, 0.0185, 0.027, 0.052, fx, 0.006, -0.062, 0.3, 0, 0);
-    addBox(hand, VM.gloveDark, 0.018, 0.024, 0.036, fx, -0.014, -0.098, 0.95, 0, 0);
+function addArmTo(g, handPos, handRot, endPos) {
+  const hand=new THREE.Group();hand.position.set(...handPos);hand.rotation.set(...handRot);
+  addSculptBox(hand,VM.glove,.084,.081,.101,0,.002,.004,-.08,0,0,.012);
+  addSculptBox(hand,VM.glovePad,.079,.030,.069,.001,.044,.006,-.11,.045,0,.009);
+  addBox(hand,VM.ceramic,.052,.0028,.009,0,.060,.016);
+  for(let i=0;i<4;i++){
+    const x=-.0295+i*.0195,len=(i===0||i===3)?.041:.049;
+    addCyl(hand,VM.glove,.010,.0105,len,x,.002,-.055,Math.PI*.38,0,.03,7);
+    addCyl(hand,VM.gloveDark,.0085,.0105,.033,x,-.023,-.083,Math.PI*.23,0,.03,7);
+    addSculptBox(hand,VM.glovePad,.016,.010,.020,x,.015,-.058,0,0,0,.002);
   }
-  addBox(hand, VM.glove, 0.03, 0.032, 0.05, 0.05, -0.005, -0.035, 0.2, 0, -0.5);
-  addBox(hand, VM.gloveDark, 0.027, 0.028, 0.035, 0.066, -0.02, -0.07, 0.7, 0, -0.3);
+  addCyl(hand,VM.glove,.014,.016,.049,.046,-.012,-.023,1.26,0,-.48,7);
+  addSphere(hand,VM.gloveDark,.014,.061,-.025,-.042,1,1,.94,8);
   g.add(hand);
-  const start = new THREE.Vector3(handPos[0], handPos[1], handPos[2]).add(new THREE.Vector3(0.008, -0.02, 0.053));
-  const end = new THREE.Vector3(endPos[0], endPos[1], endPos[2]);
-  const mid = start.clone().lerp(end, 0.42).add(new THREE.Vector3(0.02, -0.035, 0.012));
-  const dir = mid.clone().sub(start).normalize();
-  addLimb(g, start, mid, 0.06, 0.052, VM.sleeve, 10);
-  addLimb(g, mid.clone().addScaledVector(start.clone().sub(mid).normalize(), 0.006), end, 0.074, 0.058, VM.sleeve, 10);
-  addLimb(g, start.clone().addScaledVector(dir, -0.012), start.clone().addScaledVector(dir, 0.05), 0.056, 0.056, VM.cuff, 10);
-  const dir2 = end.clone().sub(mid).normalize();
-  addLimb(g, mid.clone().addScaledVector(dir2, -0.02), mid.clone().addScaledVector(dir2, 0.024), 0.062, 0.062, VM.cuff, 10);
+  const start=new THREE.Vector3(...handPos).add(new THREE.Vector3(.008,-.021,.052));
+  const end=new THREE.Vector3(...endPos);
+  const elbow=start.clone().lerp(end,.48).add(new THREE.Vector3(.020,-.035,.012));
+  const dir=elbow.clone().sub(start).normalize(),rear=end.clone().sub(elbow).normalize();
+  addLimb(g,start,elbow,.061,.050,VM.sleeve,8);
+  addLimb(g,elbow.clone().addScaledVector(dir,-.008),end,.073,.060,VM.sleeve,8);
+  addLimb(g,start.clone().addScaledVector(dir,-.012),start.clone().addScaledVector(dir,.025),.055,.055,VM.gloveDark,8);
+  addLimb(g,start.clone().addScaledVector(dir,.026),start.clone().addScaledVector(dir,.045),.056,.056,VM.cuff,8);
+  addLimb(g,elbow.clone().addScaledVector(rear,-.020),elbow.clone().addScaledVector(rear,.046),.063,.062,VM.glovePad,8);
+  addLimb(g,elbow.clone().addScaledVector(rear,.045),elbow.clone().addScaledVector(rear,.059),.063,.063,VM.cuff,8);
   return hand;
 }
 
@@ -137,7 +216,7 @@ function buildUSP() {
   addBox(g, VM.dark, 0.026, 0.016, 0.022, 0, 0.076, 0.046);
   addBox(g, VM.black, 0.018, 0.02, 0.016, 0, 0.075, 0.046);
   addBox(g, VM.dark, 0.013, 0.018, 0.016, 0, 0.066, -0.212);
-  addBox(g, VM.dark, 0.02, 0.014, 0.055, 0, 0.082, -0.435);
+  addBox(g, VM.dark, 0.02, 0.014, 0.055, 0, 0.060, -0.414); // seat the visual sight block, no floating gap
   addTorus(g, VM.steelDark, 0.018, 0.005, 0.04, -0.02, 0.08, 0, Math.PI / 2, 0, 10, Math.PI * 1.5);
   addScrew(g, 0.032, -0.11, 0.06, 'x', 0.006);
   addArmTo(g, [0.012, -0.11, 0.085], [0.22, 0.05, -0.08], [0.18, -0.46, 0.36]);
@@ -628,7 +707,17 @@ function buildKnife() {
 
 function buildNadeModel(type) {
   const g = new THREE.Group();
-  if (type === 'he') {
+  if (type === 'molotov') {
+    // Fictional safety-coded utility marker; independent from the gameplay logic.
+    addCyl(g,VM.umber,.060,.054,.132,0,-.017,-.031,0,0,0,8);
+    addCyl(g,VM.gloveDark,.065,.054,.025,0,-.083,-.031,0,0,0,8);
+    addCyl(g,VM.signal,.047,.059,.050,0,.070,-.031,0,0,0,8);
+    addSculptBox(g,VM.ceramic,.054,.031,.007,0,-.023,-.090,0,0,0,.002);
+    addBox(g,VM.black,.038,.006,.003,0,-.024,-.095,0,0,-.33);
+    addBox(g,VM.black,.037,.006,.003,0,-.016,-.095,0,0,-.33);
+    addSculptBox(g,VM.black,.069,.030,.058,0,.105,-.031,0,.18,0,.006);
+    addCyl(g,VM.signal,.017,.017,.012,0,.126,-.025,0,0,0,8);
+  } else if (type === 'he') {
     addSphere(g, VM.green, 0.075, 0, -0.02, -0.03, 0.92, 1.15, 0.92, 16);
     addCyl(g, VM.oliveDark, 0.067, 0.067, 0.02, 0, -0.02, -0.03, 0, 0, 0, 16);
     addCyl(g, VM.oliveDark, 0.061, 0.061, 0.018, 0, -0.075, -0.03, 0, 0, 0, 16);
@@ -789,8 +878,40 @@ function buildGalil() {
 }
 
 function buildSG553() {
-  const m = buildAUG();
-  return { inner: m.inner, muzzle: m.muzzle, basePos: [0.26, -0.14, -0.58], baseRot: [0.025, -0.09, 0.0], scale: 0.81 };
+  // Distinct silhouette from the bullpup AUG: front feed and rear spine.
+  const m=buildGalil(),g=m.inner;
+  addSculptBox(g,VM.olive,.075,.069,.22,0,-.001,.201,.02,0,0,.009);
+  addSculptBox(g,VM.black,.073,.098,.032,0,-.002,.326,0,0,0,.009);
+  addSculptBox(g,VM.enamel,.061,.024,.188,0,.104,-.084,0,0,0,.005);
+  addSculptBox(g,VM.dark,.051,.035,.070,0,.130,-.11,0,0,0,.005);
+  addCyl(g,VM.metalDark,.036,.038,.208,0,.170,-.118,Math.PI/2,0,0,12);
+  addCyl(g,VM.steelDark,.042,.042,.028,0,.170,-.010,Math.PI/2,0,0,12);
+  addCyl(g,VM.lens,.032,.033,.006,0,.170,.007,Math.PI/2,0,0,12);
+  addCyl(g,VM.lens,.032,.033,.007,0,.170,-.224,Math.PI/2,0,0,12);
+  return {inner:g,muzzle:m.muzzle,basePos:[.252,-.147,-.60],baseRot:[.021,-.083,0],scale:.8};
+}
+
+function finishViewModel(id,model) {
+  const g=model.inner,def=WEAPONS[id];
+  if(def&&def.kind==='gun'){
+    const compact=def.slot==='secondary'||['mp9','mac10','ump45','mp5sd','p90'].includes(id);
+    const scout=['awp','ssg08','aug','sg553'].includes(id);
+    const warm=['ak47','galil','mac10','glock','mag7'].includes(id);
+    const armor=warm?VM.umber:VM.enamel;
+    const p=g.children.find(o=>o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.depth>(compact?.16:.24));
+    if(p){
+      const {width,height,depth}=p.geometry.parameters,{x,y,z}=p.position;
+      for(const side of [-1,1]){
+        const sx=x+side*(width*.5+.003);
+        addSculptBox(g,armor,.011,Math.min(height*.56,.058),depth*(compact?.58:.64),sx,y+.002,z+.013,p.rotation.x,0,0,.004);
+        addBox(g,VM.ceramic,.002,Math.min(height*.21,.015),Math.min(depth*.16,.043),sx+side*.006,y+.005,z+.009);
+        if(scout)addBox(g,VM.signal,.002,.005,Math.min(depth*.14,.038),sx+side*.006,y-.008,z+.024);
+      }
+      if(compact&&def.slot!=='secondary')
+        addSculptBox(g,VM.polymerLight,width*.89,.022,.070,x,y-height*.42,z-depth*.30,0,0,0,.006);
+    }
+  }
+  bevelBoxSurfaces(g);batchViewModel(g);
 }
 
 function buildViewModels() {
@@ -802,10 +923,11 @@ function buildViewModels() {
     ssg08: buildSSG08(), awp: buildAWP(), mag7: buildMag7(),
     glock: buildGlock(), mac10: buildMAC10(), ak47: buildAK47(), galil: buildGalil(), sg553: buildSG553(),
     knife: buildKnife(),
-    he: buildNadeModel('he'), flash: buildNadeModel('flash'), smoke: buildNadeModel('smoke')
+    he: buildNadeModel('he'), flash: buildNadeModel('flash'), smoke: buildNadeModel('smoke'), molotov: buildNadeModel('molotov')
   };
   for (const id in VM_MODELS) {
     const m = VM_MODELS[id];
+    finishViewModel(id,m);
     const outer = new THREE.Group();
     outer.add(m.inner);
     m.outer = outer;
@@ -815,16 +937,20 @@ function buildViewModels() {
     outer.rotation.copy(m.baseRot);
     outer.scale.setScalar(m.scale || 1);
     outer.visible = false;
-    const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), VM.flash);
+    const w=WEAPONS[id], soft=['usp','mp5sd','m4a1s'].includes(id);
+    const power=soft?.49:(w?.scope||w?.pellets?1.30:(w?.slot==='secondary'?.81:1));
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(.199*power,.199*power),VM.flash);
+    fm.rotation.z=(id.charCodeAt(0)%11)*.28;
     fm.position.copy(m.muzzle).add(new THREE.Vector3(0, 0, -0.05));
     fm.visible = false; fm.renderOrder = 5;
     m.inner.add(fm); m.flashMesh = fm;
-    const fs = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.34), VM.flashSide);
-    fs.position.copy(m.muzzle).add(new THREE.Vector3(0, 0, -0.08));
+    const fs=new THREE.Mesh(new THREE.PlaneGeometry(.32*power,.138*power),VM.flashSide);
+    fs.position.copy(m.muzzle).add(new THREE.Vector3(0, 0, -.132*power));
     fs.rotation.y = Math.PI / 2; fs.visible = false;
     m.inner.add(fs); m.flashSide = fs;
     vmScene.add(outer);
   }
+  setViewModelFaction(CT);
 }
 
 const BOT_BAKE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.2 });
@@ -851,14 +977,16 @@ function collapseGroup(root) {
     const g = src.index ? src.toNonIndexed() : src.clone();
     g.applyMatrix4(job.mat);
     const p = g.attributes.position.array, n = g.attributes.normal.array;
+    const srcColors=job.mesh.material.vertexColors ? g.attributes.color?.array : null;
     const c = job.color;
     for (let i = 0; i < p.length; i += 3) {
       pos.push(p[i], p[i + 1], p[i + 2]);
       nor.push(n[i], n[i + 1], n[i + 2]);
-      col.push(c.r, c.g, c.b);
+      col.push(c.r*(srcColors?srcColors[i]:1),c.g*(srcColors?srcColors[i+1]:1),c.b*(srcColors?srcColors[i+2]:1));
     }
     g.dispose();
     if (job.mesh.parent) job.mesh.parent.remove(job.mesh);
+    src.dispose();
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -903,6 +1031,12 @@ function createWorldGun(id) {
       if (supp) addSuppressor(g, 0, 0.03, -0.24, 0.026, 0.16, VM.steelDark);
       else addCyl(g, steel, 0.016, 0.016, 0.02, 0, 0.03, long ? -0.2 : -0.175, Math.PI / 2, 0, 0, 8);
       if (id === 'fiveseven') { addBox(g, poly, 0.042, 0.15, 0.062, 0, -0.065, 0.035, 0.2, 0, 0); addBox(g, dark, 0.044, 0.024, 0.07, 0, -0.145, 0.05, 0.2, 0, 0); }
+      if(id==='p250') addSculptBox(g,VM.steel,.046,.052,.139,0,.042,-.072,0,0,0,.012);
+      if(id==='glock'){
+        addSculptBox(g,VM.tanDark,.049,.062,.190,0,.045,-.052,0,0,0,.007);
+        addSculptBox(g,woodD,.045,.034,.069,0,-.130,.035,.20,0,0,.004);
+      }
+      if(long){addSculptBox(g,polyL,.048,.050,.114,0,.015,-.176,0,0,0,.010);}
       muzzleZ = supp ? -0.34 : (long ? -0.21 : -0.19);
     }
   } else if (isSmg) {
@@ -913,6 +1047,8 @@ function createWorldGun(id) {
       addBox(g, poly, 0.052, 0.11, 0.065, 0, -0.095, 0.09, 0.2, 0, 0);
       addTorus(g, dark, 0.04, 0.008, 0, 0.155, -0.16, 0, 0, 0, 14);
       addBox(g, dark, 0.06, 0.03, 0.1, 0, 0.1, -0.04);
+      addSculptBox(g,VM.tanDark,.087,.065,.085,0,-.042,-.263,-.12,0,0,.012);
+      for(const x of [-.038,.038])addSculptBox(g,poly,.018,.122,.072,x,-.058,.138,0,0,0,.008);
       muzzleZ = -0.36;
     } else if (id === 'mp5sd') {
       addBox(g, VM.metalDark, 0.062, 0.08, 0.36, 0, 0.02, -0.06);
@@ -924,6 +1060,7 @@ function createWorldGun(id) {
       addBox(g, poly, 0.06, 0.11, 0.19, 0, -0.01, 0.28);
       addBox(g, dark, 0.068, 0.13, 0.025, 0, -0.012, 0.385);
       addCyl(g, dark, 0.025, 0.025, 0.02, 0, 0.1, -0.11, 0, 0, 0, 10);
+      addSculptBox(g,VM.oliveDark,.065,.055,.136,0,.015,.275,0,0,0,.009);
       muzzleZ = -0.49;
     } else if (id === 'ump45') {
       addBox(g, poly, 0.068, 0.11, 0.34, 0, 0.02, -0.07);
@@ -933,6 +1070,7 @@ function createWorldGun(id) {
       addBox(g, poly, 0.046, 0.04, 0.25, 0, 0.035, 0.25);
       addBox(g, poly, 0.064, 0.11, 0.025, 0, 0.0, 0.375);
       addCyl(g, steel, 0.017, 0.017, 0.07, 0, 0.03, -0.275, Math.PI / 2, 0, 0, 8);
+      addSculptBox(g,poly,.043,.027,.237,0,-.026,.251,-.34,0,0,.007);
       muzzleZ = -0.31;
     } else if (id === 'mac10') {
       addBox(g, dark, 0.068, 0.1, 0.26, 0, 0.02, -0.04);
@@ -940,6 +1078,7 @@ function createWorldGun(id) {
       addCyl(g, steel, 0.02, 0.02, 0.07, 0, 0.03, -0.2, Math.PI / 2, 0, 0, 8);
       addBox(g, poly, 0.05, 0.02, 0.2, 0, 0.045, 0.16);
       addBox(g, poly, 0.052, 0.14, 0.025, 0, -0.02, 0.255);
+      addSculptBox(g,VM.umber,.070,.060,.077,0,-.015,-.163,0,0,0,.009);
       muzzleZ = -0.24;
     } else {
       addBox(g, poly, 0.065, 0.095, 0.36, 0, 0.03, -0.06);
@@ -949,13 +1088,16 @@ function createWorldGun(id) {
       addBox(g, poly, 0.05, 0.12, 0.055, 0, -0.09, 0.09, 0.15, 0, 0);
       addBox(g, poly, 0.06, 0.09, 0.04, 0, 0.0, 0.19);
       addBox(g, dark, 0.044, 0.028, 0.08, 0, 0.115, -0.06);
+      addSculptBox(g,poly,.051,.094,.059,0,-.085,-.17,-.12,0,0,.007);
       muzzleZ = -0.34;
     }
   } else if (id === 'mag7') {
     addBox(g, VM.metalDark, 0.074, 0.1, 0.28, 0, 0.02, -0.05);
     addCyl(g, steel, 0.027, 0.027, 0.34, 0, 0.045, -0.36, Math.PI / 2, 0, 0, 10);
     addCyl(g, VM.metal, 0.021, 0.021, 0.32, 0, -0.005, -0.35, Math.PI / 2, 0, 0, 10);
-    addBox(g, VM.tanDark, 0.068, 0.066, 0.15, 0, -0.005, -0.24);
+    addSculptBox(g,VM.tanDark,.081,.085,.168,0,-.005,-.24,0,0,0,.012);
+    for(let i=0;i<3;i++)addSculptBox(g,VM.tan,.083,.064,.013,0,-.005,-.283+i*.045,0,0,0,.004);
+    addSculptBox(g,VM.umber,.060,.112,.086,0,-.080,-.08,0,0,0,.010);
     addBox(g, poly, 0.05, 0.12, 0.06, 0, -0.09, 0.07, 0.25, 0, 0);
     addBox(g, poly, 0.058, 0.11, 0.17, 0, -0.015, 0.19);
     addBox(g, dark, 0.066, 0.13, 0.025, 0, -0.02, 0.285);
@@ -976,7 +1118,7 @@ function createWorldGun(id) {
     addBox(g, poly, 0.045, 0.11, 0.055, 0, -0.09, 0.075, 0.25, 0, 0);
     muzzleZ = slim ? -0.93 : -1.08;
   } else {
-    const isAK = id === 'ak47' || id === 'galil';
+    const isAK = id === 'ak47';
     const isFamas = id === 'famas';
     const isAug = id === 'aug';
     const isM4S = id === 'm4a1s';
@@ -1004,10 +1146,32 @@ function createWorldGun(id) {
       addBox(g, VM.olive, 0.07, 0.13, 0.24, 0, 0.03, 0.22);
       addBox(g, dark, 0.076, 0.15, 0.028, 0, 0.02, 0.35);
       muzzleZ = -0.62;
+    } else if (id === 'galil' || id === 'sg553') {
+      // Contrasting open triangular tails and offset color panels are read at world distance.
+      const sand=id==='galil', shell=sand?VM.tan:VM.olive, shade=sand?VM.tanDark:VM.oliveDark;
+      addSculptBox(g,shell,.078,.094,.41,0,.026,-.105,0,0,0,.017);
+      addSculptBox(g,shade,.064,.074,.20,0,.017,-.37,0,0,0,.015);
+      addBox(g,dark,.061,.027,.37,0,.089,-.15);
+      addSculptBox(g,poly,.050,.032,.26,0,.043,.24,0,0,0,.008);
+      addSculptBox(g,poly,.057,.025,.245,0,-.020,.252,-.42,0,0,.007);
+      addSculptBox(g,poly,.061,.108,.030,0,.005,.368,0,0,0,.007);
+      addSculptBox(g,dark,.047,.18,.076,0,-.104,-.105,.23,0,0,.008);
+      addSculptBox(g,poly,.047,.117,.057,0,-.085,.062,.28,0,0,.007);
+      if(sand){
+        addBox(g,poly,.034,.030,.11,0,.117,-.21);
+        addCyl(g,steel,.017,.017,.28,0,.035,-.55,Math.PI/2,0,0,8);
+        addCyl(g,steel,.025,.021,.075,0,.035,-.71,Math.PI/2,0,0,8);
+      }else{
+        addSculptBox(g,dark,.061,.069,.142,0,.130,-.06,0,0,0,.012);
+        addBox(g,VM.enamel,.033,.041,.013,0,.131,-.132);
+        addCyl(g,steel,.016,.016,.19,0,.035,-.51,Math.PI/2,0,0,8);
+        addCyl(g,dark,.023,.023,.063,0,.035,-.615,Math.PI/2,0,0,8);
+      }
+      muzzleZ=sand?-.75:-.65;
     } else if (isAK) {
       addBox(g, steel, 0.062, 0.095, 0.42, 0, 0.025, -0.08);
-      addBox(g, id === 'ak47' ? wood : woodD, 0.06, 0.085, 0.22, 0, 0.012, -0.38);
-      addBox(g, id === 'ak47' ? wood : woodD, 0.056, 0.11, 0.22, 0, -0.015, 0.23);
+      addBox(g, wood, 0.06, 0.085, 0.22, 0, 0.012, -0.38);
+      addBox(g, wood, 0.056, 0.11, 0.22, 0, -0.015, 0.23);
       addCyl(g, steel, 0.017, 0.017, 0.3, 0, 0.035, -0.61, Math.PI / 2, 0, 0, 8);
       addCyl(g, dark, 0.023, 0.023, 0.06, 0, 0.035, -0.78, Math.PI / 2, 0, 0, 8);
       addBox(g, dark, 0.036, 0.03, 0.06, 0, 0.09, 0.02);
@@ -1015,7 +1179,6 @@ function createWorldGun(id) {
       addBox(g, steel, 0.044, 0.19, 0.07, 0, -0.12, -0.1, -0.35, 0, 0);
       addBox(g, steel, 0.044, 0.13, 0.066, 0, -0.2, 0.02, -0.55, 0, 0);
       addBox(g, poly, 0.044, 0.12, 0.055, 0, -0.085, 0.075, 0.25, 0, 0);
-      if (id === 'galil') { addBox(g, steel, 0.046, 0.014, 0.26, 0, 0.085, -0.12); addBox(g, dark, 0.05, 0.03, 0.03, 0, 0.1, -0.25); }
       muzzleZ = -0.82;
     } else {
       addBox(g, isM4S ? VM.metalDark : VM.metal, 0.064, 0.095, 0.3, 0, 0.025, -0.05);
@@ -1040,21 +1203,104 @@ function createWorldGun(id) {
       muzzleZ = isM4S ? -0.89 : -0.7;
     }
   }
+  const emblem=['ak47','galil','mac10','glock','mag7'].includes(id)?VM.umber:VM.enamel;
+  if(WEAPONS[id]?.kind==='gun') {
+    const main=g.children.find(o=>o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.depth>.19);
+    if(main){
+      const d=main.geometry.parameters;
+      for(const sign of [-1,1])addSculptBox(g,emblem,.008,.026,d.depth*.42,main.position.x+sign*(d.width/2+.002),main.position.y,main.position.z,0,0,0,.002);
+    }
+  }
+  bevelBoxSurfaces(g,.008);collapseGroup(g);
   return { group: g, muzzle: new THREE.Vector3(0, muzzleY, muzzleZ) };
 }
 
 /* ============================================================
    BOT HUMANOIDS
    ============================================================ */
+// The uniform tells faction; subdued kit silhouettes tell the actual job.
+const BOT_ROLE_VISUAL=Object.freeze({
+  entry:'entry',splitLead:'entry',support:'support',escort:'support',rear:'support',trade:'support',
+  anchor:'anchor',rotator:'anchor',scout:'scout',flank:'scout',carrier:'support'
+});
+const BOT_ROLE_ASSETS=new Map();
+const BOT_EMPTY_ROLE_GEOMETRY=new THREE.BufferGeometry();
+function botRoleAsset(team,role){
+  const key=team+':'+role;
+  if(BOT_ROLE_ASSETS.has(key))return BOT_ROLE_ASSETS.get(key);
+  const g=new THREE.Group(),isCT=team===CT;
+  const gear=new THREE.MeshStandardMaterial({color:isCT?0x34414a:0x4b4137});
+  const cloth=new THREE.MeshStandardMaterial({color:isCT?0x587182:0x92684c});
+  const trim=new THREE.MeshStandardMaterial({color:isCT?0xa4b4a7:0xc1a780});
+  const shell=new THREE.MeshStandardMaterial({color:isCT?0x20282d:0x342c24});
+  const dull=new THREE.MeshStandardMaterial({color:isCT?0x788e94:0xac8a65});
+  function tab(w,h,x,y,z,rz=0){addSculptBox(g,trim,w,h,.015,x,y,z,0,0,rz,.003);}
+  if(role==='entry'){
+    // Broad one-sided breaker pauldron is readable against the opposing shoulder.
+    addSculptBox(g,gear,.230,.115,.218,-.340,1.478,-.018,-.07,-.10,-.25,.029);
+    addSculptBox(g,shell,.196,.059,.236,-.345,1.522,-.006,-.08,-.07,-.24,.017);
+    addSculptBox(g,dull,.166,.027,.029,-.345,1.493,-.130,0,-.08,-.25,.007);
+    tab(.111,.032,-.122,1.348,-.253,.36);
+  }else if(role==='support'){
+    // Taller fabric radio wallet, short angled stub and divided front organizer.
+    addSculptBox(g,cloth,.179,.251,.106,.104,1.383,.315,.12,-.07,-.11,.028);
+    addSculptBox(g,shell,.171,.061,.110,.104,1.464,.329,.13,-.06,-.11,.013);
+    addCyl(g,shell,.010,.014,.229,.165,1.585,.335,.17,0,-.24,6);
+    addCyl(g,dull,.014,.014,.032,.192,1.688,.351,.17,0,-.24,6);
+    for(const x of [-.141,-.055,.031]){
+      addSculptBox(g,gear,.064,.138,.074,x,1.214,-.223,0,0,.04,.012);
+      tab(.040,.017,x,1.243,-.265,.04);
+    }
+  }else if(role==='anchor'){
+    // Low square shoulders and stacked panel, visually planted rather than top-heavy.
+    for(const x of [-.285,.285])addSculptBox(g,gear,.146,.093,.20,x,1.478,.035,0,0,x*-.4,.022);
+    addSculptBox(g,gear,.263,.208,.086,0,1.164,-.211,0,0,0,.027);
+    addSculptBox(g,dull,.264,.066,.036,0,1.212,-.252,0,0,0,.010);
+    for(const x of [-.046,.046])tab(.022,.035,x,1.218,-.276);
+    addSculptBox(g,shell,.252,.075,.082,0,1.112,.340,0,0,0,.013);
+  }else if(role==='scout'){
+    // Low-profile asymmetric ear cup and compact diagonal harness, not a bulky pack.
+    addSculptBox(g,shell,.071,.101,.116,.162,1.681,-.022,-.07,.08,.15,.027);
+    addSculptBox(g,dull,.024,.059,.066,.200,1.685,-.023,-.07,.08,.15,.007);
+    addSculptBox(g,shell,.023,.026,.119,.182,1.630,-.081,.27,-.06,.11,.004);
+    addSculptBox(g,gear,.078,.347,.036,-.050,1.324,-.218,-.11,.09,-.59,.012);
+    tab(.079,.030,-.055,1.306,-.244,-.59);
+    addSculptBox(g,cloth,.103,.133,.082,-.197,1.165,.315,-.13,.13,.29,.016);
+  }else if(role==='carrier'){
+    // Harness only while the objective is actually held; its case remains the existing pack.
+    for(const x of [-.151,.151]){
+      addSculptBox(g,gear,.051,.306,.046,x,1.354,-.211,.10,0,x*.65,.007);
+      tab(.045,.047,x,1.403,-.239,x*.65);
+      addSculptBox(g,cloth,.074,.073,.348,x,1.508,.010,-.11,0,0,.013);
+    }
+    tab(.115,.024,0,1.289,-.233);
+  }
+  collapseGroup(g);
+  const geo=g.children.find(o=>o.isMesh).geometry;
+  for(const m of [gear,cloth,trim,shell,dull])m.dispose();
+  BOT_ROLE_ASSETS.set(key,geo);
+  return geo;
+}
+function setBotRoleVisual(mesh,role,hasObjective=false){
+  if(!mesh?.roleKit)return;
+  const visual=hasObjective?'carrier':Object.hasOwn(BOT_ROLE_VISUAL,role)?BOT_ROLE_VISUAL[role]:'';
+  if(mesh.roleVisual===visual)return;
+  mesh.roleVisual=visual;
+  if(!visual){mesh.roleKit.visible=false;return;}
+  mesh.roleKit.geometry=botRoleAsset(mesh.team,visual);
+  mesh.roleKit.visible=true;
+}
+
 function createBotMesh(team, weaponId, variant = 0) {
   const C = (BOT_PALETTES[team] && BOT_PALETTES[team][variant % BOT_PALETTES[team].length]) || BOT_COLORS[team];
   const root = new THREE.Group();
   const tilt = new THREE.Group();
   root.add(tilt);
   const body = new THREE.Group();
-  const matPrimary = new THREE.MeshStandardMaterial({ color: C.primary, roughness: 0.86 });
+  const isCT=team===CT;
+  const matPrimary = new THREE.MeshStandardMaterial({ color: new THREE.Color(C.primary).lerp(new THREE.Color(isCT?0x38596d:0x9b613e),.56), roughness: .9 });
   const matSecondary = new THREE.MeshStandardMaterial({ color: C.secondary, roughness: 0.88 });
-  const matAccent = new THREE.MeshStandardMaterial({ color: C.accent, roughness: 0.7 });
+  const matAccent = new THREE.MeshStandardMaterial({ color: isCT?0x79bdcc:0xe8a662, roughness: .78 });
   const matSkin = new THREE.MeshStandardMaterial({ color: C.skin, roughness: 0.8 });
   const matGear = new THREE.MeshStandardMaterial({ color: C.gear, roughness: 0.8 });
   const matGearDark = new THREE.MeshStandardMaterial({ color: 0x2b2f2c, roughness: 0.85 });
@@ -1063,7 +1309,9 @@ function createBotMesh(team, weaponId, variant = 0) {
   const matDark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.8 });
   const matPad = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.75 });
   const matMetal = new THREE.MeshStandardMaterial({ color: 0x7a8288, roughness: 0.4, metalness: 0.5 });
-  const matCloth = new THREE.MeshStandardMaterial({ color: C.primary, roughness: 0.92 });
+  const matCloth = new THREE.MeshStandardMaterial({ color: isCT?0x314b5e:0xb57950, roughness: .96 });
+  const matVisor = new THREE.MeshStandardMaterial({ color: isCT?0x61aebf:0xbd8951, roughness: .72 });
+  const matMark = new THREE.MeshStandardMaterial({ color: isCT?0xc2dfdf:0xf2d2a8, roughness: .9 });
 
   // ---- legs ----
   const legL = new THREE.Group(); legL.position.set(-0.15, 0.9, 0);
@@ -1086,6 +1334,12 @@ function createBotMesh(team, weaponId, variant = 0) {
   } else {
     addBox(legL, matGear, 0.07, 0.16, 0.17, -0.1, -0.28, 0.03);
     addBox(legL, matDark, 0.075, 0.03, 0.2, -0.08, -0.2, 0.02);
+  }
+  for(const leg of [legL,legR]) {
+    addSculptBox(leg,matGear,.168,.104,.100,0,-.452,-.124,.1,0,0,.014);
+    addBox(leg,matAccent,.125,.013,.014,0,-.44,-.180);
+    addSculptBox(leg,matPad,.168,.054,.12,0,-.771,-.073,-.18,0,0,.012);
+    bevelBoxSurfaces(leg,.011);
   }
   collapseGroup(legL); collapseGroup(legR);
   tilt.add(legL); tilt.add(legR);
@@ -1124,6 +1378,20 @@ function createBotMesh(team, weaponId, variant = 0) {
   else addCyl(body, matDark, 0.05, 0.05, 0.32, 0, 1.26, 0.31, 0, 0, Math.PI / 2, 10);
   addBox(body, matSecondary, 0.2, 0.14, 0.06, 0, 1.14, 0.33);
 
+  // The two teams read by shape rather than color alone: hex armor vs. broad asymmetrical
+  // travel wraps. Sizes stay within the existing visual/gameplay silhouette.
+  if(isCT){
+    addSculptBox(body,matGear,.405,.186,.09,0,1.291,-.173,-.11,0,0,.025);
+    addSculptBox(body,matMark,.105,.049,.011,-.09,1.33,-.224,0,0,0,.004);
+    addBox(body,matAccent,.013,.024,.004,-.093,1.33,-.232);
+    for(const d of [-1,1])addSculptBox(body,matPad,.107,.114,.24,d*.283,1.456,.007,0,0,d*.19,.021);
+  } else {
+    addSculptBox(body,matCloth,.43,.108,.344,-.011,1.409,.004,-.09,0,-.06,.022);
+    addSculptBox(body,matAccent,.096,.32,.033,.053,1.225,-.19,0,-.1,-.56,.013);
+    addSculptBox(body,matCloth,.100,.26,.074,-.156,1.295,.306,-.10,0,-.12,.012);
+    addSculptBox(body,matMark,.152,.04,.014,.033,1.43,-.169,0,0,-.05,.005);
+  }
+
   // ---- head ----
   const head = new THREE.Group(); head.position.set(0, 1.66, 0);
   addCyl(head, matSkin, 0.07, 0.082, 0.1, 0, -0.12, 0, 0, 0, 0, 10);
@@ -1132,40 +1400,33 @@ function createBotMesh(team, weaponId, variant = 0) {
   addBox(head, matSkin, 0.042, 0.055, 0.045, 0, -0.015, -0.15, 0.15, 0, 0);
   addSphere(head, matSkin, 0.035, -0.15, 0.0, 0.01, 0.5, 1, 0.8, 8);
   addSphere(head, matSkin, 0.035, 0.15, 0.0, 0.01, 0.5, 1, 0.8, 8);
-  if (team === CT) {
-    addSphere(head, matGear, 0.175, 0, 0.055, 0.01, 1.02, 0.8, 1.05, 14);
-    addTorus(head, matGearDark, 0.165, 0.022, 0, 0.05, 0.01, Math.PI / 2, 0, 0, 16);
-    addBox(head, matGearDark, 0.04, 0.03, 0.2, -0.17, 0.075, 0.0);
-    addBox(head, matGearDark, 0.04, 0.03, 0.2, 0.17, 0.075, 0.0);
-    addBox(head, matGearDark, 0.06, 0.045, 0.04, 0, 0.15, -0.14);
-    addBox(head, matDark, 0.05, 0.06, 0.03, 0, 0.18, -0.1, 0.4, 0, 0);
-    addSphere(head, matDark, 0.15, 0, -0.055, 0.008, 0.98, 0.62, 0.98, 12);
-    addBox(head, matPad, 0.27, 0.07, 0.07, 0, 0.035, -0.125);
-    addBox(head, matDark, 0.24, 0.05, 0.02, 0, 0.035, -0.166);
-    addBox(head, VM.lens, 0.095, 0.036, 0.01, -0.062, 0.035, -0.178);
-    addBox(head, VM.lens, 0.095, 0.036, 0.01, 0.062, 0.035, -0.178);
-    addBox(head, matDark, 0.285, 0.024, 0.05, 0, 0.035, 0.0);
-    if (variant % 2 === 1) {
-      addBox(head, matGearDark, 0.03, 0.07, 0.06, -0.16, 0.0, -0.02);
-      addCyl(head, matMetal, 0.008, 0.008, 0.12, -0.19, -0.05, -0.11, 0.7, 0, 0.3, 6);
+  if(isCT){
+    addSculptBox(head,matGear,.320,.181,.307,0,.066,.016,0,0,0,.040);
+    addSculptBox(head,matPad,.335,.054,.308,0,.067,-.006,0,0,0,.021);
+    addSculptBox(head,matDark,.269,.110,.104,0,.014,-.126,.11,0,0,.022);
+    addSculptBox(head,matVisor,.245,.059,.021,0,.032,-.183,.18,0,0,.007);
+    addBox(head,matMark,.082,.009,.006,-.044,.048,-.194,.18,0,.02);
+    addSculptBox(head,matDark,.242,.093,.129,0,-.054,-.095,.14,0,0,.022);
+    addSculptBox(head,matMetal,.088,.062,.029,0,-.059,-.169,.14,0,0,.010);
+    for(const d of [-1,1]){
+      addSculptBox(head,matGearDark,.059,.118,.131,d*.158,.004,.026,0,d*.07,0,.018);
+      addBox(head,matAccent,.010,.030,.069,d*.191,.032,-.005,0,d*.07,0);
     }
-  } else {
-    addSphere(head, matSecondary, 0.165, 0, 0.045, 0.016, 1.02, 0.84, 1.02, 14);
-    addTorus(head, matAccent, 0.16, 0.03, 0, 0.075, 0.01, Math.PI / 2, 0, 0, 16);
-    addBox(head, matAccent, 0.06, 0.07, 0.035, 0.145, 0.03, 0.02, 0.2, 0, 0.1);
-    addSphere(head, matSecondary, 0.154, 0, -0.06, 0.006, 1.0, 0.64, 1.0, 12);
-    addBox(head, matDark, 0.22, 0.05, 0.05, 0, 0.0, -0.135);
-    addBox(head, VM.lens, 0.075, 0.03, 0.012, -0.055, 0.0, -0.162);
-    addBox(head, VM.lens, 0.075, 0.03, 0.012, 0.055, 0.0, -0.162);
-    addBox(head, matDark, 0.025, 0.028, 0.02, 0, 0.0, -0.168);
-    if (variant === 2) {
-      addCyl(head, matGear, 0.175, 0.16, 0.035, 0, 0.12, 0.0, 0, 0, 0, 14);
-      addBox(head, matGear, 0.09, 0.08, 0.12, -0.12, 0.08, 0.02, 0, 0, 0.4);
-    }
-    if (variant % 2 === 1) addCyl(head, matDark, 0.03, 0.036, 0.09, 0.17, -0.06, -0.03, 0, 0, 0.15, 8);
+    if(variant%2===1)addCyl(head,matMetal,.007,.007,.103,-.173,-.034,-.116,.61,0,-.13,6);
+  }else{
+    addSphere(head,matCloth,.169,0,.027,.005,1.025,.92,1.05,12);
+    addSculptBox(head,matCloth,.294,.047,.166,-.008,.095,-.094,.13,-.08,.13,.013);
+    addSculptBox(head,matGearDark,.237,.050,.073,0,.020,-.135,.1,0,0,.008);
+    for(const d of [-1,1])addSculptBox(head,matVisor,.082,.031,.012,d*.054,.022,-.177,.12,d*.06,0,.003);
+    addSculptBox(head,matCloth,.287,.111,.156,-.006,-.061,-.079,.16,-.09,-.07,.019);
+    addSculptBox(head,matAccent,.223,.025,.017,-.002,-.078,-.162,.15,0,.08,.004);
+    addSculptBox(head,matAccent,.096,.087,.061,.121,-.046,.074,0,.15,.32,.011);
+    addSculptBox(head,matCloth,.094,.149,.066,.102,-.118,.112,.19,.09,.24,.012);
+    if(variant===2)addCyl(head,matGear,.159,.152,.026,0,.124,.003,0,0,0,10);
   }
   body.add(head);
 
+  bevelBoxSurfaces(body,.012);
   collapseGroup(body);
   tilt.add(body);
 
@@ -1187,6 +1448,7 @@ function createBotMesh(team, weaponId, variant = 0) {
     return arm;
   };
   const armL = makeArm(-1), armR = makeArm(1);
+  bevelBoxSurfaces(armL,.009);bevelBoxSurfaces(armR,.009);
   collapseGroup(armL); collapseGroup(armR);
   armR.rotation.set(-1.12, 0.08, 0.2);
   armL.rotation.set(-1.28, -0.1, -0.5);
@@ -1207,12 +1469,15 @@ function createBotMesh(team, weaponId, variant = 0) {
   gun.group.add(flash);
   collapseGroup(gun.group);
   const pack = new THREE.Group();
-  addBox(pack, matDark, 0.29, 0.2, 0.1, 0, 0, 0);
-  addBox(pack, matGear, 0.19, 0.08, 0.035, -0.02, 0.02, 0.06);
-  addBox(pack, matGearDark, 0.08, 0.05, 0.02, 0.085, -0.055, 0.06);
-  const led = addBox(pack, new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 2 }), 0.04, 0.04, 0.03, 0.09, 0.06, 0.06);
-  addCyl(pack, matAccent, 0.012, 0.012, 0.24, -0.03, 0.08, -0.01, 0, 0, Math.PI / 2, 6);
-  addCyl(pack, matMetal, 0.012, 0.012, 0.22, 0.03, 0.075, 0.0, 0, 0, Math.PI / 2, 6);
+  addSculptBox(pack,matDark,.298,.208,.102,0,0,0,0,0,0,.022);
+  addSculptBox(pack,matGear,.202,.093,.048,-.006,.017,.058,0,0,0,.010);
+  addSculptBox(pack,matGearDark,.090,.059,.027,.011,-.055,.061,0,0,0,.007);
+  for(const x of [-.117,.117]){
+    addSculptBox(pack,matCloth,.038,.202,.025,x,0,.053,0,0,0,.005);
+    addSculptBox(pack,matMark,.040,.048,.016,x,.048,.069,0,0,0,.003);
+  }
+  const led=addBox(pack,new THREE.MeshStandardMaterial({color:0xd45f44,emissive:0xa83828,emissiveIntensity:.65}),.025,.026,.018,.063,.048,.076);
+  addSculptBox(pack,matPad,.171,.043,.041,0,.107,.005,0,0,0,.009);
   led.userData.skipMerge = true;
   collapseGroup(pack);
   pack.position.set(0, 1.22, 0.37);
@@ -1220,88 +1485,97 @@ function createBotMesh(team, weaponId, variant = 0) {
   tilt.add(pack);
 
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-  return { root, tilt, legL, legR, armL, armR, head, gun: gun.group, muzzle: gun.muzzle, flash, pack, led, materials: { matPrimary, matSecondary, matAccent }, armLBase: { x: -1.28, y: -0.1, z: -0.5 }, armRBase: { x: -1.12, y: 0.08, z: 0.2 } };
+  const roleKit=new THREE.Mesh(BOT_EMPTY_ROLE_GEOMETRY,BOT_BAKE_MAT);
+  roleKit.name='role-kit';
+  roleKit.visible=false;
+  tilt.add(roleKit);
+  return { root, tilt, legL, legR, armL, armR, head, team, roleKit, roleVisual:'', gun: gun.group, muzzle: gun.muzzle, flash, pack, led, materials: { matPrimary, matSecondary, matAccent }, armLBase: { x: -1.28, y: -0.1, z: -0.5 }, armRBase: { x: -1.12, y: 0.08, z: 0.2 } };
 }
 
 /* ---------- bomb prop ---------- */
 function createBombMesh() {
-  const g = new THREE.Group();
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0x2a2c2a, roughness: 0.8 }), 0.36, 0.11, 0.25, 0, 0.055, 0);
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0x1b1e1c, roughness: 0.7 }), 0.22, 0.02, 0.17, -0.04, 0.12, 0);
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0xb8a15e, roughness: 0.6 }), 0.09, 0.015, 0.06, 0.07, 0.12, 0.045);
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) addBox(g, new THREE.MeshStandardMaterial({ color: 0x6b6f6a, roughness: 0.6 }), 0.018, 0.008, 0.02, 0.045 + i * 0.026, 0.133, 0.03 + j * 0.028);
-  const ledMat = new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 2.4 });
-  const led = addBox(g, ledMat, 0.035, 0.025, 0.035, 0.115, 0.125, -0.06);
-  const wireMat = new THREE.MeshStandardMaterial({ color: 0xb8482f, roughness: 0.7 });
-  addCyl(g, wireMat, 0.008, 0.008, 0.24, -0.02, 0.125, -0.09, 0, 0, Math.PI / 2, 6);
-  addCyl(g, new THREE.MeshStandardMaterial({ color: 0xc7a63d, roughness: 0.7 }), 0.008, 0.008, 0.2, -0.03, 0.125, 0.08, 0, 0, Math.PI / 2, 6);
-  addCyl(g, new THREE.MeshStandardMaterial({ color: 0x3d7fa0, roughness: 0.7 }), 0.007, 0.007, 0.22, -0.01, 0.135, 0.0, 0, 0.3, Math.PI / 2, 6);
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0x9a8d74, roughness: 0.8 }), 0.38, 0.012, 0.05, 0, 0.115, -0.09);
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0x3a3c38, roughness: 0.8 }), 0.39, 0.025, 0.03, 0, 0.06, 0.095);
-  addBox(g, new THREE.MeshStandardMaterial({ color: 0x3a3c38, roughness: 0.8 }), 0.39, 0.025, 0.03, 0, 0.06, -0.095);
-  const glowMat = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff3b22, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
-  const glow = new THREE.Sprite(glowMat);
-  glow.position.set(0.115, 0.13, -0.06); glow.scale.set(0.55, 0.55, 1);
-  g.add(glow);
-  g.userData.led = led; g.userData.ledMat = ledMat; g.userData.ledGlow = glow; g.userData.glowMat = glowMat;
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  // A clearly fictional objective transponder. No wiring diagram / real-world assembly detail.
+  const g=new THREE.Group();
+  const caseMat=new THREE.MeshStandardMaterial({color:0x343d40,roughness:.75});
+  const guard=new THREE.MeshStandardMaterial({color:0xe69248,roughness:.52});
+  const panel=new THREE.MeshStandardMaterial({color:0x162b31,roughness:.34});
+  const arrows=new THREE.MeshStandardMaterial({color:0xe9bc80,roughness:.8});
+  addSculptBox(g,caseMat,.42,.145,.27,0,.073,0,0,0,0,.029);
+  addSculptBox(g,panel,.286,.035,.187,0,.146,0,0,0,0,.012);
+  addSculptBox(g,guard,.093,.090,.235,-.169,.075,0,0,0,0,.016);
+  addSculptBox(g,guard,.093,.090,.235,.169,.075,0,0,0,0,.016);
+  for(const d of [-1,1]){
+    addBox(g,arrows,.095,.003,.013,d*.08,.165,-.045,0,d*.46,0);
+    addBox(g,arrows,.095,.003,.013,d*.08,.165,.039,0,-d*.46,0);
+  }
+  addSculptBox(g,caseMat,.11,.019,.071,0,.164,.049,0,0,0,.005);
+  const ledMat=new THREE.MeshStandardMaterial({color:0xff2a1a,emissive:0xff2a1a,emissiveIntensity:2.4});
+  const led=addCyl(g,ledMat,.033,.034,.017,0,.180,-.041,0,0,0,12);
+  led.userData.skipMerge=true;
+  collapseGroup(g);
+  const glowMat=new THREE.SpriteMaterial({map:TEX.glow,color:0xff3b22,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending});
+  const glow=new THREE.Sprite(glowMat);
+  glow.position.set(0,.19,-.042);glow.scale.set(.59,.59,1);g.add(glow);
+  Object.assign(g.userData,{led,ledMat,ledGlow:glow,glowMat});
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   g.scale.setScalar(1.35);
   return g;
 }
 
 /* ---------- palm tree ---------- */
-function createPalm(x, z, height = 9.5, scale = 1) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  let prev = new THREE.Vector3(0, 0, 0);
-  const segs = 7, leanX = rand(-0.6, 0.6) * scale, leanZ = rand(-0.5, 0.5) * scale;
-  const trunkMerger = new MeshMerger();
-  for (let i = 1; i <= segs; i++) {
-    const t = i / segs;
-    const p = new THREE.Vector3(leanX * t * t, height * t, leanZ * t * t);
-    const dir = p.clone().sub(prev); const len = dir.length();
-    const cgeo = new THREE.CylinderGeometry(0.16 * scale * (1 - t * 0.45), 0.25 * scale * (1 - (t - 1 / segs) * 0.42), len, 7);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    const mat4 = new THREE.Matrix4().compose(prev.clone().addScaledVector(dir, 0.5), q, new THREE.Vector3(1, 1, 1));
-    trunkMerger.add(cgeo, MAT.palmTrunk, mat4); cgeo.dispose();
-    if (i < segs) {
-      const tgeo = new THREE.TorusGeometry(0.2 * scale * (1 - t * 0.5), 0.035 * scale, 6, 10);
-      const tm = new THREE.Matrix4().compose(p.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1));
-      trunkMerger.add(tgeo, MAT.palmTrunk, tm); tgeo.dispose();
-    }
-    prev = p;
+const PALM_CROWN_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,side:THREE.DoubleSide});
+function createPalm(x,z,height=9.5,scale=1){
+  const g=new THREE.Group(), stem=new THREE.Group();g.position.set(x,0,z);
+  // Coordinate seed keeps skyline silhouettes independent from spawn/gameplay RNG.
+  let seed=Math.imul(Math.round(x*23)^37199,0x45d9f3b)^Math.round(z*47);
+  function rnd(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;}
+  const bark=new THREE.MeshStandardMaterial({color:0x7f5f45,roughness:.96});
+  const scar=new THREE.MeshStandardMaterial({color:0xab8059,roughness:.95});
+  const crown=new THREE.MeshStandardMaterial({color:0x627349,roughness:.9});
+  const leanX=(rnd()-.5)*1.50*scale,leanZ=(rnd()-.5)*1.25*scale;
+  let last=new THREE.Vector3();
+  for(let i=1;i<=12;i++){
+    const t=i/12,p=new THREE.Vector3(leanX*t*t,height*t,leanZ*t*t);
+    const d=p.clone().sub(last), m=addCyl(stem,bark,(.23-.115*t)*scale,(.245-.115*t)*scale,d.length()+.015,
+      (p.x+last.x)*.5,(p.y+last.y)*.5,(p.z+last.z)*.5,0,0,0,7);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+    if(i<12)addCyl(stem,scar,(.243-.115*t)*scale,(.267-.115*t)*scale,.069*scale,p.x,p.y,p.z,0,0,0,7);
+    last=p;
   }
-  trunkMerger.build(g, true, false);
-  const positions = [], colors = [], indices = [];
-  const frondCount = 11;
-  for (let f = 0; f < frondCount; f++) {
-    const ang = (f / frondCount) * Math.PI * 2 + rand(-0.2, 0.2);
-    const len = (2.7 + rand(0.8)) * scale;
-    const lift = 0.7 + rand(0.55);
-    const droop = 1.9 + rand(0.7);
-    const segN = 8, base = positions.length / 3;
-    const dirX = Math.cos(ang), dirZ = Math.sin(ang);
-    const sideX = -dirZ, sideZ = dirX;
-    const shade = 0.74 + rand(0.3);
-    for (let s = 0; s <= segN; s++) {
-      const t = s / segN;
-      const rr = len * t;
-      const yy = prev.y + lift * t - droop * t * t;
-      const w = (0.54 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08)) + 0.04) * scale * (1 - t * 0.35);
-      const cx = prev.x + dirX * rr, cz = prev.z + dirZ * rr;
-      positions.push(cx + sideX * w, yy, cz + sideZ * w);
-      positions.push(cx - sideX * w, yy, cz - sideZ * w);
-      const r = 0.3 * shade, gg = 0.47 * shade, b = 0.22 * shade;
-      colors.push(r, gg, b, r, gg, b);
-      if (s < segN) { const a = base + s * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  addCyl(stem,crown,.225*scale,.137*scale,.49*scale,last.x,last.y-.11*scale,last.z,0,0,0,8);
+  collapseGroup(stem);g.add(stem);
+  const vertices=[],colors=[];
+  const color=new THREE.Color(),dark=new THREE.Color(0x3a593f),lit=new THREE.Color(0x81975c),rib=new THREE.Color(0xa0a16b);
+  function tri(a,b,c,ca,cb,cc){vertices.push(...a,...b,...c);colors.push(ca.r,ca.g,ca.b,cb.r,cb.g,cb.b,cc.r,cc.g,cc.b);}
+  const spin=rnd()*Math.PI*2;
+  for(let tier=0;tier<2;tier++){
+    const count=tier?5:8, leaves=tier?6:8;
+    for(let f=0;f<count;f++){
+      const a=spin+f*2*Math.PI/count+tier*.42+(rnd()-.5)*.21,ux=Math.cos(a),uz=Math.sin(a),sx=-uz,sz=ux;
+      const reach=(tier?1.9:3.10)+rnd()*.40, arch=tier?1.92:1.26, fall=tier?.70:2.32;
+      const h=(tier?.12:0)*scale;
+      function at(t,side=0,lift=0){return[last.x+(ux*t*reach+sx*side)*scale,last.y+h+(arch*t-fall*t*t+lift)*scale,last.z+(uz*t*reach+sz*side)*scale];}
+      // Folded tapered leaflets with real gaps (not large rectangular ribbons).
+      for(let l=0;l<leaves;l++){
+        const t=.14+l*.775/leaves,span=(tier?.39:.53)*Math.sin((.18+t*.82)*Math.PI)+.05;
+        const c=color.copy(dark).lerp(lit,.29+rnd()*.61).clone();
+        for(const side of [-1,1]){
+          const root=at(t),shoulder=at(t+.109,side*span*.53,.032),tip=at(t+.205,side*span,-.067),next=at(t+.076);
+          tri(root,shoulder,tip,c,c,lit);tri(root,tip,next,dark,c,c);
+        }
+      }
+      for(let j=0;j<8;j++){
+        const t=j/8,u=(j+1)/8,w=.045*(1-t)+.008,n=.045*(1-u)+.008;
+        tri(at(t,-w),at(t,w),at(u,-n),dark,rib,dark);
+        tri(at(t,w),at(u,n),at(u,-n),rib,rib,dark);
+      }
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices); geo.computeVertexNormals();
-  const leaves = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
-  leaves.castShadow = true; g.add(leaves);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();g.add(new THREE.Mesh(geo,PALM_CROWN_MAT));
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   return g;
 }
 
@@ -1309,72 +1583,75 @@ function createPalm(x, z, height = 9.5, scale = 1) {
    WORLD PROPS (market stall, fountain, barrels, lanterns)
    ============================================================ */
 function createMarketStall(alongZ, variant = 0) {
-  const g = new THREE.Group();
-  const W = alongZ ? 1.86 : 3.72, D = alongZ ? 3.72 : 1.86;
-  const woodA = new THREE.MeshStandardMaterial({ color: 0x8a6038, roughness: 0.85 });
-  const woodB = new THREE.MeshStandardMaterial({ color: 0x6b4526, roughness: 0.88 });
-  const cloth = new THREE.MeshStandardMaterial({ color: variant ? 0x8f3a2a : 0x2c6f76, roughness: 0.9, side: THREE.DoubleSide });
-  const clothL = new THREE.MeshStandardMaterial({ color: 0xe2cfa8, roughness: 0.9, side: THREE.DoubleSide });
-  const hx = W / 2 - 0.1, hz = D / 2 - 0.1;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(g, woodB, 0.1, 0.92, 0.1, sx * hx, 0.46, sz * hz);
-  addBox(g, woodA, W, 0.09, D, 0, 0.96, 0);
-  addBox(g, woodB, W - 0.12, 0.74, 0.045, 0, 0.52, -hz);
-  addBox(g, woodB, W - 0.12, 0.74, 0.045, 0, 0.52, hz);
-  addBox(g, woodB, 0.045, 0.74, D - 0.12, hx, 0.52, 0);
-  addBox(g, woodB, 0.045, 0.74, D - 0.12, -hx, 0.52, 0);
-  for (let i = 0; i < 5; i++) {
-    if (alongZ) addBox(g, woodA, W * 0.025, 0.7, 0.03, -hx + 0.02, 0.52, -hz + 0.35 + i * 0.68);
-    else addBox(g, woodA, 0.03, 0.7, D * 0.025, -hx + 0.35 + i * 0.68, 0.52, -hz - 0.01);
+  // Authored in local coordinates and rotated once; same 3.72 × 1.86 × 1.55 collision envelope.
+  const g=new THREE.Group(), W=3.68,D=1.82;
+  const frame=variant?VM.umber:VM.enamel;
+  const aged=new THREE.MeshStandardMaterial({color:0x745439,roughness:.86});
+  const finish=new THREE.MeshStandardMaterial({color:0xaf8155,roughness:.82});
+  const fabric=new THREE.MeshStandardMaterial({color:variant?0xab6447:0x437e83,roughness:.96});
+  const stitch=new THREE.MeshStandardMaterial({color:0xe3cca0,roughness:.96});
+  for(const x of [-1.69,1.69])for(const z of [-.76,.76])
+    addSculptBox(g,aged,.19,.98,.18,x,.49,z,0,0,0,.035);
+  addSculptBox(g,finish,W,.108,D,0,.985,0,0,0,0,.026);
+  addSculptBox(g,aged,3.44,.74,1.51,0,.49,0,0,0,0,.030);
+  for(const z of [-.796,.796]){
+    addSculptBox(g,frame,3.24,.51,.097,0,.56,z,0,0,0,.033);
+    for(let x=-1.3;x<1.5;x+=.26)addBox(g,aged,.028,.49,.012,x,.54,z+Math.sign(z)*.056);
+    addBox(g,stitch,3.19,.035,.012,0,.738,z+Math.sign(z)*.057);
   }
-  addBox(g, woodB, W - 0.22, 0.05, D - 0.3, 0, 0.3, 0);
-  addBox(g, woodA, 0.72, 0.22, 0.52, -W * 0.22, 1.115, D * 0.12, 0, 0.1, 0);
-  addBox(g, woodB, 0.5, 0.2, 0.44, W * 0.26, 1.1, -D * 0.18, 0, -0.1, 0);
-  const fruitMats = [new THREE.MeshStandardMaterial({ color: 0xe08a2e, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0xb63a2c, roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0x7d9a45, roughness: 0.65 }), new THREE.MeshStandardMaterial({ color: 0xd9b84a, roughness: 0.65 })];
-  for (let b = 0; b < 2; b++) {
-    const bx = b === 0 ? -W * 0.22 : W * 0.26, bz = b === 0 ? D * 0.12 : -D * 0.18;
-    for (let i = 0; i < 6; i++) {
-      const fm = fruitMats[(i + b + variant) % fruitMats.length];
-      addSphere(g, fm, 0.075, bx + ((i % 3) - 1) * 0.15 + rand(-0.02, 0.02), 1.27 + (i > 2 ? 0.05 : 0), bz + (i > 2 ? 0.09 : -0.08) + rand(-0.03, 0.03), 1, 1, 1, 8);
+  for(const d of [-1,1]){
+    const x=d*1.20;
+    addSculptBox(g,aged,.87,.15,1.04,x,1.11,0,0,d*.07,0,.018);
+    for(let j=0;j<4;j++){
+      const col=j%2===0?fabric:stitch;
+      addSculptBox(g,col,.18,.26,.64,x+(j-1.5)*.176,1.28,-.03,0,d*.07,d*.035,.025);
     }
   }
-  for (let i = 0; i < 4; i++) addBox(g, i % 2 ? clothL : cloth, 0.28, 0.38, 0.025, -W * 0.34 + i * (W * 0.66 / 3), 1.35, D * 0.2, 0, 0, 0.06);
-  for (let i = 0; i < 3; i++) addCyl(g, new THREE.MeshStandardMaterial({ color: 0x9b6a3c, roughness: 0.5 }), 0.075, 0.09, 0.2, -W * 0.3 + i * 0.22, 1.11, -D * 0.32, 0, 0, 0, 10);
-  const sack = addSphere(g, MAT.sack, 0.28, -hx - 0.02, 0.2, hz * 0.4, 1.1, 0.75, 0.9, 10); sack.rotation.y = 0.4;
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  addSculptBox(g,frame,.53,.28,.71,.02,1.185,.14,0,.13,0,.048);
+  addSculptBox(g,stitch,.50,.032,.63,.02,1.337,.14,0,.13,0,.012);
+  addSculptBox(g,stitch,.46,.093,.028,0,.52,.858,0,0,0,.004);
+  addBox(g,frame,.270,.024,.006,0,.52,.877);
+  for(const x of [-.17,.17])addBox(g,aged,.030,.037,.007,x,.52,.879);
+  batchViewModel(g);
+  g.rotation.y=alongZ?Math.PI/2:0;
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   return g;
 }
 
 function createFountainProp() {
-  const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ color: 0xb99b72, roughness: 0.92 });
-  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x8f7452, roughness: 0.95 });
-  const water = new THREE.MeshStandardMaterial({ color: 0x2f8ba3, roughness: 0.12, metalness: 0.35, emissive: 0x0b2f3a, emissiveIntensity: 0.5, transparent: true, opacity: 0.9 });
-  addCyl(g, stoneDark, 2.0, 2.08, 0.22, 0, 0.11, 0, 0, 0, 0, 8);
-  addCyl(g, stone, 1.92, 1.92, 0.62, 0, 0.5, 0, 0, 0, 0, 8);
-  addCyl(g, stoneDark, 2.02, 1.95, 0.16, 0, 0.86, 0, 0, 0, 0, 8);
-  addCyl(g, water, 1.72, 1.72, 0.04, 0, 0.955, 0, 0, 0, 0, 28);
-  addCyl(g, stone, 0.36, 0.5, 0.85, 0, 1.2, 0, 0, 0, 0, 10);
-  addCyl(g, stoneDark, 0.7, 0.2, 0.22, 0, 1.68, 0, 0, 0, 0, 12);
-  addCyl(g, water, 0.57, 0.57, 0.035, 0, 1.805, 0, 0, 0, 0, 22);
-  addCyl(g, stone, 0.12, 0.17, 0.55, 0, 2.02, 0, 0, 0, 0, 8);
-  addSphere(g, stoneDark, 0.2, 0, 2.34, 0, 1, 1.15, 1, 12);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    addBox(g, new THREE.MeshStandardMaterial({ color: 0x3a7d8c, roughness: 0.7 }), 0.24, 0.02, 0.34, Math.cos(a) * 1.82, 0.945, Math.sin(a) * 1.82, 0, -a + Math.PI / 2, 0);
+  const g=new THREE.Group();
+  const stone=new THREE.MeshStandardMaterial({color:0xcab394,roughness:.92});
+  const cut=new THREE.MeshStandardMaterial({color:0xe4c7a0,roughness:.88});
+  const dark=new THREE.MeshStandardMaterial({color:0x705b46,roughness:.92});
+  const tile=new THREE.MeshStandardMaterial({color:0x427e83,roughness:.60});
+  const copper=new THREE.MeshStandardMaterial({color:0xa57448,roughness:.52,metalness:.36});
+  const water=new THREE.MeshStandardMaterial({color:0x2a727d,roughness:.18,metalness:.35,emissive:0x163943,emissiveIntensity:.38});
+  addCyl(g,dark,2.07,2.1,.17,0,.085,0,0,0,0,16);
+  addCyl(g,stone,2.00,2.05,.65,0,.48,0,0,0,0,16);
+  addCyl(g,tile,2.01,2.01,.090,0,.713,0,0,0,0,24);
+  addCyl(g,cut,2.09,2.03,.142,0,.891,0,0,0,0,20);
+  addCyl(g,water,1.85,1.84,.030,0,.962,0,0,0,0,24);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    addSculptBox(g,i%2!==0?tile:cut,.19,.123,.022,1.997*Math.sin(a),.67,1.997*Math.cos(a),0,a,0,.004);
   }
-  const rippleMat = new THREE.MeshBasicMaterial({ color: 0xd8f2f7, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
-  for (let i = 0; i < 3; i++) {
-    const ripple = new THREE.Mesh(new THREE.RingGeometry(0.5 + i * 0.38, 0.55 + i * 0.38, 24), rippleMat);
-    ripple.rotation.x = -Math.PI / 2; ripple.position.y = 0.98;
-    g.add(ripple);
+  addCyl(g,stone,.68,.75,.18,0,1.07,0,0,0,0,8);
+  addCyl(g,cut,.37,.53,.69,0,1.485,0,0,0,0,8);
+  addCyl(g,tile,.66,.35,.19,0,1.88,0,0,0,0,12);
+  addCyl(g,water,.53,.53,.026,0,1.99,0,0,0,0,24);
+  addCyl(g,copper,.144,.225,.47,0,2.225,0,0,0,0,8);
+  addSphere(g,copper,.18,0,2.43,0,1,.78,1,10);
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2;
+    addCyl(g,copper,.047,.053,.22,.15*Math.sin(a),2.26,.15*Math.cos(a),Math.PI/2,a,0,8);
   }
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + 0.4;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dust, color: 0xcdeaf2, transparent: true, opacity: 0.55, depthWrite: false }));
-    sp.position.set(Math.cos(a) * 0.55, 1.86, Math.sin(a) * 0.55); sp.scale.set(0.36, 0.36, 1);
-    g.add(sp);
+  const ripple=new THREE.MeshBasicMaterial({color:0xb8e3df,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide});
+  for(let i=0;i<2;i++){
+    const m=new THREE.Mesh(new THREE.RingGeometry(.82+i*.48,.845+i*.48,24),ripple);
+    m.rotation.x=-Math.PI/2;m.position.y=.981;g.add(m);
   }
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  batchViewModel(g);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=!o.material.transparent;o.receiveShadow=!o.material.transparent;}});
   return g;
 }
 
@@ -1391,32 +1668,36 @@ function createBarrelProp(x, z, color = 0x3d5068) {
   return g;
 }
 
-function createLanternString(x1, z1, x2, z2, y, count = 9, sag = 0.55) {
-  const g = new THREE.Group();
-  const merger = new MeshMerger();
-  const wireMat = new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: 0.8 });
-  const glowMat = new THREE.MeshStandardMaterial({ color: 0xffcf7a, emissive: 0xff9e3a, emissiveIntensity: 1.9, roughness: 0.5 });
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1f, roughness: 0.7 });
-  let prev = null;
-  const up = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i <= count; i++) {
-    const t = i / count;
-    const x = lerp(x1, x2, t), z = lerp(z1, z2, t), yy = y - Math.sin(Math.PI * t) * sag;
-    const p = new THREE.Vector3(x, yy, z);
-    if (prev) {
-      const dir = p.clone().sub(prev); const len = dir.length();
-      const wgeo = new THREE.CylinderGeometry(0.012, 0.012, len, 5);
-      const q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize());
-      const wm = new THREE.Matrix4().compose(prev.clone().addScaledVector(dir, 0.5), q, new THREE.Vector3(1, 1, 1));
-      merger.add(wgeo, wireMat, wm); wgeo.dispose();
+function createLanternString(x1,z1,x2,z2,y,count=9,sag=.55){
+  const g=new THREE.Group(), merger=new MeshMerger();
+  const wire=new THREE.MeshStandardMaterial({color:0x49392c,roughness:.86});
+  const frame=new THREE.MeshStandardMaterial({color:0x835a38,metalness:.43,roughness:.53});
+  const glass=new THREE.MeshStandardMaterial({color:0xf5b872,emissive:0xca722f,emissiveIntensity:.62,roughness:.45});
+  const accent=new THREE.MeshStandardMaterial({color:0x44737a,metalness:.30,roughness:.5});
+  let prev;
+  const up=new THREE.Vector3(0,1,0);
+  for(let i=0;i<=count;i++){
+    const t=i/count,x=lerp(x1,x2,t),z=lerp(z1,z2,t),yy=y-Math.sin(Math.PI*t)*sag;
+    const p=new THREE.Vector3(x,yy,z);
+    if(prev){
+      const d=p.clone().sub(prev), geo=new THREE.CylinderGeometry(.012,.012,d.length(),5);
+      const q=new THREE.Quaternion().setFromUnitVectors(up,d.clone().normalize());
+      merger.add(geo,wire,new THREE.Matrix4().compose(prev.clone().addScaledVector(d,.5),q,new THREE.Vector3(1,1,1)));
+      geo.dispose();
     }
-    prev = p;
-    if (i > 0 && i < count) {
-      merger.addGeo(new THREE.CylinderGeometry(0.035, 0.045, 0.06, 8), capMat, x, yy - 0.06, z);
-      merger.addGeo(new THREE.SphereGeometry(0.085, 10, 8), glowMat, x, yy - 0.16, z, 0, 0, 0, 0.85, 1.2, 0.85);
-      merger.addGeo(new THREE.CylinderGeometry(0.03, 0.035, 0.035, 8), capMat, x, yy - 0.265, z);
+    prev=p;
+    if(i===0||i===count)continue;
+    const a=Math.PI/6+(i%2)*.24;
+    merger.addGeo(new THREE.CylinderGeometry(.025,.031,.066,6),wire,x,yy-.038,z);
+    merger.addGeo(new THREE.CylinderGeometry(.062,.109,.057,6),frame,x,yy-.096,z,0,a,0);
+    merger.addGeo(new THREE.CylinderGeometry(.091,.075,.151,6),glass,x,yy-.189,z,0,a,0);
+    merger.addGeo(new THREE.CylinderGeometry(.103,.082,.035,6),frame,x,yy-.264,z,0,a,0);
+    merger.addGeo(new THREE.CylinderGeometry(.049,.025,.041,6),accent,x,yy-.300,z,0,a,0);
+    for(let j=0;j<6;j++){
+      const angle=j*Math.PI/3+a;
+      merger.addBox(frame,.013,.168,.013,x+Math.sin(angle)*.086,yy-.182,z+Math.cos(angle)*.086,0,angle,0);
     }
   }
-  merger.build(g, false, false);
+  merger.build(g,false,false);
   return g;
 }

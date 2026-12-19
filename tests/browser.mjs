@@ -22,13 +22,27 @@ try {
  const port=await retry(()=>fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split(/\r?\n/)[0]);
  const pg=await retry(async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.type==='page'));
  ws=new WebSocket(pg.webSocketDebuggerUrl);
- await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('Edge DevTools connection timed out')),12000);
+   ws.onopen=()=>{clearTimeout(timer);resolve();};
+   ws.onerror=()=>{clearTimeout(timer);reject(Error('Edge DevTools connection failed'));};
+ });
+ ws.onclose=()=>{
+   for(const [,fail,method] of pending.values()) fail(Error('Edge DevTools closed waiting for '+method));
+   pending.clear();
+ };
  ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.id&&pending.has(m.id)){const [ok,bad]=pending.get(m.id);pending.delete(m.id);m.error?bad(Error(m.error.message)):ok(m.result);return;}
  if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);
  if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')errors.push(m.params.args.map(x=>x.value||x.description).join(' '));
  if(m.method==='Network.requestWillBeSent'&&/^https?:/i.test(m.params.request.url))external.push(m.params.request.url);
  };
- const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,[resolve,reject]);ws.send(JSON.stringify({id:n,method,params}));});
+ const call=(method,params={})=>new Promise((resolve,reject)=>{
+   const n=++id, timeout=method==='Runtime.evaluate' ? 120000 : 30000;
+   const timer=setTimeout(()=>{pending.delete(n);reject(Error('Timed out waiting for '+method));},timeout);
+   const fail=e=>{clearTimeout(timer);pending.delete(n);reject(e);};
+   pending.set(n,[v=>{clearTimeout(timer);resolve(v);},fail,method]);
+   try {ws.send(JSON.stringify({id:n,method,params}));} catch(e){fail(e);}
+ });
  const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  const press=async (type,key,code,vk)=>call('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});
  const key=async(key,code,vk)=>{await press('keyDown',key,code,vk);await press('keyUp',key,code,vk);};
@@ -69,6 +83,17 @@ try {
  if(JSON.stringify(before)===JSON.stringify(out.otherMove||after))throw Error('Player did not move after keyboard input.');
  out.move={before,after};out.render=await ev('({calls:__DP.renderStats?.drawCalls??__DP.renderer.info.render.calls, triangles:__DP.renderStats?.triangles??__DP.renderer.info.render.triangles,frames:__DP.frameCount,webgl:__DP.renderer.capabilities.isWebGL2})');
  if(process.argv[3]){const p=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.argv[3],Buffer.from(p.data,'base64'));}
+ const tour=process.env.DUST_TOUR;
+ if(tour){
+  fs.mkdirSync(tour,{recursive:true});
+  // Keep the frames comparable and clear; this is a visual QA tour, not a live match.
+  for(const [label,x,z,yaw] of [['ct-spawn',-1,-44,0],['t-spawn',-1,42,Math.PI],['a-site',34,-26,-Math.PI/2],['b-site',-31,-30,Math.PI/2],['mid-market',-7,4,-.55]]){
+   await ev(`(()=>{const d=__DP;d.startMatch({startingSide:${JSON.stringify(label==='t-spawn'?'T':'CT')}});d.beginLivePhase();d.G.fallbackLock=false;d.bots.forEach(b=>{b.mesh.root.visible=false;});d.debug.give(${JSON.stringify(label==='t-spawn'?'glock':'usp')},false,false,[0,0,0,0]);d.player.pos.set(${x},0,${z});d.player.yaw=${yaw};d.player.pitch=.03;d.player.vel.set(0,0,0);d.updatePlayer(0);d.updateHUD(true);d.renderScene();})()`);
+   const capture=await call('Page.captureScreenshot',{format:'jpeg',quality:77});
+   fs.writeFileSync(path.join(tour,label+'.jpg'),Buffer.from(capture.data,'base64'));
+  }
+  out.visualTour=5;
+ }
  const src=process.argv[4]||fileURLToPath(new URL('./browser-scenarios.js',import.meta.url));if(src!=='--smoke')out.scenarios=await ev(fs.readFileSync(src,'utf8'));
  out.errors=errors;out.external=external;
  console.log(JSON.stringify(out,null,2));

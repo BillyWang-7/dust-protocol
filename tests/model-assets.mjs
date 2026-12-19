@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const read=(file)=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
+const ctx=vm.createContext({console,assert});
+const engine=read('vendor/three.min.js').replace(/^console\.warn\(/,'void (');
+vm.runInContext(engine,ctx,{filename:'three.min.js'});
+const assets=['core','textures','models','map-layout','map'].map(n=>read('src/js/'+n+'.js')).join('\n');
+vm.runInContext(assets+`
+  const meshCount=root=>{let n=0;root.traverse(o=>{if(o.isMesh)n++;});return n;};
+  function verifyMesh(root,label){
+    root.traverse(o=>{
+      if(!o.isMesh || !o.visible)return;
+      for(const name of ['position','normal']){
+        const attribute=o.geometry.getAttribute(name);
+        assert.ok(attribute && attribute.count>0 && attribute.array.every(Number.isFinite),label+': invalid '+name);
+      }
+    });
+    const bounds=new THREE.Box3().setFromObject(root);
+    assert.ok(!bounds.isEmpty(),label+': empty bounds');
+    return bounds.getSize(new THREE.Vector3());
+  }
+  // Canvas textures are supplied at runtime; simple placeholders suffice for topology validation.
+  TEX.flare=new THREE.Texture();
+  TEX.kitWeave=new THREE.Texture();
+  TEX.glow=new THREE.Texture();
+  vmScene=new THREE.Scene();
+  buildViewModels();
+  const weapons=Object.keys(WEAPONS).filter(id=>WEAPONS[id].kind==='gun');
+  assert.equal(weapons.length,20);
+  const outlines=new Map();
+  for(const id of weapons){
+    const m=VM_MODELS[id],w=createWorldGun(id);
+    assert.ok(m&&m.muzzle&&meshCount(m.inner)<35,id+': viewmodel interface/budget');
+    verifyMesh(m.inner,id+' first-person');
+    assert.ok(meshCount(w.group)<=3,id+': dropped weapon budget');
+    const dimensions=verifyMesh(w.group,id+' world');
+    // Millimetre-quantized bounds catch accidental fallbacks to the same world model.
+    const key=dimensions.toArray().map(x=>Math.round(x*1000)).join(',');
+    assert.ok(!outlines.has(key),id+' has same outline bounds as '+outlines.get(key));
+    outlines.set(key,id);
+  }
+  for(const id of ['knife','he','flash','smoke','molotov']){
+    assert.ok(VM_MODELS[id],id+': missing');
+    verifyMesh(VM_MODELS[id].inner,id);
+  }
+  assert.notEqual(VM_MODELS.aug.muzzle.z,VM_MODELS.sg553.muzzle.z);
+  const CTsleeve=VM.sleeve.color.getHex();
+  setViewModelFaction(TT);
+  assert.notEqual(CTsleeve,VM.sleeve.color.getHex());
+  for(const team of [CT,TT]){
+    const actor=createBotMesh(team,team===CT?'m4a4':'ak47',0);
+    verifyMesh(actor.root,team+' actor');
+    assert.equal(actor.roleKit.visible,false,team+' unassigned role has no kit');
+    const roleDimensions=new Set(), shared=new Map();
+    for(const role of ['entry','support','anchor','scout','carrier']){
+      setBotRoleVisual(actor,role,role==='carrier');
+      assert.equal(actor.roleVisual,role);
+      assert.ok(actor.roleKit.visible&&meshCount(actor.roleKit)===1,role+' draw budget');
+      const size=verifyMesh(actor.roleKit,team+' '+role+' costume');
+      assert.ok(size.x<.83&&size.y<.67&&size.z<.72,role+' costume envelope');
+      roleDimensions.add(size.toArray().map(v=>v.toFixed(3)).join(','));
+      shared.set(role,actor.roleKit.geometry);
+    }
+    assert.equal(roleDimensions.size,5,'five distinct costume silhouette envelopes');
+    const roleActor=createBotMesh(team,team===CT?'m4a4':'ak47',2);
+    for(const [input,canonical] of Object.entries({splitLead:'entry',trade:'support',rotator:'anchor',flank:'scout',carrier:'support'})){
+      setBotRoleVisual(roleActor,input);
+      assert.equal(roleActor.roleVisual,canonical,input+' visual alias');
+      assert.equal(roleActor.roleKit.geometry,shared.get(canonical),canonical+' baked geometry reuse');
+    }
+    setBotRoleVisual(roleActor,'entry',true);
+    assert.equal(roleActor.roleKit.geometry,shared.get('carrier'),'true objective ownership takes visual precedence');
+    setBotRoleVisual(roleActor,'');
+    assert.equal(roleActor.roleKit.visible,false,'unassigned role restores base uniform');
+    assert.equal(roleActor.pack.visible,false,'kit setter does not mutate objective logic');
+
+  }
+  for(const dir of [false,true]){
+    const stall=createMarketStall(dir,0);
+    assert.ok(meshCount(stall)<=6,'stall draw budget');
+    const size=verifyMesh(stall,'stall '+dir);
+    assert.ok(size.x<=(dir?1.86:3.72)&&size.z<=(dir?3.72:1.86)&&size.y<=1.55,'stall envelope');
+  }
+  const fountain=createFountainProp();
+  assert.ok(meshCount(fountain)<=8,'fountain draw budget');
+  const water=verifyMesh(fountain,'fountain');
+  assert.ok(water.x<=4.201&&water.z<=4.201&&water.y<=2.80,'fountain envelope');
+  const lantern=createLanternString(-11.5,-3,13.5,-3,5.0);
+  assert.ok(meshCount(lantern)<=4,'lantern material batches');
+  assert.ok(verifyMesh(lantern,'lantern line').y<.90,'lantern clearance');
+  const palm=createPalm(60,6,14.2,1.5);
+  assert.equal(meshCount(palm),2);
+  const first=verifyMesh(palm,'palm');
+  const second=verifyMesh(createPalm(60,6,14.2,1.5),'duplicate palm');
+  assert.ok(first.equals(second),'palm coordinate seed');
+  const objective=createBombMesh();
+  verifyMesh(objective,'objective marker');
+  for(const key of ['led','ledMat','ledGlow','glowMat'])assert.ok(objective.userData[key],key+' objective interface');
+  console.log('Asset checks passed: 25 first-person models, 20 distinct world dimensions, 2 factions, 10 faction-role kits, 5 prop checks.');
+`,ctx,{filename:'model-assets'});

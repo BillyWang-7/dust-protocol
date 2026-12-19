@@ -6,26 +6,28 @@ let frameCount = 0;
 
 const GRAPHICS_STORAGE = 'dust_protocol_video_v1';
 const GRAPHICS_DEFAULT = 'auto';
-const GRAPHICS_TIERS = {
-  quality: { ratio: 1.5, shadowEvery: 2 },
-  auto: [
-    { ratio: 1.25, shadowEvery: 2 },
-    { ratio: 1.0, shadowEvery: 4 },
-    { ratio: 0.82, shadowEvery: 0 }
-  ],
-  performance: { ratio: 0.75, shadowEvery: 0 }
-};
+// Each profile has a measured-cost knob rather than a different view distance
+// or effect opacity: smoke, foliage and character visibility stay consistent.
+const GRAPHICS_TIERS = Object.freeze({
+  performance: { scale: 0.75, ratio: 1, pixels: 2304000, shadowSize: 0, shadowHz: 0, aniso: 1, skyDetail: 0 },
+  balanced:    { scale: 1.00, ratio: 1.25, pixels: 3686400, shadowSize: 1024, shadowHz: 20, aniso: 4, skyDetail: 0 },
+  quality:     { scale: 1.12, ratio: 1.5, pixels: 5308416, shadowSize: 2048, shadowHz: 30, aniso: 8, skyDetail: 0.48 },
+  ultra:       { scale: 1.40, ratio: 2, pixels: 8294400, shadowSize: 4096, shadowHz: 60, aniso: 16, skyDetail: 0.72 }
+});
+const GRAPHICS_AUTO = ['quality', 'balanced', 'performance'];
+const validGraphicsPreset = key => key === 'auto' || Object.prototype.hasOwnProperty.call(GRAPHICS_TIERS, key);
 const reducedMenuMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const video = {
   preset: GRAPHICS_DEFAULT, lighting: 'day', tier: 0, windowMs: 0, samples: 0,
-  fastWindows: 0, slowWindows: 0, dirty: true, lastMode: '', lastDraw: 0
+  fastWindows: 0, slowWindows: 0, dirty: true, lastMode: '', lastDraw: 0, lastShadow: -Infinity
 };
 let sceneLights = null;
+let videoTextures = new Set();
 
 function readVideoSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(GRAPHICS_STORAGE) || '{}') || {};
-    if (['auto', 'quality', 'performance'].includes(saved.preset)) video.preset = saved.preset;
+    if (typeof saved.preset === 'string' && validGraphicsPreset(saved.preset)) video.preset = saved.preset;
     if (saved.lighting === 'dusk') video.lighting = 'dusk';
   } catch (_) { /* Private/offline browser profiles may disable storage. */ }
 }
@@ -34,21 +36,45 @@ function saveVideoSettings() {
     localStorage.setItem(GRAPHICS_STORAGE, JSON.stringify({ preset: video.preset, lighting: video.lighting }));
   } catch (_) { /* Presets still work without persistence. */ }
 }
-function graphicsTier() {
-  return video.preset === 'auto' ? GRAPHICS_TIERS.auto[video.tier] : GRAPHICS_TIERS[video.preset];
-}
+function graphicsTierName() { return video.preset === 'auto' ? GRAPHICS_AUTO[video.tier] : video.preset; }
+function graphicsTier() { return GRAPHICS_TIERS[graphicsTierName()]; }
 function requestSceneFrame() { video.dirty = true; }
 function applyGraphicsTier() {
   if (!renderer) return;
   const tier = graphicsTier();
-  const ratio = Math.min(Math.max(0.5, window.devicePixelRatio || 1), tier.ratio);
+  const width = Math.max(1, window.innerWidth);
+  const height = Math.max(1, window.innerHeight);
+  const hardware = renderer.capabilities;
+  const ratio = Math.min(
+    Math.max(0.5, window.devicePixelRatio || 1) * tier.scale,
+    tier.ratio, Math.sqrt(tier.pixels / (width * height)),
+    hardware.maxTextureSize / Math.max(width, height)
+  );
   if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) renderer.setPixelRatio(ratio);
-  renderer.shadowMap.enabled = tier.shadowEvery > 0;
+  renderer.shadowMap.enabled = tier.shadowSize > 0;
+  if (sceneLights) {
+    sceneLights.uniforms.skyDetail.value = tier.skyDetail;
+    const shadow = sceneLights.sun.shadow;
+    const size = Math.min(tier.shadowSize, hardware.maxTextureSize);
+    // Three allocates the target once; changing mapSize alone keeps the old storage.
+    if (!size || shadow.mapSize.x !== size) {
+      if (shadow.map) { shadow.map.dispose(); shadow.map = null; }
+      if (shadow.mapPass) { shadow.mapPass.dispose(); shadow.mapPass = null; }
+      if (size) shadow.mapSize.set(size, size);
+    }
+  }
+  const aniso = Math.max(1, Math.min(tier.aniso, hardware.getMaxAnisotropy()));
+  for (const texture of videoTextures) {
+    if (texture.anisotropy === aniso) continue;
+    texture.anisotropy = aniso;
+    texture.needsUpdate = true;
+  }
   renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
+  video.lastShadow = -Infinity;
   requestSceneFrame();
 }
 function setGraphicsPreset(preset) {
-  if (!['auto', 'quality', 'performance'].includes(preset) || preset === video.preset) return;
+  if (!validGraphicsPreset(preset) || preset === video.preset) return;
   video.preset = preset;
   video.tier = 0;
   video.fastWindows = video.slowWindows = video.samples = video.windowMs = 0;
@@ -57,22 +83,40 @@ function setGraphicsPreset(preset) {
   syncVideoUI();
 }
 function collectFrameTiming(dt) {
-  if (video.preset !== 'auto' || dt <= 0 || dt > 0.25) return;
-  video.windowMs += dt * 1000;
+  if (video.preset !== 'auto' || dt <= 0) return;
+  // Isolated loading/OS hitches are capped, not discarded: even a genuinely
+  // slow machine must accumulate enough evidence to choose a cheaper tier.
+  video.windowMs += Math.min(dt, 0.25) * 1000;
   video.samples++;
   if (video.windowMs < 1200 || video.samples < 10) return;
   const mean = video.windowMs / video.samples;
   video.windowMs = video.samples = 0;
   video.slowWindows = mean > 24 ? video.slowWindows + 1 : 0;
-  video.fastWindows = mean < 15.8 ? video.fastWindows + 1 : 0;
+  video.fastWindows = mean < 18.5 ? video.fastWindows + 1 : 0;
   let next = video.tier;
-  if (video.slowWindows >= 2) next = Math.min(GRAPHICS_TIERS.auto.length - 1, next + 1);
+  if (video.slowWindows >= 2) next = Math.min(GRAPHICS_AUTO.length - 1, next + 1);
   if (video.fastWindows >= 6) next = Math.max(0, next - 1);
   if (next === video.tier) return;
   video.tier = next;
   video.fastWindows = video.slowWindows = 0;
   applyGraphicsTier();
   syncVideoUI();
+}
+
+function captureVideoTextures() {
+  // Use existing mipmapped world maps; the setting never rewrites artwork,
+  // uploads smoke sprites, or changes gameplay objects and shading palettes.
+  videoTextures = new Set();
+  scene.traverse(obj => {
+    if (!obj.material) return;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const material of materials) {
+      if (!material.isMeshStandardMaterial) continue;
+      for (const map of [material.map, material.bumpMap, material.normalMap]) {
+        if (map?.isTexture && map.generateMipmaps) videoTextures.add(map);
+      }
+    }
+  });
 }
 
 function captureSceneLighting() {
@@ -119,8 +163,12 @@ function setSceneLighting(lighting) {
 function getRenderStats() {
   return {
     preset: video.preset, lighting: video.lighting, tier: video.tier,
-    pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
-    shadowEvery: graphicsTier().shadowEvery,
+    profile: graphicsTierName(), pixelRatio: renderer.getPixelRatio(),
+    shadows: renderer.shadowMap.enabled, shadowHz: graphicsTier().shadowHz,
+    shadowSize: renderer.shadowMap.enabled ? sceneLights?.sun.shadow.mapSize.x || 0 : 0,
+    shadowTarget: sceneLights?.sun.shadow.map?.width || 0,
+    anisotropy: videoTextures.values().next().value?.anisotropy || 1,
+    skyDetail: sceneLights?.uniforms.skyDetail.value || 0,
     drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles
   };
 }
@@ -134,7 +182,7 @@ function initRenderer() {
   applyGraphicsTier();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // shadow pass is the most expensive part of the frame; refresh it every other frame (visually indistinguishable)
+  // Scheduled in milliseconds so 120 Hz players don't pay double for the same shadows.
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -179,39 +227,22 @@ function stepSim(dt) {
   G.time += dt;
   processTimers();
   updateRound(dt);
-  if (G.state !== 'playing') return;
-  if (G.phase === 'roundEnd') {
-    updatePlayer(dt);
-    if (player.alive) handleShooting();
-    updateProjectiles(dt);
-    updateSmokes(dt);
-    updateFires(dt);
-    updateBots(dt);
-    updateSpotted();
-    updateFx(dt);
-    updateDust(dt, camera.position);
-    G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
-    updateSmokeOcclusion();
-    input.firePressed = false;
-    return;
-  }
-  if (player.alive) {
-    updatePlayer(dt);
-    handleShooting();
-  } else {
-    updatePlayer(dt);
-    updateSpectate(dt);
-  }
+  if (G.state !== 'playing') { input.firePressed = false; return false; }
+  updatePlayer(dt);
+  if (player.alive) handleShooting();
+  else updateSpectate(dt);
   updateProjectiles(dt);
   updateSmokes(dt);
   updateFires(dt);
   updateBots(dt);
+  if (G.phase !== 'buy') { updateBomb(dt); updatePickups(dt); } // resolve after players/bots establish current-tick intent
   updateSpotted();
   updateFx(dt);
   updateDust(dt, camera.position);
   G.dmgFlash = damp(G.dmgFlash, 0, 4, dt);
   updateSmokeOcclusion();
   input.firePressed = false;
+  return G.state === 'playing' && !G.paused && !G.buyOpen;
 }
 
 function renderScene() {
@@ -231,8 +262,8 @@ function mainLoop(now) {
   requestAnimationFrame(mainLoop);
   const rawDt = lastFrameT ? (now - lastFrameT) / 1000 : 0;
   lastFrameT = now;
-  const dt = Math.min(rawDt > 0 ? rawDt : 0.016, 0.05);
   if (document.hidden) {
+    simulationClock.reset();
     video.lastMode = '';
     video.windowMs = video.samples = video.fastWindows = video.slowWindows = 0;
     return;
@@ -240,7 +271,9 @@ function mainLoop(now) {
   const playing = G.state === 'playing' && !G.paused && !G.buyOpen;
   if (playing) {
     if (video.lastMode === 'playing') collectFrameTiming(rawDt);
-    stepSim(dt);
+    simulationClock.advance(video.lastMode === 'playing' ? rawDt : 1 / 60, stepSim);
+  } else {
+    simulationClock.reset();
   }
   const menu = G.state === 'menu';
   const frozen = !playing && !menu;
@@ -261,9 +294,10 @@ function mainLoop(now) {
     }
   }
   if (G.state === 'playing' || G.state === 'matchEnd') updateHUD(changed);
-  const shadowEvery = graphicsTier().shadowEvery;
-  if (shadowEvery && (changed || frameCount % (menu ? Math.max(4, shadowEvery) : shadowEvery) === 0)) {
+  const shadowHz = graphicsTier().shadowHz;
+  if (shadowHz && (changed || now - video.lastShadow >= 1000 / (menu ? Math.min(15, shadowHz) : shadowHz) - 1)) {
     renderer.shadowMap.needsUpdate = true;
+    video.lastShadow = now;
   }
   renderScene();
   video.lastMode = mode;
@@ -281,6 +315,8 @@ function boot() {
     buildGrid();
     buildWorld();
     captureSceneLighting();
+    captureVideoTextures();
+    applyGraphicsTier();
     applySceneLighting();
     initFx();
     buildViewModels();
@@ -319,7 +355,7 @@ function setupDebugApi() {
     get projectiles() { return projectiles; },
     THREE, refreshBuyMenu, updatePickups, botConsiderGrenade, clearPickups, findPath, planPath,
     dropCurrentWeapon, cyclePickupTarget, defuseDecision, abortDefuse, startOvertime, swapSides, updateTrajPreview, hideTrajPreview, penLayers, trajDots, isBlockedAt,
-    groundHeightAt, launchGrenade, throwParamsFromCamera, botLobPlan, handleShooting, updatePlayer,
+    groundHeightAt, launchGrenade, throwParamsFromCamera, updateProjectiles, botLobPlan, handleShooting, updatePlayer,
     spawnSmoke, updateSmokes, updateSmokeOcclusion, botThrowSetup, botStateUpdate, updateBot, updateBomb, get smokes() { return smokes; },
     botThink, botConsiderClutchWeapon, smokeCovers, defuseDecision, markWeaponKnown, renderScoreboard, showScoreboard,
     triggerCTRotation, updateSpotted,
@@ -328,12 +364,14 @@ function setupDebugApi() {
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
+    get simClock() { return simulationClock.snapshot(); },
+    plantSiteAt, SITE_PLANT_RADIUS, interactPressed, issueOrders,
     get renderStats() { return getRenderStats(); },
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
     pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {
-      start() {
-        startGameFromMenu(true);
+      start(startingSide, exhibition = false) {
+        startGameFromMenu(true, { startingSide, exhibition });
       },
       skipBuy() { beginLivePhase(); },
       teleport(c, r, yaw = Math.PI, pitch = 0) {

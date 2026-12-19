@@ -2,7 +2,7 @@
   'use strict';
   const d=window.__DP, G=d.G, passed=[];
   const must=(ok,n)=>{if(!ok)throw Error(n);passed.push(n);};
-  const fresh=()=>{d.closeBuyMenu();d.startMatch();};
+  const fresh=()=>{d.closeBuyMenu();d.startMatch({startingSide:'CT'});};
   const atSite=(site='A')=>d.tileCenter(...d.PLANT_TILES[site]);
   const plant=(kit=false,fuse=40)=>{
     fresh(); G.phase='planted';
@@ -11,7 +11,44 @@
     d.player.pos.copy(d.bomb.pos);
     Object.assign(d.player,{defusing:true,defuseKit:kit,onGround:true});
   };
+  function roster(side) {return d.bots.filter(b=>b.team===side && b.alive).length+(!G.cpuOnly && d.player.team===side && d.player.alive?1:0);}
+  d.startMatch({startingSide:'T'});
+  must(d.player.team==='T'&&d.player.inv.secondary==='glock'&&roster('CT')===5&&roster('T')===5,'T start has the right pistol and balanced 5v5');
+  const allyIds=d.bots.filter(b=>b.team===d.player.team).map(b=>b.id).join();
+  d.swapSides();
+  must(d.player.team==='CT'&&d.bots.filter(b=>b.team===d.player.team).map(b=>b.id).join()===allyIds,'halftime keeps the same four squadmates');
+  d.startMatch({startingSide:'T',exhibition:true});
+  must(G.cpuOnly&&!d.player.alive&&roster('CT')===5&&roster('T')===5&&d.bots.length===10&&d.bomb.carrier?.isBot,'exhibition has ten equal-seat bots and no human body');
   fresh();
+  must(!G.cpuOnly && d.bots.length===9 && d.player.inv.secondary==='usp' && roster('CT')===5 && roster('T')===5,'normal restart removes the exhibition-only seat');
+  const flags=d.staticWorld.spawnFlags;
+  must(flags.length===2 && new Set(flags.map(f=>f.name)).size===2 &&
+    flags.every(f=>f.parent&&f.visible&&f.name.startsWith('spawn-flag-')),'one actual world banner at each spawn');
+  const wallIndex=d.staticWorld.wallTops.findIndex(x=>x>6);
+  const wp=d.tileCenter(wallIndex%56,Math.floor(wallIndex/56));
+  const wallHit=d.rayWorld(new d.THREE.Vector3(wp.x,9,wp.z),new d.THREE.Vector3(0,-1,0));
+  must(wallIndex>=0 && wallHit && !wallHit.isGround && wallHit.point.y>=d.staticWorld.wallTops[wallIndex]-.01 &&
+    d.physicalBlockedAt(wp.x,wp.z,.06,wallHit.point.y-.04) &&
+    !d.physicalBlockedAt(wp.x,wp.z,.06,wallHit.point.y+.09),'tall wall collision agrees with visible cap and merlon');
+  const fx=0,fz=-2;
+  const cap=d.rayWorld(new d.THREE.Vector3(fx,4,fz),new d.THREE.Vector3(0,-1,0));
+  must(cap && !cap.isGround && Math.abs(cap.point.y-2.57)<.02 && cap.normal.y>.9,'vertical ray meets the visible fountain spout top');
+  must(!d.rayWorld(new d.THREE.Vector3(fx+.7,2.4,fz-1.4),new d.THREE.Vector3(0,0,1),2.8),
+    'shot clears air beside the fountain top');
+  G.phase='live';G.traj=true;
+  d.player.pos.set(-1,0,-46.8);d.player.vel.set(0,0,0);d.player.yaw=0;d.player.pitch=0;
+  d.camera.position.set(-1,1.62,-46.8);
+  d.player.inv.nades.smoke=1;d.player.slot='smoke';d.player.drawT=0;
+  d.updateTrajPreview();
+  const preview=d.trajDots.filter(dot=>dot.mesh.visible).map(dot=>({pos:dot.mesh.position.clone(),color:dot.mat.color.getHex()}));
+  d.throwNade();
+  for(let i=0;i<3;i++)d.updateProjectiles(1/60);
+  const thrown=d.projectiles[0];
+  must(preview.length>8 && preview[0].color===0xff925c && thrown?.bounced>0 &&
+    preview[1].pos.distanceTo(thrown.pos)<.002,'actual wall throw follows the drawn route after a bounce');
+  fresh();
+  const legend=document.getElementById('keyHint'), hint=legend?.getBoundingClientRect(), ammo=document.getElementById('ammoBox').getBoundingClientRect(), vitals=document.getElementById('vitals').getBoundingClientRect();
+  must(!legend||getComputedStyle(legend).display==='none'||(hint.left>=vitals.right && hint.right<=ammo.left),'bottom HUD hints do not overlap weapon or health panels');
   const start=d.player.money;
   d.buyItem('flash');d.buyItem('flash');d.buyItem('flash');
   must(d.player.inv.nades.flash===2 && d.player.money===start-400,'two flashes fit the shared inventory cap');
@@ -61,6 +98,26 @@
   fresh();d.beginLivePhase();
   const f=d.igniteFire(atSite(),d.player);
   must((f||d.fires[0])?.radius===3.8&&d.C4_BLAST_LETHAL===11&&d.C4_BLAST_MAX===30,'fire and blast geometry unchanged');
+  const smokePos=atSite();
+  d.spawnSmoke(smokePos);d.updateSmokes(.6);d.updateFires(.02);
+  must(d.fires.length===0,'established smoke extinguishes covered fire');
+  fresh();d.beginLivePhase();d.player.team='T';d.player.pos.copy(atSite());
+  d.bomb.state='carried';d.bomb.carrier=d.player;
+  const nearby=d.spawnPickup('nade','flash',d.player.pos,{count:1,delay:0});
+  d.player.nearPickup=nearby;
+  must(!d.interactPressed() && d.pickups.includes(nearby),'objective interaction takes priority over nearby loot');
+  let divider=null;
+  for(let r=1;r<55&&!divider;r++)for(let c=1;c<55&&!divider;c++) {
+    const grid=d.staticWorld.grid;
+    if(grid[r][c]!==0)continue;
+    const center=d.tileCenter(c,r);
+    if(grid[r][c-1]===1&&grid[r][c+1]===1)divider={a:{x:center.x-1.015,z:center.z},b:{x:center.x+1.015,z:center.z}};
+    else if(grid[r-1][c]===1&&grid[r+1][c]===1)divider={a:{x:center.x,z:center.z-1.015},b:{x:center.x,z:center.z+1.015}};
+  }
+  must(!!divider,'thin-wall interaction test uses a real divider');
+  d.player.pos.set(divider.a.x,0,divider.a.z);
+  nearby.x=divider.b.x;nearby.z=divider.b.z;d.player.nearPickup=nearby;
+  must(!d.tryPickupNearby() && d.pickups.includes(nearby),'cannot pick up equipment through a wall');
   const preset=(v)=>document.querySelector('#videoMenu [data-video="'+v+'"]');
   preset('performance').click();
   must(d.renderStats.preset==='performance'&&d.renderStats.shadows===false,'performance mode disables dynamic shadows');
