@@ -37,6 +37,7 @@ function openMatchRoster(startingSide, cpuOnly) {
     b.name = b.baseName;
     b.moveSpeed = 4.2;
     b.kills = b.deaths = b.assists = b.damage = b.hitShake = 0;
+    b.enemyDamage = 0;
     b.money = 800; b.looted = b.lootedGun = false;
     ensureBotMesh(b);
   }
@@ -59,7 +60,7 @@ function startMatch(options = {}) {
   G.playerDefused = false;
   G.bestStreak = 0; G.currentStreak = 0;
   G.ctRotateSite = ''; G.ctRotateT = 0; G.lastTPlan = null; G.attackHistory = [];
-  G.stats = { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0 };
+  G.stats = { shots: 0, hits: 0, headHits: 0, headshots: 0, kills: 0, deaths: 0, assists: 0, defuses: 0, plants: 0, damage: 0, enemyDamage: 0 };
   G.flashTimer = 0; G.dmgFlash = 0; G.shake = 0;
   player.team = startingSide; player.assists = 0;
   player.money = 800; player.kills = 0; player.deaths = 0; player.wasDead = false;
@@ -76,6 +77,7 @@ function startMatch(options = {}) {
 }
 
 function startRound(first) {
+  player.damageContrib = {};
   if (typeof TeamRadio !== 'undefined') TeamRadio.reset();
   clearRoundFx();
   G.round++;
@@ -147,7 +149,7 @@ function startRound(first) {
     b.saving = false; b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
     b.throwT = 0; b.gunKick = 0; b.viewPitch = 0; b.nextPlantRouteT = 0; b.flashT = 0; b.rotating = false; b.rotSite = null;
     b.damageContrib = {};
-    b.lastShotT = -10; b.lastNadeRoll = -10; b.nadeCooldown = 0; b.throwT = 0; b.hitShake = 0;
+    b.lastShotT = -10; b.lastNadeRoll = -10; b.nadeCooldown = 0; b.throwT = 0; b.throwKind = null; b.hitShake = 0;
     b.waitUntil = 0; b.pushUntil = 0; b.pushTarget = null; b.retreatUntil = 0; b.retreatFrom = null; b.defuseHoldUntil = 0;
     b.holdT = rand(2.5, 6.0); b.anchorTile = null;
     b.lootTarget = null; b.lootCooldown = 0; b.lootCheckT = rand(0.4, 1.6); b.lootGoal = null; b.specHide = false; b.throughSmoke = false;

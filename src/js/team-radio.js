@@ -1,12 +1,12 @@
 // Team radio reports current gameplay knowledge, not the opponent's hidden state.
 const TeamRadio = (() => {
   const lines=Object.freeze({
-    contact:'发现敌人，准备接应。',contactA:'A点有敌人。',contactB:'B点有敌人。',
-    bombSeenA:'确认，炸弹在A点。',bombSeenB:'确认，炸弹在B点。',bombDropped:'炸弹掉了。',
-    bombPlanted:'炸弹已启动，先找位置。',plantA:'A点下包了，守住。',plantB:'B点下包了，守住。',
+    contact:'发现敌人，准备接应。',contactA:'A 点有敌人。',contactB:'B 点有敌人。',
+    bombSeenA:'确认，炸弹在 A 点。',bombSeenB:'确认，炸弹在 B 点。',bombDropped:'炸弹掉了。',
+    bombPlanted:'炸弹已安放，先确认位置。',plantA:'A 点已下包，守住。',plantB:'B 点已下包，守住。',
     timeLow:'快没时间了，盯紧目标。',roundCTWin:'反恐精英获胜。',roundTWin:'恐怖分子获胜。',
-    reinforceA:'我去支援A点。',
-    reinforceB:'我去支援B点。',
+    reinforceA:'我去支援 A 点。',
+    reinforceB:'我去支援 B 点。',
     utilitySmoke:'我先封烟。',utilityFlash:'闪光准备，别探头。',utilityHE:'手雷准备。',utilityMolotov:'我先铺火。',
     support:'我来掩护。',
     return:'支援结束，我回原位。'

@@ -40,6 +40,16 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   if (attacker && attacker !== entity) {
     if (attacker.isPlayer) G.stats.damage = (G.stats.damage || 0) + eff;
     else if (attacker.isBot) attacker.damage = (attacker.damage || 0) + eff;
+    // Major comparison credits opposing HP only, identically for humans and AI.
+    if (attacker.team !== entity.team) {
+      if (attacker.isPlayer) G.stats.enemyDamage = (G.stats.enemyDamage || 0) + eff;
+      else if (attacker.isBot) attacker.enemyDamage = (attacker.enemyDamage || 0) + eff;
+      const id = attacker.isPlayer ? 'player' : attacker.id;
+      if (id) {
+        const contrib = (entity.damageContrib ||= {});
+        contrib[id] = (contrib[id] || 0) + eff;
+      }
+    }
   }
   if (entity.isPlayer) {
     player.lastDamage = Math.max(0, Math.round(hpBefore - Math.max(0, entity.health)));
@@ -61,11 +71,7 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
   entity.hitShake = Math.min(1.4, (entity.hitShake || 0) + 0.55 + dmg / 90);
   if (attacker && attacker.pos && attacker.team !== entity.team) hearBotSound(entity, attacker.pos, 32, 'impact');
-  if (attacker && attacker !== entity) {
-    const aid = attacker.isPlayer ? 'player' : attacker.id;
-    if (!entity.damageContrib) entity.damageContrib = {};
-    entity.damageContrib[aid] = (entity.damageContrib[aid] || 0) + dmg;
-  }
+
   if (entity.health <= 0) {
     entity.health = 0;
     killBot(entity, attacker, weaponId, zone === 'head', flags);
@@ -81,18 +87,18 @@ function markWeaponKnown(bot) {
   const d = Math.hypot(bot.pos.x - player.pos.x, bot.pos.z - player.pos.z);
   if (d < 46 && losClear(player.pos.x, player.pos.z, bot.pos.x, bot.pos.z, true)) bot.knownWeaponId = bot.weapon;
 }
-function collectAssists(victim, attacker) {
-  const out = [];
-  const contrib = victim.damageContrib || {};
-  for (const id of Object.keys(contrib)) {
-    if (contrib[id] < 40) continue;
-    if (attacker === player && id === 'player') continue;
-    if (attacker && attacker.isBot && id === attacker.id) continue;
+function assistContributors(victim, attacker) {
+  if (!attacker || attacker.team === victim.team) return [];
+  const helpers = [];
+  for (const [id,damage] of Object.entries(victim.damageContrib || {})) {
+    if (damage < 40) continue;
     const helper = id === 'player' ? player : bots.find(b => b.id === id);
-    if (!helper) continue;
-    out.push(helper === player ? '你' : helper.name);
+    if (helper && helper !== attacker && helper.team === attacker.team) helpers.push(helper);
   }
-  return out;
+  return helpers;
+}
+function collectAssists(victim, attacker) {
+  return assistContributors(victim,attacker).map(helper=>helper===player?'你':helper.name);
 }
 function killFlags(flags) {
   const f = flags || {};
@@ -116,12 +122,13 @@ function killPlayer(attacker, weaponId, headshot, flags) {
     addKillfeed({ sys: true, text: `${attacker.name} 误伤队友 你` });
   } else if (attacker && attacker.isBot) {
     attacker.kills++;
-    addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true }, killFlags(flags)));
+    grantAssists(player, attacker);
+    addKillfeed(Object.assign({ assists: collectAssists(player,attacker), killerName: attacker.name, killerTeam: attacker.team, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true }, killFlags(flags)));
   } else if (attacker === player) {
     const selfSrc = weaponId === 'molotov' ? '燃烧瓶' : (weaponId === 'he' ? '高爆手雷' : fmtWeaponShort(weaponId));
-    addKillfeed(Object.assign({ killerName: selfSrc, killerTeam: eTeam, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
+    addKillfeed(Object.assign({ cause: 'self', killerName: selfSrc, killerTeam: eTeam, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
   } else {
-    addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true }, killFlags(flags)));
+    addKillfeed(Object.assign({ cause: 'objective', killerName: 'C4', killerTeam: TT, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true }, killFlags(flags)));
   }
   $('spectateBar').classList.remove('hidden');
   Sound.hurt();
@@ -129,13 +136,7 @@ function killPlayer(attacker, weaponId, headshot, flags) {
 }
 
 function grantAssists(bot, attacker) {
-  const contrib = bot.damageContrib || {};
-  for (const id of Object.keys(contrib)) {
-    if (contrib[id] < 40) continue;
-    if (attacker === player && id === 'player') continue;
-    if (attacker && attacker.isBot && id === attacker.id) continue;
-    const helper = id === 'player' ? player : bots.find(b => b.id === id);
-    if (!helper) continue;
+  for (const helper of assistContributors(bot,attacker)) {
     if (helper === player) {
       player.assists++; G.stats.assists = (G.stats.assists || 0) + 1;
       const rew = 300;
@@ -223,7 +224,7 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
     attacker.money = Math.min(MAX_MONEY, (attacker.money || 800) + wdefKillReward(weaponId));
     addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: bot.name, victimTeam: bot.team }, kf));
   } else {
-    addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: bot.name, victimTeam: bot.team, weaponId: null, headshot: false }, kf));
+    addKillfeed(Object.assign({ cause: 'objective', killerName: 'C4', killerTeam: TT, victimName: bot.name, victimTeam: bot.team, weaponId: null, headshot: false }, kf));
   }
   if (!teamkill) grantAssists(bot, attacker);
   // drop weapon & remaining grenades for pickup

@@ -1,0 +1,22 @@
+.major-sim-profile,.major-sim-series,.major-sim-map,.major-sim-legend{border:1px solid #536671;background:#142932;border-radius:5px;padding:7px 9px;margin:5px 0;}
+.major-sim-profile{grid-column:1/-1;}
+.major-sim-label{display:inline-block;color:#ffdba9;background:#3e392b;border-radius:3px;padding:3px 5px;font-size:10px;}
+.major-sim-profile h4{margin:5px 0;}
+.major-sim-note{color:#b8cfce;font-size:11px;}
+.major-sim-score{color:#ffe0ad;font:700 13px var(--mono);}
+.major-sim-skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:5px;margin:5px 0;}
+.major-sim-skills>div{background:#172f38;border:1px solid #42606a;padding:5px;}
+.major-sim-skills dt{color:#c0d9da;font-size:10px;}
+.major-sim-skills dd{margin:2px 0 0;font:700 13px var(--mono);}
+.major-sim-series summary{cursor:pointer;color:#f7d7a4;font-size:11px;}
+.major-sim-scroll{overflow-x:auto;}
+.major-sim-table{min-width:420px;width:100%;border-collapse:collapse;text-align:right;font:11px var(--mono);}
+.major-sim-table :is(th,td){padding:4px 7px;border-bottom:1px solid #44616a;}
+.major-sim-table th:first-child{text-align:left;}
+.major-sim-table th small{display:block;color:#acc7cc;}
+.major-sim-legend dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 7px;font-size:10px;margin:5px 0;}
+.major-sim-legend dd{margin:0;color:#cfe0e0;}
+.hub-sim-report{grid-column:1/-1;min-width:0;margin-top:3px;padding:5px 6px;border-top:1px solid #416263}
+.hub-sim-report>summary,.hub-model-roster>summary{cursor:pointer;color:#e8c89c;font-size:11px}
+.hub-model-roster{margin-top:8px;border:1px solid #476465;border-radius:5px;padding:6px;min-width:0}
+#majorPeopleGrid>section:last-child{grid-column:1/-1}

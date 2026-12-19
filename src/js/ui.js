@@ -337,22 +337,28 @@ function showHitmarker(kill, head) {
 /* ---------------- killfeed ---------------- */
 function addKillfeed(entry) {
   const el = document.createElement('div');
+  const part = (parent,cls,text)=>{const n=document.createElement('span');n.className=cls;n.textContent=text;parent.append(n);return n;};
   if (entry.sys) {
-    el.className = 'kf ' + (entry.team === CT ? 'ct' : 't');
-    el.innerHTML = `<span class="sys">${entry.text}</span>`;
+    const kind=entry.kind==='objective'?'目标':entry.assist?'助攻':'提示';
+    el.className='kf kf-note'+(entry.assist?' assist':'')+(entry.kind==='objective'?' objective':'');
+    part(el,'kf-label',kind);part(el,'sys',entry.text);
   } else {
-    el.className = 'kf ' + (entry.killerTeam === CT ? 'ct' : 't') + (entry.me || entry.assist ? ' me' : '');
-    const wIco = (entry.weaponId && typeof weaponIconSvg === 'function') ? weaponIconSvg(entry.weaponId) : '';
-    let html = `<span class="k">${escDisplay(entry.killerName)}</span>`;
-    if (entry.assists && entry.assists.length) html += `<span class="asst">+ ${entry.assists.map(escDisplay).join(' + ')}</span>`;
-    html += `<span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
-    if (entry.wallbang) html += '<span class="kb">穿墙</span>';
-    if (entry.smokeKill) html += '<span class="sm">穿烟</span>';
-    if (entry.blindShooter) html += '<span class="fl">盲杀</span>';
-    if (entry.headshot) html += '<span class="hs">爆头</span>';
-    html += `<span class="v">${escDisplay(entry.victimName)}</span>`;
-    if (entry.reward) html += `<span class="r">+$${entry.reward}</span>`;
-    el.innerHTML = html;
+    const c4=entry.cause==='objective', self=entry.cause==='self', friendly=entry.cause==='friendly';
+    el.className='kf '+(c4||self?'neutral':entry.killerTeam===CT?'ct':'t')+(entry.me?' me':'');
+    const killer=part(el,'k',entry.killerName);
+    if(entry.assists?.length){
+      part(killer,'asst',' + '+entry.assists.join(' + '));
+    }
+    const w=part(el,'w','');
+    const icon=entry.weaponId&&typeof weaponIconSvg==='function'?weaponIconSvg(entry.weaponId):'';
+    if(icon&&!c4){const i=document.createElement('i');i.className='w-ico';i.setAttribute('aria-hidden','true');i.innerHTML=icon;w.append(i);}
+    part(w,'kf-weapon-name',c4?'引爆':entry.weapon);
+    const tags=[[friendly,'kb','误伤'],[self,'kb','自伤'],[entry.wallbang,'kb','穿透'],[entry.smokeKill,'sm','穿烟'],
+      [entry.blindShooter,'fl','致盲中'],[entry.headshot,'hs','爆头']];
+    const shown=tags.filter(([on])=>on);
+    if(shown.length){const group=part(el,'kf-tags','');for(const [,cls,label] of shown)part(group,cls,label);}
+    part(el,'v',entry.victimName);
+    el.setAttribute('aria-label',[entry.killerName,...(entry.assists?.length?['协助 '+entry.assists.join('、')]:[]),c4?'炸弹引爆':entry.weapon,...shown.map(t=>t[2]),entry.victimName].filter(Boolean).join('，'));
   }
   UI.killfeed.appendChild(el);
   killfeedItems.push({ el, expire: G.time + 6.2 });
@@ -1009,21 +1015,28 @@ function updateHUD(force) {
       const b = watching;
       const hp = Math.max(0, Math.round(b.health));
       const wd = WEAPONS[b.weapon];
-      let act = '架枪守点';
-      if (b.defusing || b.state === 'defuse') act = '拆除炸弹';
-      else if (b.planting || b.state === 'plant') act = '安放 C4';
-      else if (b.throwT > 0) act = '投掷投掷物';
-      else if (b.reloading) act = '换弹中';
-      else if (b.target) act = '交火中';
+      const hand = b.defusing ? (b.defuseKit?'拆弹钳':'拆弹') :
+        b.planting ? 'C4' : watchedThrow ? (NADES[b.throwKind]?.name || '投掷物') : null;
+      let act = '持枪守点';
+      if (b.defusing) act = '正在拆弹';
+      else if (b.planting) act = '正在下包';
+      else if (watchedThrow) act = '正在投掷';
+      else if (b.reloading) act = '正在换弹';
+      else if (b.state === 'defuse') act = '前往拆弹';
+      else if (b.state === 'plant') act = '前往下包';
+      else if (b.target) act = '交战中';
       else if (b.state === 'loot') act = '拾取装备';
       else if (b.moving) act = '移动中';
+      const visibleAmmo = !hand && showGunNumbers
+        ? '<span class="spec-ammo" aria-label="弹匣 '+(b.ammoMag|0)+'，备用 '+(b.ammoReserve|0)+'">'+(b.ammoMag|0)+' / '+(b.ammoReserve|0)+'</span>'
+        : '';
       const perspective = G.spectateFP ? '第一人称' : '跟随环绕';
       const nextMode = G.spectateFP ? (canFreeSpectate() ? '自由飞行' : '跟随环绕') : '第一人称';
       const controls = `${G.spectateFP ? '' : '鼠标旋转 · '}${bindingBadge('jump')} 切换目标 · ${bindingBadge('spectate')} ${nextMode}`;
-      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${b.name}</b> <span class="spec-mode">${perspective}</span></div>` +
+      txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 队友观战'} <strong class="spec-team ${b.team.toLowerCase()}">${b.team}</strong> <b>${escDisplay(b.name)}</b> <span class="spec-mode">${perspective}</span></div>` +
         `<div class="spec-controls">${controls}</div>` +
         `<div class="spec-hp"><span class="spec-label">生命</span><div class="spec-bar"><i style="width:${clamp(hp, 0, 100)}%"></i></div><b class="spec-num">${hp}</b>` +
-        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${watchedThrow ? '投掷道具' : (wd?.name || b.weapon || '')}${showGunNumbers ? ' · ' + (b.ammoMag | 0) : ''}</span><span class="spec-state">${act}</span></div>`;
+        `<span class="spec-armor">护甲 ${Math.max(0, Math.round(b.armor || 0))}</span><span class="spec-weapon">${escDisplay(hand || wd?.name || b.weapon || '')}${visibleAmmo}</span><span class="spec-state">${act}</span></div>`;
     } else if (freeSpec) {
       txt = `<div class="spec-top">${G.cpuOnly ? 'AI 观摩' : '已阵亡 · 场上只剩 AI'} <span class="spec-mode">自由飞行</span></div><div class="spec-controls">鼠标转向 · ${bindingBadge('forward')}${bindingBadge('left')}${bindingBadge('back')}${bindingBadge('right')} 平移 · ${bindingBadge('jump')} 上升 · ${bindingBadge('crouch')} 下降 · ${bindingBadge('walk')} 加速 · ${bindingBadge('spectate')} 返回跟随</div>`;
     } else if (canFreeSpectate()) txt = `已阵亡 · 场上只剩 AI · ${bindingBadge('spectate')} 自由飞行`;
@@ -1071,26 +1084,26 @@ function onRoundStartUI(first) {
   const tcls = pTeamClass();
   if (G.cpuOnly && G.justSwapped) {
     G.justSwapped = false;
-    showBanner(`ROUND ${G.round} · SIDE SWAP`, '双方换边', teamObjective(), '', 3.2);
+    showBanner(`第 ${G.round} 回合 · 换边`, '双方换边', teamObjective(), '', 3.2);
   } else if (G.ot > 0) {
     if (G.justSwapped) {
       G.justSwapped = false;
       const isT = player.team === TT;
-      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot} · SIDE SWAP`, '加时赛换边',
+      showBanner(`第 ${G.round} 回合 · 加时 ${G.ot} · 换边`, '加时赛换边',
         `你已换到${isT ? '恐怖分子' : '反恐精英'} · 每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY}`, tcls, 3.6);
     } else {
-      showBanner(`ROUND ${G.round} · OVERTIME ${G.ot}`, `加时赛 · 第 ${G.round} 回合`,
+      showBanner(`第 ${G.round} 回合 · 加时 ${G.ot}`, `加时赛 · 第 ${G.round} 回合`,
         `每半场 ${OT_HALF_ROUNDS} 回合 · 先取 ${OT_WIN} 胜 · 起手 $${OT_MONEY} · 双方已换边`, tcls, 2.8);
     }
   } else if (G.justSwapped) {
     G.justSwapped = false;
     const isT = player.team === TT;
-    showBanner(`ROUND ${G.round} · SIDE SWAP · 下半场`, isT ? '换边：恐怖分子' : '换边：反恐精英',
+    showBanner(`第 ${G.round} 回合 · 下半场`, isT ? '换边：恐怖分子' : '换边：反恐精英',
       isT ? '你已加入恐怖分子 · 携带 C4 前往 A / B 点安放，守住 40 秒' : '你已加入反恐精英 · 守住 A / B 爆破点，拆除 C4',
       tcls, 3.6);
   } else {
     const halfTxt = G.half === 2 ? '下半场' : '上半场';
-    showBanner(`ROUND ${G.round} · ${halfTxt}`, `第 ${G.round} 回合`, `${teamObjective()}`, tcls, 2.6);
+    showBanner(`${halfTxt} · 购买阶段`, `第 ${G.round} 回合`, `${teamObjective()}`, tcls, 2.6);
   }
   refreshBuyMenu();
   updateHUD(true);
@@ -1127,10 +1140,13 @@ function onRoundEndUI(winner, reason, reward, type) {
   UI.bombStrip.classList.add('hidden');
   UI.app.classList.remove('ui-cursor');
   const isCT = winner === CT;
+  const result = type==='defuse'?'炸弹已拆除':type==='explosion'?'炸弹已引爆':type==='time'?'时间到 · 未安放炸弹':reason;
+  const side = isCT?'反恐精英':'恐怖分子';
+  const score=G.ctScore+':'+G.tScore;
   showBanner(
-    `ROUND ${G.round} · ${isCT ? 'COUNTER-TERRORISTS WIN' : 'TERRORISTS WIN'}`,
-    isCT ? '反恐精英胜利' : '恐怖分子胜利',
-    G.cpuOnly ? reason : `${reason} · ${winner === player.team ? '我方获胜' : '我方失利'} · 回合奖励 +${reward}`,
+    '第 '+G.round+' 回合结束 · '+score,
+    side+'获胜',
+    G.cpuOnly ? result : result+' · '+(winner===player.team?'我方胜':'我方负')+' · 本回合 +$'+reward,
     isCT ? 'ct' : 't',
     4.4
   );
@@ -1158,6 +1174,7 @@ function onMatchEndUI() {
   UI.endSub.textContent = `${observing ? 'AI 对局' : '你所在的' + TEAM_LABEL[player.team] + (win ? '获胜' : '落败')} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
   // Keep the map result screen separate from campaign advancement.
   const major = typeof MajorMode !== 'undefined' && MajorMode.activeMatch;
+  $('btnMajorReview').classList.toggle('hidden', !major);
   (UI.btnAgain.querySelector("span") || UI.btnAgain).textContent = major ? '查看 Major 赛程' : '再来一局';
   if (major) {
     const own = matchRosterLabel(player.team), opponent = matchRosterLabel(player.team === CT ? TT : CT);

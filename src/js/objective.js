@@ -36,7 +36,7 @@ function dropBomb(pos) {
   bomb.pos.y=terrainHeightAt(bomb.pos.x,bomb.pos.z);
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
-  if (wasCarried) addKillfeed({ sys: true, text: 'C4 掉落' });
+  if (wasCarried&&(player.team===TT||G.cpuOnly)) addKillfeed({ sys:true, kind:'objective', text:'C4 已掉落' });
   assignBombRetriever();
 }
 
@@ -68,7 +68,7 @@ function pickupBomb(bot) {
   if (bomb.state !== 'dropped') return;
   bomb.state = 'carried'; bomb.carrier = bot; bomb.retriever = null;
   bomb.mesh.visible = false;
-  addKillfeed({ sys: true, text: 'C4 已被恐怖分子拾取' });
+  if(player.team===TT||G.cpuOnly) addKillfeed({sys:true,kind:'objective',text:G.cpuOnly?'进攻方已捡回 C4':'队友已捡回 C4'});
   const st = worldToTile(bot.pos.x, bot.pos.z);
   const dest = PLANT_TILES[G.tSite];
   const path = planPath([[st.c, st.r], dest]);
@@ -95,7 +95,7 @@ function plantBomb(bot) {
   bot.holdTile = T_HOLDS[bomb.site][bot.teamSlot % 5];
   bot.holdYaw = tacticalHoldYaw(bomb.site, TT, bot.holdTile, bot.teamSlot);
   Sound.bombPlanted();
-  addKillfeed({ sys:true, text:typeof ObjectiveHUD==='undefined' ? 'C4 planted' : ObjectiveHUD.plantNotice() });
+  addKillfeed({ sys:true, kind:'objective', text:'炸弹已安放' });
   onBombPlantedUI(bomb.site);
   if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
@@ -133,7 +133,7 @@ function plantBombByPlayer(site) {
   bomb.nextRetakeReview=G.time+1;
   showKillPop('C4 已安放  +$300');
   Sound.bombPlanted();
-  addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
+  addKillfeed({sys:true,kind:'objective',text:'炸弹已安放'});
   onBombPlantedUI(bomb.site);
   if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
@@ -395,7 +395,7 @@ function defuseBomb() {
   player.defusing = false;
   bomb.ledMat.color.setHex(0x38ff78); bomb.ledMat.emissive.setHex(0x38ff78);
   if (bomb.glowMat) bomb.glowMat.color.setHex(0x38ff78);
-  addKillfeed({ sys: true, text: '炸弹已拆除' });
+  addKillfeed({ sys: true, kind:'objective', text: '炸弹已拆除' });
   if (byPlayer) {
     G.playerDefused = true; G.stats.defuses++;
     player.money = Math.min(MAX_MONEY, player.money + 300);
@@ -430,6 +430,6 @@ function explodeBomb() {
   G.exploding = false;
   if (!player.alive) showToast('C4 爆炸 · 你已阵亡', 3);
   else if (player.lastDamageT !== undefined && G.time - player.lastDamageT < 0.5 && player.lastDamage > 0) showToast(`C4 爆炸 −${player.lastDamage} · 剩余生命 ${Math.max(0, Math.round(player.health))}`, 3);
-  addKillfeed({ sys: true, text: 'C4 已引爆' });
+  addKillfeed({ sys: true, kind:'objective', text: '炸弹已引爆' });
   endRound(TT, '炸弹已引爆', 'explosion');
 }

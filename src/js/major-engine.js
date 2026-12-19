@@ -138,6 +138,14 @@ const MajorEngine = (() => {
       const waiting=s.matches.filter(x=>!x.winner);
       for(const m of waiting){
         if(s.status==='active'&&(m.teamA===s.teamId||m.teamB===s.teamId))continue;
+        if(!m.maps.length&&typeof MajorSim!=='undefined'){
+          const report=MajorSim.series({seed:s.seed+':'+m.id,teamA:m.teamA,teamB:m.teamB,bestOf:m.bestOf});
+          if(report?.maps?.length){
+            m.simulation=report;
+            for(const map of report.maps)result(s,m,map.scoreA>map.scoreB?0:1);
+            continue;
+          }
+        }
         const a=find(s,m.teamA),b=find(s,m.teamB),bias=Math.max(-0.24,Math.min(0.24,((a.stage-b.stage)*8+b.seed-a.seed)*0.0065));
         while(!m.winner)result(s,m,hash(s.seed,m.id,m.maps.length,'simulate')<0.5+bias?0:1);
       }

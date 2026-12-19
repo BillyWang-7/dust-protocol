@@ -796,6 +796,7 @@ function botThrowSetup(bot, type, aim, t, err) {
   bot.nades[type]--;
   bot.nadeCooldown = rand(5.0, 10.0);
   bot.throwT = 0.35;
+  bot.throwKind = type;
   bot.burstLeft = 0;
   bot.burstPause = rand(0.5, 0.8);
   bot.nextFire = Math.max(bot.nextFire, G.time + 0.7);

@@ -160,7 +160,13 @@ const MajorMode = (() => {
     try{if(!MajorEngine.playMap(draft.state,win,match.token))return false;}catch(error){console.error(error);return false;}
     const score=player.team===CT?[G.ctScore,G.tScore]:[G.tScore,G.ctScore];
     const rounds=G.roundHistory?.length?Math.max(G.roundHistory.length,G.round):0;
-    MajorPerformance.record(draft,match,G.stats,{won:win,score,rounds});
+    const roster=[
+      {handle:match.handle,side:'own',human:true,kills:G.stats.kills,deaths:G.stats.deaths,
+        assists:G.stats.assists,enemyDamage:G.stats.enemyDamage||0},
+      ...bots.map(b=>({handle:b.name,side:b.baseTeam===CT?'own':'opponent',human:false,
+        kills:b.kills,deaths:b.deaths,assists:b.assists,enemyDamage:b.enemyDamage||0}))
+    ];
+    MajorPerformance.record(draft,match,G.stats,{won:win,score,rounds,roster});
     campaign=draft;save();
     return true;
   }
@@ -185,6 +191,7 @@ const MajorMode = (() => {
     E('majorStarter').addEventListener('change',()=>{replaceArmed=false;text('majorNew',campaign?'新建征程':'开启征程');});
     MajorHub.init(teams());
     E('btnMajor').addEventListener('click',openPanel);
+    E('btnMajorReview').addEventListener('click',()=>{if(goHub())MajorHub.showComparison();});
     for(const id of ['majorBack','majorExit']) E(id).addEventListener('click',()=>closePanel());
     E('majorNew').addEventListener('click',newCareer);
     E('majorPlay').addEventListener('click',()=>launch());

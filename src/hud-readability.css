@@ -88,6 +88,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
   #hud .vital-main.small {flex-basis:48px}
 }
 @media(max-width:720px) {
+  #hud #killfeed .kf:nth-last-child(n+4) {display:none}
   #hud #topbar .team-panel {width:90px;height:43px;padding:0 5px}
   #hud .team-score {font-size:22px}
   #hud .timer-panel {width:74px;height:46px}
@@ -105,7 +106,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
   #hud #ammoMag {font-size:30px}
 }
 @media(max-height:495px) {
-  #hud #killfeed .kf:nth-child(n+4) {display:none}
+  #hud #killfeed .kf:nth-last-child(n+4) {display:none}
   #hud #banner {top:97px;padding:4px 12px}
   #hud #bannerTitle {font-size:25px}
   #hud #worldProgress {top:auto;bottom:94px}
@@ -124,3 +125,21 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
 #squadUtility.preparing{color:#ffe8c0;border-left-color:#e9ae63}
 @media(max-width:530px){#squadUtility{font-size:9px;max-width:48vw;padding:4px 6px}}
 #hud:has(#actionHint:not(.hidden)) #squadUtility{bottom:calc(var(--hud-floor) + 144px)}
+/* Compact death notices: short weapon label and status, no duplicated cash reward. */
+#hud #killfeed .kf {min-width:0;gap:5px;padding:4px 7px}
+#hud #killfeed .kf.neutral .k {color:#eadbbf}
+#hud #killfeed .kf .w {border-radius:3px;padding:2px 4px}
+#hud #killfeed .kf .asst {padding:0;border:0;background:transparent;font-weight:500;color:#b6d1d9}
+#hud #killfeed .kf .kf-tags {display:inline-flex;gap:3px;flex:none}
+#hud #killfeed .kf .kf-tags span {padding:1px 2px;letter-spacing:0;font-size:9px}
+#hud #killfeed .kf.kf-note {border-right-color:#79918d}
+#hud #killfeed .kf.kf-note.objective {border-right-color:#efca92}
+#hud #killfeed .kf.kf-note.assist {border-right-color:#99d899}
+#hud #killfeed .kf .kf-label {color:#bed5ce;font-size:9px;flex:none}
+#hud #killfeed .kf.kf-note .sys {color:#e3eee6;letter-spacing:0}
+@media(max-width:780px){
+  #hud #killfeed .kf {gap:3px;padding:3px 4px}
+  #hud #killfeed .kf .w-ico {display:none}
+  #hud #killfeed .kf .kf-tags span {font-size:8px}
+}
+#hud #spectateBar .spec-ammo{margin-left:6px;padding-left:6px;border-left:1px solid var(--hud-border);font:inherit;font-variant-numeric:tabular-nums;color:#eef9f2;white-space:nowrap}
