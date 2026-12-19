@@ -20,7 +20,7 @@ function createBot(id, name, team, index) {
     waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0, defuseKit: false,
     holdT: 0, anchorTile: null,
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
-    routeSite: null, homeSite: 'A', postPlant: false, tacticalRole: '', tacticalLane: -1, stageIndex: -1, stageReleaseT: 0, navReplans: 0,
+    routeSite: null, homeSite: 'A', postPlant: false, tacticalRole: '', tacticalLane: -1, stageIndex: -1, stageReleaseT: 0, shortSync: null, navReplans: 0,
     target: null, reactT: 0, aimTime: 0, lastSeenPos: new THREE.Vector3(), lastSeenT: -10,
     heardPos: new THREE.Vector3(), heardT: -10, heardKind: '', heardQuality: 0, stepDist: 0, heardDefuseUntil: 0,
     burstLeft: 0, burstPause: 0, strafeDir: 1, strafeT: 0,
@@ -163,7 +163,7 @@ function setOrder(bot, path, goal) {
   bot.state = bot.path.length ? 'move' : 'hold';
   bot.holdReached = !bot.path.length; bot.target = null;
   bot.rotating = false; bot.rotSite = null; bot.rotationOrder=null; bot.disengageUntil=0; bot.nextDisengage=0; bot.waitUntil = 0;
-  bot.stageIndex = -1; bot.stageReleaseT = 0;
+  bot.stageIndex = -1; bot.stageReleaseT = 0; bot.shortSync = null;
   bot.navReplans = 0; bot.stuckT = 0; bot.nextPlantRouteT = 0; bot.planUtilityUsed = false; bot.lastPos.copy(bot.pos);
 }
 
@@ -234,6 +234,13 @@ function assignAttackOrders(team, site, kind) {
     b.waitUntil = G.time + wait;
     b.stageIndex = kind === 'rush' || rec.role==='lurk' || rec.stageIndex < 0 ? -1 : rec.stageIndex;
     b.stageReleaseT = G.time + wait + rec.eta + (kind === 'split' ? 0.65 : 0.95);
+    if (site === 'A' && kind === 'default' && rec.role === 'support' && rec.lane === 1 && !rec.fallback) {
+      const short = lanes[1].at(-3), long = lanes[0].at(-3), longExit = lanes[0].at(-1);
+      if (b.path.some(p => p.c === short[0] && p.r === short[1])) {
+        b.shortSync = { short: short.slice(), long: long.slice(), longExit: longExit.slice(), longBend: lanes[0].at(-4).slice(),
+          arrivedAt: null, releasedAt: null, reason: null };
+      }
+    }
   }
   return { kind, site, carrier: carrier?.id || (carrier?.isPlayer ? 'player' : null), roles: roles.map(r=>({
     id:r.bot.id, role:r.role, lane:r.lane, target:r.bot.goalTile.slice(),
@@ -1489,6 +1496,60 @@ function botFollowPath(bot, dt, speed) {
   return false;
 }
 
+const A_SHORT_SYNC_WINDOW = 2.4;
+function waitForALong(bot) {
+  const order = bot.shortSync;
+  if (!order || order.releasedAt !== null || G.phase !== 'live' ||
+      bot.team !== TT || bot.routeSite !== 'A' || bot.tacticalLane !== 1 || bot.tacticalRole !== 'support' ||
+      bot.state !== 'move' || bot === bomb.carrier || bot.supportOrder) return false;
+  const near = (entity,tile,radius) => {
+    const p = tileCenter(...tile);
+    return Math.hypot(entity.pos.x-p.x,entity.pos.z-p.z) <= TILE*radius;
+  };
+  const a=tileCenter(...order.long),z=tileCenter(...order.longExit);
+  const bend=tileCenter(...order.longBend);
+  const along=(ally,from,to)=>{
+    const dx=to.x-from.x,dz=to.z-from.z;
+    const px=ally.pos.x-from.x,pz=ally.pos.z-from.z;
+    const f=clamp((px*dx+pz*dz)/Math.max(1,dx*dx+dz*dz),0,1);
+    return Math.hypot(px-dx*f,pz-dz*f)<=1.4*TILE;
+  };
+  const ready=ally=>along(ally,a,z);
+  const playerLocal=!G.cpuOnly&&player?.alive&&player.team===bot.team;
+  const playerReady=playerLocal&&ready(player);
+  const playerParticipating=playerReady||(playerLocal&&along(player,bend,a));
+  if (order.arrivedAt === null) {
+    if (!playerParticipating||!near(bot,order.short,.85)) return false;
+    order.arrivedAt=G.time;
+  }
+  const long = bots.filter(b=>b!==bot&&b.alive&&b.team===bot.team&&b.routeSite==='A'&&b.tacticalLane===0&&
+    (b.tacticalRole==='entry'||b.tacticalRole==='carrier')&&
+    b.state!=='loot'&&b.state!=='pickup'&&G.time>=(b.flashUntil||0));
+  const fresh=(stamp,limit)=>Number.isFinite(stamp)&&stamp<=G.time&&G.time-stamp<=limit;
+  const pressure=ally=>{
+    if(!near(ally,order.longBend,2.0))return false;
+    const opponent=ally.target;
+    const tookFire=ally.lastHitBy&&ally.lastHitBy.team!==ally.team&&fresh(ally.lastHitT,.8);
+    const returnedFire=opponent?.alive&&!opponent.isMemory&&opponent.team!==ally.team&&
+      fresh(ally.lastSeenT,.65)&&fresh(ally.lastShotT,.8);
+    return tookFire||returnedFire;
+  };
+  let reason=null;
+  if (!playerParticipating) reason='player-left';
+  else if ((bot.target?.alive&&!bot.target.isMemory&&bot.target.team!==bot.team)||
+      (bot.lastHitBy?.team!==bot.team&&bot.lastHitBy&&fresh(bot.lastHitT,.6))) reason='contact';
+  else if (playerReady) reason='player-ready';
+  else if (long.some(ready)) reason='long-ready';
+  else if (long.some(pressure)) reason='long-contact';
+  else if (!long.length) reason='no-partner';
+  else if (G.time-order.arrivedAt>=A_SHORT_SYNC_WINDOW) reason='timeout';
+  if (!reason) return true;
+  order.releasedAt=G.time;order.reason=reason;
+  // The physical handshake replaces, rather than stacks on, the old ETA wait.
+  bot.stageReleaseT=Math.min(bot.stageReleaseT,G.time);
+  return false;
+}
+
 function botStateUpdate(bot, dt, def) {
   bot.walking = false;
   const movingState = bot.state === 'move' || bot.state === 'retake_move' || bot.state === 'pickup' || bot.state === 'loot';
@@ -1503,7 +1564,7 @@ function botStateUpdate(bot, dt, def) {
     }
     bot.utilityCover=null;
     // staggered entry: support players hold at the choke for a beat so the team arrives together
-    const staging = bot.stageIndex >= 0 && bot.pathIdx > bot.stageIndex && G.time < bot.stageReleaseT;
+    const staging = waitForALong(bot) || (bot.stageIndex >= 0 && bot.pathIdx > bot.stageIndex && G.time < bot.stageReleaseT);
     if (bot.state === 'move' && ((bot.waitUntil && G.time < bot.waitUntil) || staging)) {
       bot.moving = false; bot.speedNow = 0;
       if (staging) bot.yaw += clamp(angDiff(bot.yaw, bot.holdYaw), -3.7 * dt, 3.7 * dt);

@@ -1269,6 +1269,18 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
   #hud #killfeed .kf .kf-tags span {font-size:8px}
 }
 #hud #spectateBar .spec-ammo{margin-left:6px;padding-left:6px;border-left:1px solid var(--hud-border);font:inherit;font-variant-numeric:tabular-nums;color:#eef9f2;white-space:nowrap}
+/* Two different teammate signals; stay clear of center aim and interaction prompts. */
+#squadEntry{
+  position:absolute;z-index:24;left:var(--hud-edge);bottom:calc(var(--hud-floor) + 91px);
+  max-width:46vw;padding:5px 8px;color:#ebf6ff;background:var(--hud-shell);
+  border:1px solid #547b85;border-left:3px solid #93d1e9;border-radius:3px;
+  font:700 11px/1.4 var(--ui);white-space:normal;pointer-events:none
+}
+#squadEntry.preparing{color:#ffe8c0;border-left-color:#e9ae63}
+#hud:has(#squadUtility:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 117px)}
+#hud:has(#actionHint:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 144px)}
+#hud:has(#actionHint:not(.hidden)):has(#squadUtility:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 170px)}
+@media(max-width:530px){#squadEntry{font-size:9px;max-width:48vw;padding:4px 6px}}
 
 /* Opt-in private-room UI; the ordinary double-click edition never connects. */
 #menu .online-menu-entry {width:100%;margin:0 0 7px;text-align:left;padding:8px 11px;color:#bedaD4;background:#152c31d6;border:1px solid #527370;border-radius:5px;cursor:pointer}
@@ -1409,6 +1421,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
     <div id="killfeed"></div>
     <div id="onlineDock" class="online-dock" hidden></div>
     <div id="squadUtility" class="squad-cue hidden" role="status" aria-live="polite"></div>
+    <div id="squadEntry" class="squad-cue hidden" role="status" aria-live="polite"></div>
 
     <div id="banner" class="hidden">
       <div id="bannerEyebrow"></div>
@@ -1517,7 +1530,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 本地离线版 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.1</button></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 本地离线版 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.2</button></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -1625,7 +1638,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、准星和键位。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.1</button> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.2</button> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -1778,7 +1791,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩 · <kbd data-key-label="spot">Z</kbd> 报告看见的敌人<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.1</button> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩 · <kbd data-key-label="spot">Z</kbd> 报告看见的敌人<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.2.1.2</button> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 
@@ -1805,7 +1818,8 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
     </div>
     <div class="release-picker">
       <label for="releaseVersion">查看版本</label>
-      <select id="releaseVersion"><option value="V0.2.1.1">V0.2.1.1 · · 2026-12-19 · Major 中文数据、赛后对比与实战播报</option>
+      <select id="releaseVersion"><option value="V0.2.1.2">V0.2.1.2 · · 2026-12-19 · A 小道的队友跟进</option>
+<option value="V0.2.1.1">V0.2.1.1 · · 2026-12-19 · Major 中文数据、赛后对比与实战播报</option>
 <option value="V0.2.1.0">V0.2.1.0 · 2026-12-19 — A 点分流、AI 小道与 Major 选手档案</option>
 <option value="V0.2.0.0">V0.2.0.0 · 2026-12-19 — 双人联机私房 Alpha 与自动报点</option>
 <option value="V0.1.3.2">V0.1.3.2 · 2026-12-19 — 道具协同与主动报点</option>
@@ -1826,7 +1840,8 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
 <option value="V0.0.0.2">V0.0.0.2 · 2026-12-17 · 48×48 大地图 / 20 把枪械 / 精细化建模（回溯记录）</option>
 <option value="V0.0.0.1">V0.0.0.1 · 2026-12-17 · 初版（回溯记录）</option></select>
     </div>
-    <div id="releaseBody" class="release-body" tabindex="0" aria-label="当前版本更新内容"><article data-release="V0.2.1.1" hidden><h3>V0.2.1.1 · · 2026-12-19 · Major 中文数据、赛后对比与实战播报</h3><ul><li><strong>我的赛后对比</strong>：从地图结算点「查看本场数据对比」。显示玩家实打、同局 4 位队友和 5 位对手的模拟 AI 实测值，可查看已完成地图、排序、核对回合均伤名次与双方平均；不补造旧存档。</li><li><strong>统计更公平</strong>：同场回合均伤只计实际对敌伤害；双方在击杀 AI 或真人时采用同一助攻条件，友伤不参与助攻。换边后按原战队归属统计。</li><li><strong>真实赛事</strong>：历史逐图表分队显示，可排序，增加击杀、阵亡、助攻、爆头击杀、回合均伤和贡献回合率的中文说明；标出最高回合均伤，但不冒称赛事 MVP。</li></ul><ul><li><strong>赛程模拟和旧档</strong>：非玩家对阵逐回合产生比分和十人统计，160 名选手各有数值模型。旧档已完成地图的胜负自动纳入回看，不改分、不补造旧局个人数据；旧 AI 赛果只在原胜负约束下补算战报。</li><li><strong>播报</strong>：压缩击杀信息和重复奖金显示；目标事件独立标记，小屏保留最新记录。防守方不会从电台或击杀栏提前得到捡包或具体下包点的信息；回合结果突出胜方、原因和比分，保留英文语音。</li></ul><ul><li><strong>观战</strong>：切换视角后，选手、生命与弹匣／备弹同步更新；投掷、下包与拆弹时显示当前动作，投掷和操作 C4 时不串枪械弹量。公共比分及下包倒计时不受切换影响。</li></ul></article>
+    <div id="releaseBody" class="release-body" tabindex="0" aria-label="当前版本更新内容"><article data-release="V0.2.1.2" hidden><h3>V0.2.1.2 · · 2026-12-19 · A 小道的队友跟进</h3><ul><li><strong>玩家能参与</strong>：默认攻 A 时，玩家走到长道外侧，且小道支援到预备点时会提示「A 小道就位 · 等长道跟上」。玩家走到 A 长道的接应位置，小道 AI 会立即跟进，并显示「你已到位」。</li><li><strong>AI 不再只看预计时间</strong>：长道队友实际到位，或在外侧转角有本人确认的交火，才算接应。你离开长道、小道自己接敌或等待达到 2.4 秒，支援就解除等待。超时会明确标为「自行推进」，不假装同步成功。</li><li><strong>范围</strong>：只有玩家亲自走长道才会进入新流程；纯 AI、玩家在其他路线、攻 B、快攻和分攻沿用原计划，不引入敌方隐藏信息。电脑上已有存档和规则保持兼容。</li></ul></article>
+<article data-release="V0.2.1.1" hidden><h3>V0.2.1.1 · · 2026-12-19 · Major 中文数据、赛后对比与实战播报</h3><ul><li><strong>我的赛后对比</strong>：从地图结算点「查看本场数据对比」。显示玩家实打、同局 4 位队友和 5 位对手的模拟 AI 实测值，可查看已完成地图、排序、核对回合均伤名次与双方平均；不补造旧存档。</li><li><strong>统计更公平</strong>：同场回合均伤只计实际对敌伤害；双方在击杀 AI 或真人时采用同一助攻条件，友伤不参与助攻。换边后按原战队归属统计。</li><li><strong>真实赛事</strong>：历史逐图表分队显示，可排序，增加击杀、阵亡、助攻、爆头击杀、回合均伤和贡献回合率的中文说明；标出最高回合均伤，但不冒称赛事 MVP。</li></ul><ul><li><strong>赛程模拟和旧档</strong>：非玩家对阵逐回合产生比分和十人统计，160 名选手各有数值模型。旧档已完成地图的胜负自动纳入回看，不改分、不补造旧局个人数据；旧 AI 赛果只在原胜负约束下补算战报。</li><li><strong>播报</strong>：压缩击杀信息和重复奖金显示；目标事件独立标记，小屏保留最新记录。防守方不会从电台或击杀栏提前得到捡包或具体下包点的信息；回合结果突出胜方、原因和比分，保留英文语音。</li></ul><ul><li><strong>观战</strong>：切换视角后，选手、生命与弹匣／备弹同步更新；投掷、下包与拆弹时显示当前动作，投掷和操作 C4 时不串枪械弹量。公共比分及下包倒计时不受切换影响。</li></ul></article>
 <article data-release="V0.2.1.0" hidden><h3>V0.2.1.0 · 2026-12-19 — A 点分流、AI 小道与 Major 选手档案</h3><ul><li><strong>地图</strong>：拓宽能实际行走的区域。A 大道、小道和东侧高廊分别从南、西南、东侧进点，不在包点外汇成同一个入口。小道新增约 1.12 米可步行坡面，保留真实碰撞。B 主道加入错位遮挡，外环仍有独立走法。</li><li><strong>AI</strong>：默认攻 A 时支援位走小道，突破手和 C4 仍走大道。没有拿固定等待时间伪造延后接敌；离线对照会记录实际走位、首次视线和伤害。</li><li><strong>Major</strong>：内置主办方 160 名选手、107 个系列赛、208 张地图的官方数据。真实赛果可展开逐图选手详情，选手榜标明按赛事 ADR 近似值排序，不冒充官方 MVP。接替选手的真实表现与本人的击杀、助攻、伤害、爆头、装置和逐图记录分开；旧存档没有数据的部分不补零。</li><li><strong>建模与界面</strong>：两边的肩甲、头盔和背部轮廓更好区分；未改角色命中体积。Major 征程增加可键盘聚焦的「选手档案」入口。</li><li><strong>自查</strong>：仍不是上下两层叠在同一位置的地图。静态首视线、实际首接敌、回合结果是三件事。不凭试玩单场宣布地图平衡，更多路线录像与待改项见 地图设计 与 路线图。</li></ul></article>
 <article data-release="V0.2.0.0" hidden><h3>V0.2.0.0 · 2026-12-19 — 双人联机私房 Alpha 与自动报点</h3><ul><li><strong>自动报点</strong>：本人从真实视角看清敌人约 0.22 秒后，自动将最后目击位置发给己方；墙、烟、闪白和阵亡会截断。自动语音限频，<code>Z</code> 仍可立即手动强调，其冷却独立。队友不会因此隔墙锁人。离线、联机房主和客人均支持；客人的报点由房主用实际视角判定，不能提交自填坐标。</li><li><strong>联机私房 Alpha</strong>：同队两名真人，AI 补齐。客人输入由房主计算移动和碰撞、开火、弹药、伤害、比分和阶段；仅传客人有权看到的角色和装置信息。新增独立房间界面和邀请链接。</li><li><strong>两条连接路径</strong>：本机私网地址已跑通两个独立浏览器的建房、入房、移动、射击、弹药同步与退出回菜单。公网自托管走同源 HTTPS/WSS，回环代理验证通过；尚未部署实际公网地址，也未改防火墙。</li><li><strong>自查</strong>：房主页需要留在前台；当前断线结束这次体验，不恢复原对局。客机暂不能购买、投掷、下包或拆弹。下一轮优先补重连、延迟和交互，再谈扩大到多人公开房。双击旧入口仍完全离线。见 联机说明 与 后续路线。</li></ul></article>
 <article data-release="V0.1.3.2" hidden><h3>V0.1.3.2 · 2026-12-19 — 道具协同与主动报点</h3><ul><li><strong>队友道具</strong>：同队先选一人、短暂预告、再真正投出。抢同一落点的同类道具不会一齐消耗；不同用途可接着投。同路 AI 会为约定的烟或闪停一下，生效或取消后恢复，紧急自保烟仍可即时投掷。</li><li><strong>读数与主动沟通</strong>：界面区分准备投掷、已投出和取消后的清场，不会仅重复一条口播。默认按 <code>Z</code> 向己方报告你看见的敌人；报点成功显示区域名。遮挡、烟雾、闪白和冷却会限制报点，不向队友持续跟踪，也不能代替队友自己确认目标。</li><li><strong>离线语音</strong>：新增四条原创普通话投掷预告。保留既有 16 条语音和中文/英文分工，静音不会关闭队伍内部协作。</li><li><strong>节奏</strong>：每回合购买准备由 20 秒缩到 10 秒；打开离线购买菜单时仍暂停计时，行动和 C4 倒计时不变。</li><li><strong>自查</strong>：本轮仍是同路、短时间的小队协调，未实现跨点多步全队战术。不能保证任意情况下队友都不会吃闪；接下来验证更多场景的落点、覆盖与使用次数。比赛平衡仍需更大样本。见 路线图。</li></ul></article>
@@ -1856,7 +1871,7 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.2.1.1</div>
+      <div class="load-ver">V0.2.1.2</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -1915,7 +1930,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.2.1.1';
+const GAME_VERSION = 'V0.2.1.2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -11142,7 +11157,7 @@ function startRound(first) {
     b.goalTile = null; b.holdTile = null; b.holdYaw = 0; b.holdReached = false;
     b.reloading = false; b.reloadT = 0; b.nextFire = 0; b.reactT = 0; b.aimTime = 0;
     b.burstLeft = 0; b.burstPause = 0; b.flashUntil = 0; b.flashT = 0; b.alertT = 0;
-    b.lastHitBy = null; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
+    b.lastHitBy = null; b.lastHitT = -10; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
     b.heardT = -10; b.heardKind = ''; b.heardQuality = 0; b.stepDist = 0; b.heardDefuseUntil = 0;
     b.plantT = 0; b.planting = false; b.moving = false; b.speedNow = 0; b.walkT = 0;
     b.clearLineUntil = 0; b.nextDefuseRouteT = 0;
@@ -12024,6 +12039,30 @@ const ObjectiveHUD = (() => {
   return Object.freeze({marker,reset,plantNotice});
 })();
 
+// Display only: show a real current squad action; never grants enemy knowledge or orders.
+function squadEntryNotice({playing,phase,cpuOnly,guest,player,bots,orders,time}){
+  if(!playing||phase!=='live'||cpuOnly||guest||!player?.alive||player.team!==TT||
+      orders?.site!=='A'||orders.kind!=='default')return null;
+  const mate=bots.find(b=>b.alive&&b.team===player.team&&b.routeSite==='A'&&
+    b.tacticalLane===1&&b.tacticalRole==='support'&&b.shortSync?.arrivedAt!=null);
+  const step=mate?.shortSync;
+  if(!step)return null;
+  if(step.releasedAt==null){
+    if(mate.state!=='move'||time-step.arrivedAt>2.5)return null;
+    return {phase:'waiting',text:'A 小道就位 · 等长道跟上'};
+  }
+  if(time<step.releasedAt||time-step.releasedAt>1.7)return null;
+  const text={
+    'player-ready':'你已到位 · A 小道跟进',
+    'long-ready':'长道已到位 · A 小道跟进',
+    'player-left':'你已离开长道 · A 小道恢复推进',
+    'long-contact':'长道已接敌 · A 小道跟进',
+    'contact':'A 小道已接敌 · 不再等待',
+    'timeout':'未等到长道 · A 小道自行推进'
+  }[step.reason];
+  return text?{phase:'released',text}:null;
+}
+
 
 /* ===== src/js/combat.js ===== */
 /* ============================================================
@@ -12303,7 +12342,7 @@ function createBot(id, name, team, index) {
     waitUntil: 0, pushUntil: 0, pushTarget: null, retreatUntil: 0, retreatFrom: null, defuseHoldUntil: 0, defuseKit: false,
     holdT: 0, anchorTile: null,
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
-    routeSite: null, homeSite: 'A', postPlant: false, tacticalRole: '', tacticalLane: -1, stageIndex: -1, stageReleaseT: 0, navReplans: 0,
+    routeSite: null, homeSite: 'A', postPlant: false, tacticalRole: '', tacticalLane: -1, stageIndex: -1, stageReleaseT: 0, shortSync: null, navReplans: 0,
     target: null, reactT: 0, aimTime: 0, lastSeenPos: new THREE.Vector3(), lastSeenT: -10,
     heardPos: new THREE.Vector3(), heardT: -10, heardKind: '', heardQuality: 0, stepDist: 0, heardDefuseUntil: 0,
     burstLeft: 0, burstPause: 0, strafeDir: 1, strafeT: 0,
@@ -12446,7 +12485,7 @@ function setOrder(bot, path, goal) {
   bot.state = bot.path.length ? 'move' : 'hold';
   bot.holdReached = !bot.path.length; bot.target = null;
   bot.rotating = false; bot.rotSite = null; bot.rotationOrder=null; bot.disengageUntil=0; bot.nextDisengage=0; bot.waitUntil = 0;
-  bot.stageIndex = -1; bot.stageReleaseT = 0;
+  bot.stageIndex = -1; bot.stageReleaseT = 0; bot.shortSync = null;
   bot.navReplans = 0; bot.stuckT = 0; bot.nextPlantRouteT = 0; bot.planUtilityUsed = false; bot.lastPos.copy(bot.pos);
 }
 
@@ -12517,6 +12556,13 @@ function assignAttackOrders(team, site, kind) {
     b.waitUntil = G.time + wait;
     b.stageIndex = kind === 'rush' || rec.role==='lurk' || rec.stageIndex < 0 ? -1 : rec.stageIndex;
     b.stageReleaseT = G.time + wait + rec.eta + (kind === 'split' ? 0.65 : 0.95);
+    if (site === 'A' && kind === 'default' && rec.role === 'support' && rec.lane === 1 && !rec.fallback) {
+      const short = lanes[1].at(-3), long = lanes[0].at(-3), longExit = lanes[0].at(-1);
+      if (b.path.some(p => p.c === short[0] && p.r === short[1])) {
+        b.shortSync = { short: short.slice(), long: long.slice(), longExit: longExit.slice(), longBend: lanes[0].at(-4).slice(),
+          arrivedAt: null, releasedAt: null, reason: null };
+      }
+    }
   }
   return { kind, site, carrier: carrier?.id || (carrier?.isPlayer ? 'player' : null), roles: roles.map(r=>({
     id:r.bot.id, role:r.role, lane:r.lane, target:r.bot.goalTile.slice(),
@@ -13772,6 +13818,60 @@ function botFollowPath(bot, dt, speed) {
   return false;
 }
 
+const A_SHORT_SYNC_WINDOW = 2.4;
+function waitForALong(bot) {
+  const order = bot.shortSync;
+  if (!order || order.releasedAt !== null || G.phase !== 'live' ||
+      bot.team !== TT || bot.routeSite !== 'A' || bot.tacticalLane !== 1 || bot.tacticalRole !== 'support' ||
+      bot.state !== 'move' || bot === bomb.carrier || bot.supportOrder) return false;
+  const near = (entity,tile,radius) => {
+    const p = tileCenter(...tile);
+    return Math.hypot(entity.pos.x-p.x,entity.pos.z-p.z) <= TILE*radius;
+  };
+  const a=tileCenter(...order.long),z=tileCenter(...order.longExit);
+  const bend=tileCenter(...order.longBend);
+  const along=(ally,from,to)=>{
+    const dx=to.x-from.x,dz=to.z-from.z;
+    const px=ally.pos.x-from.x,pz=ally.pos.z-from.z;
+    const f=clamp((px*dx+pz*dz)/Math.max(1,dx*dx+dz*dz),0,1);
+    return Math.hypot(px-dx*f,pz-dz*f)<=1.4*TILE;
+  };
+  const ready=ally=>along(ally,a,z);
+  const playerLocal=!G.cpuOnly&&player?.alive&&player.team===bot.team;
+  const playerReady=playerLocal&&ready(player);
+  const playerParticipating=playerReady||(playerLocal&&along(player,bend,a));
+  if (order.arrivedAt === null) {
+    if (!playerParticipating||!near(bot,order.short,.85)) return false;
+    order.arrivedAt=G.time;
+  }
+  const long = bots.filter(b=>b!==bot&&b.alive&&b.team===bot.team&&b.routeSite==='A'&&b.tacticalLane===0&&
+    (b.tacticalRole==='entry'||b.tacticalRole==='carrier')&&
+    b.state!=='loot'&&b.state!=='pickup'&&G.time>=(b.flashUntil||0));
+  const fresh=(stamp,limit)=>Number.isFinite(stamp)&&stamp<=G.time&&G.time-stamp<=limit;
+  const pressure=ally=>{
+    if(!near(ally,order.longBend,2.0))return false;
+    const opponent=ally.target;
+    const tookFire=ally.lastHitBy&&ally.lastHitBy.team!==ally.team&&fresh(ally.lastHitT,.8);
+    const returnedFire=opponent?.alive&&!opponent.isMemory&&opponent.team!==ally.team&&
+      fresh(ally.lastSeenT,.65)&&fresh(ally.lastShotT,.8);
+    return tookFire||returnedFire;
+  };
+  let reason=null;
+  if (!playerParticipating) reason='player-left';
+  else if ((bot.target?.alive&&!bot.target.isMemory&&bot.target.team!==bot.team)||
+      (bot.lastHitBy?.team!==bot.team&&bot.lastHitBy&&fresh(bot.lastHitT,.6))) reason='contact';
+  else if (playerReady) reason='player-ready';
+  else if (long.some(ready)) reason='long-ready';
+  else if (long.some(pressure)) reason='long-contact';
+  else if (!long.length) reason='no-partner';
+  else if (G.time-order.arrivedAt>=A_SHORT_SYNC_WINDOW) reason='timeout';
+  if (!reason) return true;
+  order.releasedAt=G.time;order.reason=reason;
+  // The physical handshake replaces, rather than stacks on, the old ETA wait.
+  bot.stageReleaseT=Math.min(bot.stageReleaseT,G.time);
+  return false;
+}
+
 function botStateUpdate(bot, dt, def) {
   bot.walking = false;
   const movingState = bot.state === 'move' || bot.state === 'retake_move' || bot.state === 'pickup' || bot.state === 'loot';
@@ -13786,7 +13886,7 @@ function botStateUpdate(bot, dt, def) {
     }
     bot.utilityCover=null;
     // staggered entry: support players hold at the choke for a beat so the team arrives together
-    const staging = bot.stageIndex >= 0 && bot.pathIdx > bot.stageIndex && G.time < bot.stageReleaseT;
+    const staging = waitForALong(bot) || (bot.stageIndex >= 0 && bot.pathIdx > bot.stageIndex && G.time < bot.stageReleaseT);
     if (bot.state === 'move' && ((bot.waitUntil && G.time < bot.waitUntil) || staging)) {
       bot.moving = false; bot.speedNow = 0;
       if (staging) bot.yaw += clamp(angDiff(bot.yaw, bot.holdYaw), -3.7 * dt, 3.7 * dt);
@@ -14798,7 +14898,7 @@ function teamObjective() {
 function initUI() {
   const ids = ['app', 'stage', 'hud', 'fxCanvas', 'dmgVignette', 'flashOverlay', 'scopeOverlay', 'radar', 'locLabel', 'roundBadge',
     'ctScore', 'tScore', 'ctPips', 'tPips', 'roundTimer', 'phaseLabel', 'bombStrip', 'bombStripText', 'bombStripTime', 'bombStripBar',
-    'killfeed', 'squadUtility', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
+    'killfeed', 'squadUtility', 'squadEntry', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
     'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'ammoReserveUnit', 'ammoMeter', 'nadeRow', 'slotRow', 'vitals',
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyLossBonus', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'sbPhase', 'scoreBody', 'roundLedger', 'roundLedgerCount',
@@ -15504,6 +15604,11 @@ function updateHUD(force) {
   setClass(UI.squadUtility,'squadUtility','preparing',!!preparation);
   if(announced)setText(UI.squadUtility,'squadUtilityText',
     (preparation?"准备投掷":"已投出")+' · '+(announced.bot?.name||announced.speaker||'AI')+' · '+(squadUtilityNames[announced.type]||''));
+  const entryCue=squadEntryNotice({playing:G.state==='playing'&&!G.paused,phase,cpuOnly:G.cpuOnly,
+    guest:typeof DustOnline!=='undefined'&&DustOnline.isGuest(),player,bots,orders:G.attackOrders,time:G.time});
+  setClass(UI.squadEntry,'squadEntry','hidden',!entryCue);
+  setClass(UI.squadEntry,'squadEntry','preparing',entryCue?.phase==='waiting');
+  if(entryCue)setText(UI.squadEntry,'squadEntryText',entryCue.text);
   const showSpec = G.state === 'playing' && !player.alive;
   const freeSpec = showSpec && isFreeSpectator();
   const watching = showSpec && !freeSpec ? getSpectatedBot() : null;

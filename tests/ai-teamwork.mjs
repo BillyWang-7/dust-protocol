@@ -84,6 +84,68 @@ for(const site of ['A','B']) for(const kind of ['rush','split','default']) for (
   if(!humanCarries) check(bomb.carrier.goalTile.join()===PLANT_TILES[site].join(),'carrier queues the actual plant tile');
   planCount++;
 }
+{
+  const squad=createSide(TT,4);bots=squad;bomb={state:'carried',carrier:squad.at(-1)};
+  const originalTeam=player.team,originalPos=player.pos.clone();
+  const make=()=>{G.time=40;G.phase='live';for(const b of squad){b.alive=true;b.pos.copy(tileCenter(...SPAWN_TILES.T[b.teamSlot]));}
+    assignAttackOrders(squad,'A','default');
+    const support=squad.find(b=>b.shortSync);
+    player.team=TT;player.pos.copy(tileCenter(...support.shortSync.longBend));
+    return support;
+  };
+  let s=make(), long=squad.find(b=>b.tacticalRole==='entry');
+  check(!!s&&s.shortSync.short.join()===T_ROUTES.A[1].at(-3).join()&&
+    s.shortSync.long.join()===T_ROUTES.A[0].at(-3).join(),'A default sync uses the authored Short and Long approaches');
+  check(!waitForALong(s)&&s.shortSync.arrivedAt===null,'Short support never waits before actually reaching its staging area');
+  s.pos.copy(tileCenter(...s.shortSync.short));
+  check(waitForALong(s)&&s.shortSync.arrivedAt===40,'Short stages even after the old arrival time estimate');
+  long.pos.copy(tileCenter(s.shortSync.long[0],s.shortSync.long[1]-2));G.time=40.5;
+  check(!waitForALong(s)&&s.shortSync.reason==='long-ready'&&s.shortSync.releasedAt===40.5,'actual Long movement releases the staged support');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));
+  check(waitForALong(s),'healthy Long teammates can make the support wait');
+  G.time=42.39;check(waitForALong(s),'stage window holds until its bound when Long has not arrived');
+  G.time=42.41;check(!waitForALong(s)&&s.shortSync.reason==='timeout'&&s.stageReleaseT<=G.time,'2.4s cap also clears the previous ETA gate');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));
+  for(const b of squad)if(b.tacticalLane===0)b.routeSite='B';
+  check(!waitForALong(s)&&s.shortSync.reason==='no-partner','healthy wrong-route bots never delay the support');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));s.lastHitT=G.time-.1; s.lastHitBy={team:CT};
+  check(!waitForALong(s)&&s.shortSync.reason==='contact','recent direct combat cancels the optional wait');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));s.lastHitT=-10;
+  player.team=TT;player.pos.copy(tileCenter(...s.shortSync.long));
+  for(const b of squad)if(b.tacticalLane===0)b.alive=false;
+  check(!waitForALong(s)&&s.shortSync.reason==='player-ready','living local human at Long releases support even without another Long bot');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));
+  long=squad.find(b=>b.tacticalRole==='entry');
+  long.pos.copy(tileCenter(...s.shortSync.longBend));
+  const opposition=bot(CT,0,SPAWN_TILES.CT[0]);
+  long.target=opposition;long.lastSeenT=G.time;
+  check(waitForALong(s),'target sight alone at the outer bend is not treated as pressure');
+  long.lastShotT=G.time;long.target={...opposition,isMemory:true};
+  check(waitForALong(s),'memory fire near Long does not release Short');
+  long.target=opposition;
+  check(!waitForALong(s)&&s.shortSync.reason==='long-contact','recent personal sight and fire from the actual Long bend release Short');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));
+  long=squad.find(b=>b.tacticalRole==='entry');long.lastHitBy=opposition;long.lastHitT=G.time;
+  check(waitForALong(s),'contact outside the authored Long bend does not release Short');
+  long.pos.copy(tileCenter(...s.shortSync.longBend));
+  check(!waitForALong(s)&&s.shortSync.reason==='long-contact','recent enemy hit received near Long also releases Short');
+  s=make();s.pos.copy(tileCenter(...s.shortSync.short));
+  const vanilla=s.stageReleaseT;
+  player.pos.copy(tileCenter(...SPAWN_TILES.T[0]));
+  check(!waitForALong(s)&&s.shortSync.arrivedAt===null&&s.stageReleaseT===vanilla,'idle human elsewhere never arms gate or changes normal ETA');
+  player.pos.copy(tileCenter(...s.shortSync.longBend));G.cpuOnly=true;
+  check(!waitForALong(s)&&s.shortSync.arrivedAt===null&&s.stageReleaseT===vanilla,'bot-only rounds preserve normal staging');
+  G.cpuOnly=false;
+  player.pos.copy(tileCenter(48,27));
+  check(waitForALong(s)&&s.shortSync.arrivedAt===40,'human passage between outer and inner Long regions is continuous');
+  player.pos.copy(tileCenter(...SPAWN_TILES.T[0]));
+  check(!waitForALong(s)&&s.shortSync.reason==='player-left'&&s.stageReleaseT<=G.time,'leaving an armed staging order releases immediately');
+  player.team=originalTeam;player.pos.copy(originalPos);
+  for(const [site,kind] of [['B','default'],['A','split'],['A','rush']]){
+    assignAttackOrders(squad,site,kind);
+    check(squad.every(b=>!b.shortSync),site+' '+kind+' does not inherit the optional A-default gate');
+  }
+}
 for (const n of [4,5]) {
   const ct=createSide(CT,n);bots=ct;
   const plan=assignDefenseOrders(ct);

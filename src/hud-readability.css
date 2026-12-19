@@ -143,3 +143,15 @@ body:has(#hud #worldProgress:not(.hidden)) #teamRadioCaption {bottom:max(99px,17
   #hud #killfeed .kf .kf-tags span {font-size:8px}
 }
 #hud #spectateBar .spec-ammo{margin-left:6px;padding-left:6px;border-left:1px solid var(--hud-border);font:inherit;font-variant-numeric:tabular-nums;color:#eef9f2;white-space:nowrap}
+/* Two different teammate signals; stay clear of center aim and interaction prompts. */
+#squadEntry{
+  position:absolute;z-index:24;left:var(--hud-edge);bottom:calc(var(--hud-floor) + 91px);
+  max-width:46vw;padding:5px 8px;color:#ebf6ff;background:var(--hud-shell);
+  border:1px solid #547b85;border-left:3px solid #93d1e9;border-radius:3px;
+  font:700 11px/1.4 var(--ui);white-space:normal;pointer-events:none
+}
+#squadEntry.preparing{color:#ffe8c0;border-left-color:#e9ae63}
+#hud:has(#squadUtility:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 117px)}
+#hud:has(#actionHint:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 144px)}
+#hud:has(#actionHint:not(.hidden)):has(#squadUtility:not(.hidden)) #squadEntry{bottom:calc(var(--hud-floor) + 170px)}
+@media(max-width:530px){#squadEntry{font-size:9px;max-width:48vw;padding:4px 6px}}

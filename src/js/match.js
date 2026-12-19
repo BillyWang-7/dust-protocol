@@ -142,7 +142,7 @@ function startRound(first) {
     b.goalTile = null; b.holdTile = null; b.holdYaw = 0; b.holdReached = false;
     b.reloading = false; b.reloadT = 0; b.nextFire = 0; b.reactT = 0; b.aimTime = 0;
     b.burstLeft = 0; b.burstPause = 0; b.flashUntil = 0; b.flashT = 0; b.alertT = 0;
-    b.lastHitBy = null; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
+    b.lastHitBy = null; b.lastHitT = -10; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
     b.heardT = -10; b.heardKind = ''; b.heardQuality = 0; b.stepDist = 0; b.heardDefuseUntil = 0;
     b.plantT = 0; b.planting = false; b.moving = false; b.speedNow = 0; b.walkT = 0;
     b.clearLineUntil = 0; b.nextDefuseRouteT = 0;

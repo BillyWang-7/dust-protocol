@@ -34,3 +34,23 @@ G.cpuOnly=false;assert.equal(view.marker(),null,'observer access does not leak i
 player.team='T';assert.equal(view.marker().site,'B','own planting side knows its device');
 view.reset();player.team='CT';assert.equal(view.marker(),null,'full reset discards previous knowledge');
 console.log('Objective HUD: 12 cases; observer-only device info, real sight, report lifetime, side privacy, and round reset.');
+
+const cue=vm.runInContext('squadEntryNotice',ctx);
+const support={alive:true,team:'T',routeSite:'A',tacticalLane:1,tacticalRole:'support',state:'move',
+  shortSync:{arrivedAt:5,releasedAt:null,reason:null}};
+const cfg={playing:true,player:{alive:true,team:'T'},phase:'live',orders:{site:'A',kind:'default'},time:6,bots:[support]};
+assert.equal(cue(cfg).phase,'waiting','real readiness wait gets friendly HUD feedback');
+assert.equal(cue({...cfg,guest:true}),null,'guest does not use host-only coordination state');
+assert.equal(cue({...cfg,cpuOnly:true}),null,'exhibitions do not show player cues');
+assert.equal(cue({...cfg,player:{alive:true,team:'CT'}}),null,'opponents never see the cue');
+assert.equal(cue({...cfg,player:{alive:false,team:'T'}}),null,'spectators do not see the live teammate prompt');
+assert.equal(cue({...cfg,phase:'planted'}),null,'cue cannot linger into post-plant');
+assert.equal(cue({...cfg,orders:{site:'A',kind:'split'}}),null,'no cue for a different plan');
+Object.assign(support.shortSync,{releasedAt:6,reason:'player-ready'});
+assert.match(cue(cfg).text,/你已到位/,'player receives a specific acknowledgement');
+assert.equal(cue({...cfg,time:7.8}),null,'release acknowledgement expires');
+Object.assign(support.shortSync,{releasedAt:6,reason:'timeout'});
+assert.match(cue(cfg).text,/未等到长道/,'no timeout is displayed as a successful synchronization');
+Object.assign(support.shortSync,{releasedAt:6,reason:'long-contact'});
+assert.match(cue(cfg).text,/长道已接敌/,'actual allied contact produces distinct cue');
+console.log('Squad entry HUD: 11 cases including player action, timeout, expiry and side privacy.');

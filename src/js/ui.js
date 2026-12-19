@@ -122,7 +122,7 @@ function teamObjective() {
 function initUI() {
   const ids = ['app', 'stage', 'hud', 'fxCanvas', 'dmgVignette', 'flashOverlay', 'scopeOverlay', 'radar', 'locLabel', 'roundBadge',
     'ctScore', 'tScore', 'ctPips', 'tPips', 'roundTimer', 'phaseLabel', 'bombStrip', 'bombStripText', 'bombStripTime', 'bombStripBar',
-    'killfeed', 'squadUtility', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
+    'killfeed', 'squadUtility', 'squadEntry', 'banner', 'bannerEyebrow', 'bannerTitle', 'bannerSub', 'phaseHint', 'crosshair', 'hitmarker', 'reloadWrap', 'reloadBarFill',
     'killPop', 'actionHint', 'worldProgress', 'worldProgressLabel', 'worldProgressFill', 'spectateBar', 'moneyVal', 'moneyDelta',
     'hpVal', 'hpFill', 'hpGhost', 'hpDelta', 'armorVal', 'armorFill', 'weaponName', 'weaponSub', 'ammoMag', 'ammoReserve', 'ammoReserveUnit', 'ammoMeter', 'nadeRow', 'slotRow', 'vitals',
     'ammoBox', 'timerPanel', 'buyMenu', 'buyMoney', 'buyLossBonus', 'buyTimer', 'buyGrid', 'buyFilters', 'btnCloseBuy', 'scoreboard', 'sbCt', 'sbT', 'sbPhase', 'scoreBody', 'roundLedger', 'roundLedgerCount',
@@ -828,6 +828,11 @@ function updateHUD(force) {
   setClass(UI.squadUtility,'squadUtility','preparing',!!preparation);
   if(announced)setText(UI.squadUtility,'squadUtilityText',
     (preparation?"准备投掷":"已投出")+' · '+(announced.bot?.name||announced.speaker||'AI')+' · '+(squadUtilityNames[announced.type]||''));
+  const entryCue=squadEntryNotice({playing:G.state==='playing'&&!G.paused,phase,cpuOnly:G.cpuOnly,
+    guest:typeof DustOnline!=='undefined'&&DustOnline.isGuest(),player,bots,orders:G.attackOrders,time:G.time});
+  setClass(UI.squadEntry,'squadEntry','hidden',!entryCue);
+  setClass(UI.squadEntry,'squadEntry','preparing',entryCue?.phase==='waiting');
+  if(entryCue)setText(UI.squadEntry,'squadEntryText',entryCue.text);
   const showSpec = G.state === 'playing' && !player.alive;
   const freeSpec = showSpec && isFreeSpectator();
   const watching = showSpec && !freeSpec ? getSpectatedBot() : null;

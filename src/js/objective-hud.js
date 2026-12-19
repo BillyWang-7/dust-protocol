@@ -35,3 +35,27 @@ const ObjectiveHUD = (() => {
   }
   return Object.freeze({marker,reset,plantNotice});
 })();
+
+// Display only: show a real current squad action; never grants enemy knowledge or orders.
+function squadEntryNotice({playing,phase,cpuOnly,guest,player,bots,orders,time}){
+  if(!playing||phase!=='live'||cpuOnly||guest||!player?.alive||player.team!==TT||
+      orders?.site!=='A'||orders.kind!=='default')return null;
+  const mate=bots.find(b=>b.alive&&b.team===player.team&&b.routeSite==='A'&&
+    b.tacticalLane===1&&b.tacticalRole==='support'&&b.shortSync?.arrivedAt!=null);
+  const step=mate?.shortSync;
+  if(!step)return null;
+  if(step.releasedAt==null){
+    if(mate.state!=='move'||time-step.arrivedAt>2.5)return null;
+    return {phase:'waiting',text:'A 小道就位 · 等长道跟上'};
+  }
+  if(time<step.releasedAt||time-step.releasedAt>1.7)return null;
+  const text={
+    'player-ready':'你已到位 · A 小道跟进',
+    'long-ready':'长道已到位 · A 小道跟进',
+    'player-left':'你已离开长道 · A 小道恢复推进',
+    'long-contact':'长道已接敌 · A 小道跟进',
+    'contact':'A 小道已接敌 · 不再等待',
+    'timeout':'未等到长道 · A 小道自行推进'
+  }[step.reason];
+  return text?{phase:'released',text}:null;
+}
