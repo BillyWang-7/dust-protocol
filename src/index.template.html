@@ -33,7 +33,7 @@
       </div>
       <div class="radar-meta">
         <span id="locLabel">CT 出生点</span>
-        <span id="roundBadge">R1</span>
+        <span id="roundBadge">R1</span><span id="majorRoundBadge" class="major-round-badge hidden"></span>
       </div>
     </div>
 
@@ -191,6 +191,7 @@
           <div class="menu-launch">
             <button id="btnStart" class="btn-primary"><span>开始行动</span><i aria-hidden="true">›</i></button>
             <button id="btnWatch" type="button" class="btn-ghost watch-launch">观摩 5v5 <span>AI 对局</span></button>
+            <button id="btnMajor" type="button" class="btn-ghost major-launch">Major 锦标赛 <span aria-hidden="true">◆</span></button>
             <span class="menu-launch-note">本地单人 · 键鼠操作 · 无需联网</span>
           </div>
           <div class="menu-settings">
@@ -279,6 +280,44 @@
   </div>
 
   <!-- ============ 暂停 ============ -->
+  <div id="majorPanel" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="majorTitle">
+    <div class="major-shell">
+      <header class="major-mast">
+        <div><span class="major-kicker">DUST PROTOCOL / TOURNAMENT</span><h2 id="majorTitle">Major 锦标赛</h2><p>选一支队伍，接替一名首发，亲自打完晋级之路。</p></div>
+        <button type="button" class="btn-ghost" id="majorBack">返回主菜单</button>
+      </header>
+      <section class="major-setup" id="majorSetup" aria-labelledby="majorSetupTitle">
+        <h3 id="majorSetupTitle">组建参赛阵容</h3>
+        <div class="major-pickers">
+          <div><label for="majorTeam">参赛队伍</label><select id="majorTeam"></select></div>
+          <div><label for="majorStarter">接替首发</label><select id="majorStarter"></select></div>
+        </div>
+        <button type="button" class="btn-primary" id="majorNew">开启征程</button>
+      </section>
+      <section class="major-dashboard hidden" id="majorDashboard" aria-labelledby="majorCampaignTitle">
+        <div class="major-dashboard-head">
+          <div class="major-team-badge" id="majorBadge" aria-hidden="true">DP</div>
+          <div><span class="major-kicker">当前征程</span><h3 id="majorCampaignTitle">我的战队</h3></div>
+          <div id="majorTrophy" class="major-trophy"></div>
+        </div>
+        <dl class="major-metrics">
+          <div><dt>赛段</dt><dd id="majorStage">—</dd></div>
+          <div><dt>当前对阵</dt><dd id="majorSeries">—</dd></div>
+          <div><dt>战绩</dt><dd id="majorRecord">—</dd></div>
+        </dl>
+        <div class="major-actions">
+          <button type="button" class="btn-primary" id="majorPlay">继续征程</button>
+          <button type="button" class="btn-ghost" id="majorExit">退出到主菜单</button>
+        </div>
+        <section class="major-results" aria-labelledby="majorResultsTitle">
+          <h4 id="majorResultsTitle">赛程与赛果</h4><div id="majorResults"></div>
+        </section>
+      </section>
+      <p id="majorStatus" class="major-status" role="status"></p>
+      <footer class="major-fineprint">非官方爱好者模拟，与 Valve 或参赛队伍无关。本作仅一张原创地图；系列赛中的每局均在同一张地图进行。</footer>
+    </div>
+  </div>
+
   <div id="pause" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
     <div class="pause-panel">
       <div class="eyebrow">OPERATION PAUSED</div>

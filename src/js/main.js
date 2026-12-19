@@ -383,6 +383,7 @@ function boot() {
     initBomb();
     initUI();
     bindEvents();
+    MajorMode.bind();
     botGroup.visible = false;
     onResize();
     G.menuT = 0;
@@ -433,6 +434,7 @@ function setupDebugApi() {
         const model = view.model, rig = model?.reloadRig;
         return rig ? { id: rig.id, visible: model.outer.visible, magazine: rig.magazine.position.length(), arm: rig.arm.position.length() } : null;
       },
+      majorCampaign() { return MajorMode.inspect(); },
       resetFrameTiming() { frameTiming.reset(); },
       start(startingSide, exhibition = false) {
         startGameFromMenu(true, { startingSide, exhibition });

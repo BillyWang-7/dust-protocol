@@ -116,12 +116,12 @@ function killPlayer(attacker, weaponId, headshot, flags) {
     addKillfeed({ sys: true, text: `${attacker.name} 误伤队友 你` });
   } else if (attacker && attacker.isBot) {
     attacker.kills++;
-    addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true }, killFlags(flags)));
+    addKillfeed(Object.assign({ killerName: attacker.name, killerTeam: attacker.team, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot, me: true }, killFlags(flags)));
   } else if (attacker === player) {
     const selfSrc = weaponId === 'molotov' ? '燃烧瓶' : (weaponId === 'he' ? '高爆手雷' : fmtWeaponShort(weaponId));
-    addKillfeed(Object.assign({ killerName: selfSrc, killerTeam: eTeam, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
+    addKillfeed(Object.assign({ killerName: selfSrc, killerTeam: eTeam, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId, headshot: false, me: true }, killFlags(flags)));
   } else {
-    addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true }, killFlags(flags)));
+    addKillfeed(Object.assign({ killerName: 'C4', killerTeam: TT, victimName: player.displayName || '你', victimTeam: pTeam, weapon: fmtWeaponShort(weaponId), weaponId: null, headshot: false, me: true }, killFlags(flags)));
   }
   $('spectateBar').classList.remove('hidden');
   Sound.hurt();
@@ -191,7 +191,7 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
   if (playerTK) {
     player.money = Math.max(0, player.money - 300);
     showMoneyDelta(-300);
-    addKillfeed(Object.assign({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, me: true }, kf));
+    addKillfeed(Object.assign({ killerName: player.displayName || '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, me: true }, kf));
     showKillPop(`误伤队友 ${bot.name}  -$300`);
     G.currentStreak = 0;
   } else if (botTK) {
@@ -212,7 +212,7 @@ function killBot(bot, attacker, weaponId, headshot, flags) {
     else if (G.currentStreak === 3) streakTxt = ' · 三连杀';
     else if (G.currentStreak === 4) streakTxt = ' · 四连杀';
     else if (G.currentStreak >= 5) streakTxt = ' · 五连绝世';
-    addKillfeed(Object.assign({ killerName: '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, reward, me: true }, kf));
+    addKillfeed(Object.assign({ killerName: player.displayName || '你', killerTeam: player.team, victimName: bot.name, victimTeam: bot.team, reward, me: true }, kf));
     const tags = [];
     if (kf.wallbang) tags.push('穿墙');
     if (kf.smokeKill) tags.push('穿烟');

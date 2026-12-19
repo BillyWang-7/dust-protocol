@@ -33,6 +33,8 @@ function openMatchRoster(startingSide, cpuOnly) {
     // The human's four regular allies follow their squad's side. Exhibitions never
     // change either roster with observer preference.
     b.team = cpuOnly ? b.baseTeam : (b.baseTeam === CT ? startingSide : other);
+    b.baseName ??= b.name;
+    b.name = b.baseName;
     b.moveSpeed = 4.2;
     b.kills = b.deaths = b.assists = b.damage = b.hitShake = 0;
     b.money = 800; b.looted = b.lootedGun = false;
@@ -68,6 +70,8 @@ function startMatch(options = {}) {
   player.armor = 0; player.helmet = false; player.health = 100; player.alive = true;
   player.defuseKit = false;
   openMatchRoster(startingSide, G.cpuOnly);
+  player.displayName = null;
+  if (typeof MajorMode !== 'undefined') MajorMode.applyRoster(options.major || null);
   startRound(true);
 }
 
@@ -284,6 +288,7 @@ function endMatch() {
   if (view.model) view.model.outer.visible = false;
   const win = player.team === CT ? G.ctScore > G.tScore : G.tScore > G.ctScore;
   if (win) Sound.matchWin(); else Sound.matchLose();
+  if (G.ctScore !== G.tScore && typeof MajorMode !== 'undefined') MajorMode.complete(win);
   onMatchEndUI();
 }
 

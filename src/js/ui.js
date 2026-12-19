@@ -339,14 +339,14 @@ function addKillfeed(entry) {
   } else {
     el.className = 'kf ' + (entry.killerTeam === CT ? 'ct' : 't') + (entry.me || entry.assist ? ' me' : '');
     const wIco = (entry.weaponId && typeof weaponIconSvg === 'function') ? weaponIconSvg(entry.weaponId) : '';
-    let html = `<span class="k">${entry.killerName}</span>`;
-    if (entry.assists && entry.assists.length) html += `<span class="asst">+ ${entry.assists.join(' + ')}</span>`;
+    let html = `<span class="k">${escDisplay(entry.killerName)}</span>`;
+    if (entry.assists && entry.assists.length) html += `<span class="asst">+ ${entry.assists.map(escDisplay).join(' + ')}</span>`;
     html += `<span class="w">${wIco ? '<i class="w-ico">' + wIco + '</i>' : ''}${entry.weapon}</span>`;
     if (entry.wallbang) html += '<span class="kb">穿墙</span>';
     if (entry.smokeKill) html += '<span class="sm">穿烟</span>';
     if (entry.blindShooter) html += '<span class="fl">盲杀</span>';
     if (entry.headshot) html += '<span class="hs">爆头</span>';
-    html += `<span class="v">${entry.victimName}</span>`;
+    html += `<span class="v">${escDisplay(entry.victimName)}</span>`;
     if (entry.reward) html += `<span class="r">+$${entry.reward}</span>`;
     el.innerHTML = html;
   }
@@ -537,6 +537,12 @@ function renderRoundLedger() {
     return `<li data-round="${round}"><span class="ledger-round">R${round} <small>${ot ? 'OT' + ot + ' · ' : ''}${half}</small></span><strong class="ledger-winner ${side.toLowerCase()}">${side || '—'} 胜</strong><span class="ledger-outcome">${site}${reason}</span></li>`;
   }).join('');
 }
+function matchRosterLabel(side) {
+  return typeof MajorMode === 'undefined' ? null : MajorMode.labelForSide(side);
+}
+function escDisplay(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 function renderScoreboard() {
   renderRoundLedger();
   UI.sbCt.textContent = G.ctScore;
@@ -547,7 +553,7 @@ function renderScoreboard() {
     const list = [];
     if (!G.cpuOnly && player.team === team) list.push(player);
     for (const b of bots) if (b.team === team) list.push(b);
-    let h = `<div class="sb-team${!G.cpuOnly && team === player.team ? ' is-local-side' : ''}" data-team="${team}"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${team === CT ? '反恐精英 · CT' : '恐怖分子 · T'}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
+    let h = `<div class="sb-team${!G.cpuOnly && team === player.team ? ' is-local-side' : ''}" data-team="${team}"><div class="sb-head ${team === CT ? 'ct' : 't'}"><span>${matchRosterLabel(team) ? escDisplay(matchRosterLabel(team)) + ' · ' + team : (team === CT ? '反恐精英 · CT' : '恐怖分子 · T')}</span><span>${list.filter(x => x.alive).length} 存活</span></div>
       <div class="sb-cols"><span>队员</span><span>击杀</span><span>助攻</span><span>死亡</span><span>伤害</span><span>武器</span><span>资金</span></div>`;
     for (const m of list) {
       const dotCls = m.alive ? (team === CT ? 'ct' : 't') : '';
@@ -558,7 +564,7 @@ function renderScoreboard() {
       const right = enemy ? '—' : fmtMoney(m.isPlayer ? player.money : (m.money || 0));
       const dmg = Math.round(m.isPlayer ? (G.stats.damage || 0) : (m.damage || 0));
       h += `<div class="sb-row ${m.alive ? '' : 'dead'} ${m.isPlayer ? 'me' : ''}">
-        <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${m.isPlayer ? '你' : m.name}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
+        <span class="sb-name"><i class="sb-dot ${dotCls}"></i>${escDisplay(m.isPlayer ? (m.displayName || '你') : m.name)}${m.isPlayer ? ' <em class="sb-tag">' + (team === CT ? 'CT' : 'T') + '</em>' : ''}${m.alive ? '' : ' ☠'}</span>
         <span class="sb-num">${m.kills}</span><span class="sb-num">${m.assists || 0}</span><span class="sb-num">${m.deaths}</span><span class="sb-num sb-dmg">${dmg}</span><span class="sb-weapon ${enemy && !m.knownWeaponId ? 'unknown' : ''}">${weapon}</span><span class="sb-money">${right}</span></div>`;
     }
     h += '</div>';
@@ -1124,6 +1130,16 @@ function onMatchEndUI() {
   UI.endTitle.textContent = observing ? '观摩结束' : win ? '行动成功' : '行动失败';
   const winLine = G.ctScore > G.tScore ? `反恐精英以 ${G.ctScore} : ${G.tScore} 赢得本场爆破行动` : `恐怖分子以 ${G.tScore} : ${G.ctScore} 赢下本场爆破行动`;
   UI.endSub.textContent = `${observing ? 'AI 对局' : '你所在的' + TEAM_LABEL[player.team] + (win ? '获胜' : '落败')} · ${winLine}${G.ot > 0 ? ' · 经过 ' + G.ot + ' 次加时' : ''}`;
+  // Keep the map result screen separate from campaign advancement.
+  const major = typeof MajorMode !== 'undefined' && MajorMode.activeMatch;
+  (UI.btnAgain.querySelector("span") || UI.btnAgain).textContent = major ? '查看 Major 赛程' : '再来一局';
+  if (major) {
+    const own = matchRosterLabel(player.team), opponent = matchRosterLabel(player.team === CT ? TT : CT);
+    const homeScore = player.team === CT ? G.ctScore : G.tScore, awayScore = player.team === CT ? G.tScore : G.ctScore;
+    UI.endEyebrow.textContent = 'MAJOR / MAP ' + (major.mapIndex + 1);
+    UI.endTitle.textContent = win ? '赢下这一局' : '本局落败';
+    UI.endSub.textContent = own + ' ' + homeScore + ':' + awayScore + ' ' + opponent + ' · BO' + major.bestOf;
+  }
   UI.endCt.textContent = G.ctScore; UI.endT.textContent = G.tScore;
   const acc = G.stats.shots > 0 ? Math.round(G.stats.hits / G.stats.shots * 100) : 0;
   const cells = observing ? [] : [
@@ -1187,6 +1203,7 @@ function resumeGame() {
 }
 
 function restartFromPause() {
+  if (typeof MajorMode !== 'undefined' && MajorMode.rematchPaused()) return;
   stopBindingCapture();
   blurActive();
   G.paused = false; G.softUnlock = false;
@@ -1198,6 +1215,7 @@ function restartFromPause() {
 }
 
 function quitToMenu() {
+  if (typeof MajorMode !== 'undefined') MajorMode.applyRoster(null);
   stopBindingCapture();
   blurActive();
   G.state = 'menu'; G.paused = false; G.buyOpen = false; G.softUnlock = false; G.fallbackLock = false;
@@ -1578,6 +1596,7 @@ function bindEvents() {
   });
   // match end
   UI.btnAgain.addEventListener('click', () => {
+    if (typeof MajorMode !== 'undefined' && MajorMode.goHub()) return;
     Sound.init(); Sound.resume();
     UI.matchEnd.classList.add('hidden');
     G.state = 'playing'; G.softUnlock = false;

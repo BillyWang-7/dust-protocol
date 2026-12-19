@@ -10,6 +10,8 @@ if (!/^\d+(?:\.\d+){3}$/.test(version)) throw new Error('Expected a four-part ga
 
 const jsFiles = [
   'src/js/core.js',
+  'src/js/major-rosters.js',
+  'src/js/major-engine.js',
   'src/js/audio.js',
   'src/js/textures.js',
   'src/js/models.js',
@@ -28,6 +30,7 @@ const jsFiles = [
   'src/js/runtime-clock.js',
   'src/js/input-bindings.js',
   'src/js/ui.js',
+  'src/js/major-ui.js',
   'src/js/main.js'
 ];
 
