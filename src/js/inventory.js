@@ -285,13 +285,13 @@ function cancelPlayerReload() {
   player.reloadT = player.reloadDur = player.reloadStage = player.reloadHeldFor = 0;
   player.reloadMode = player.reloadWeapon = player.reloadInputMode = null;
 }
+const RELOAD_CUE_ORDER=Object.freeze(['out','in','bolt']);
 function commitFastReload() {
   const progress = 1 - player.reloadT / player.reloadDur;
-  // If an almost-complete silent reload becomes audible, play the current
-  // action instead of sounding like a fresh reload or replaying skipped cues.
-  player.reloadStage = progress >= .82 ? 3 : progress >= .55 ? 2 : 1;
-  player.reloadMode = 'fast';
-  Sound.reload(['out', 'in', 'bolt'][player.reloadStage - 1]);
+  const markers=viewModelReloadCues(player.reloadWeapon);
+  // Preserve motion already completed in silent mode; never replay its old sounds.
+  player.reloadStage=markers.filter(t=>t<=progress+1e-9).length;
+  player.reloadMode='fast';
   if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
 }
 function startReload(mode = 'fast') {
@@ -336,13 +336,12 @@ function advancePlayerReload(dt, held = !!keys.KeyR) {
   }
   const fast = player.reloadMode === 'fast';
   player.reloadT = Math.max(0, player.reloadT - dt / (fast ? 1 : RELOAD_SILENT_MULTIPLIER));
-  if (fast && player.reloadStage < 2 && player.reloadT <= player.reloadDur * .45) {
-    player.reloadStage = 2;
-    Sound.reload('in');
-  }
-  if (fast && player.reloadStage < 3 && player.reloadT <= player.reloadDur * .18) {
-    player.reloadStage = 3;
-    Sound.reload('bolt');
+  if(fast){
+    const progress=1-player.reloadT/player.reloadDur;
+    const markers=viewModelReloadCues(player.reloadWeapon);
+    while(player.reloadStage<markers.length&&progress+1e-9>=markers[player.reloadStage]){
+      Sound.reload(RELOAD_CUE_ORDER[player.reloadStage++]);
+    }
   }
   if (player.reloadT <= 1e-9) {
     Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));

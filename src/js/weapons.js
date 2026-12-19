@@ -62,6 +62,36 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
   return best;
 }
 
+// Authored camera response for DUST; separate from the random inaccuracy cone.
+// The first shot climbs without a sideways snap, then each weapon has its own sweep.
+const DUST_RECOIL_PROFILE = Object.freeze({
+  usp: [0,.13,.09,-.14], glock: [0,-.13,-.22,.18], p250: [0,.15,.27,-.18],
+  fiveseven: [0,-.12,-.26,.11], deagle: [0,.08,.28,.18,-.26],
+  mac10: [0,.18,.35,.52,.64,.20,-.28,-.62,-.55,-.16,.23,.57],
+  ump45: [0,-.09,-.18,-.31,-.48,-.42,-.12,.18,.42,.36,.09,-.14],
+  mp9: [0,-.12,-.24,-.40,-.30,.09,.43,.62,.46,.02,-.41,-.54],
+  mp5sd: [0,.06,.11,.15,.24,.31,.16,-.08,-.23,-.34,-.25,-.04],
+  p90: [0,-.07,-.16,-.30,-.44,-.16,.20,.42,.48,.32,.06,-.33],
+  galil: [0,-.16,-.31,-.52,-.64,-.38,.12,.51,.63,.32,-.12,-.55],
+  famas: [0,.07,.19,.37,.50,.32,-.07,-.38,-.51,-.30,.12,.43],
+  ak47: [0,.12,.25,.42,.61,.80,.65,.27,-.21,-.58,-.74,-.35,.12,.43,.66],
+  m4a4: [0,-.09,-.15,-.24,-.35,-.40,-.28,.05,.34,.47,.33,.05,-.28,-.34],
+  m4a1s: [0,.035,.07,.12,.20,.27,.20,.08,-.13,-.21,-.22,-.12,.04,.16],
+  aug: [0,.06,.12,.22,.34,.26,.14,-.15,-.36,-.37,-.19,.11],
+  sg553: [0,-.15,-.26,-.44,-.51,-.40,-.18,.18,.46,.47,.32,.08],
+  ssg08: [0,.12,-.10], awp: [0,.07,-.10], mag7: [0,-.06,.12]
+});
+function dustRecoilKick(def, shotNumber, scoped, crouched) {
+  const pattern=DUST_RECOIL_PROFILE[def.id]||[0];
+  const shot=Math.max(0,(shotNumber|0)-1);
+  const cycleStart=def.auto?Math.max(1,Math.floor(pattern.length/2)):1;
+  const j=shot<pattern.length?shot:(pattern.length===1?0:cycleStart+(shot-cycleStart)%(pattern.length-cycleStart));
+  const scopeScale=scoped?(def.scopeFov>26?.85:.72):1;
+  const posture=scopeScale*(crouched?.88:1);
+  const climb=def.auto?Math.min(1.12,.88+shot*.052):(shot?1:.94);
+  return {pitch:def.recoilP*climb*posture, yaw:def.recoilY*pattern[j]*posture};
+}
+
 function fireGun() {
   const def = curGunDef();
   if (!def) return;
@@ -88,11 +118,9 @@ function fireGun() {
   const origin = camera.position.clone();
   const sp = effectivePlayerGunSpread(def);
   // --- 2. then add recoil so the view kicks after the bullet has left ---
-  const pat = [0, 0.7, -0.4, 0.85, -0.6, 0.45, -0.3, 0.2];
-  const scopedRec = def.scopeFov && def.scopeFov > 26 ? 0.85 : 0.72;
-  const recScale = (player.scoped ? scopedRec : 1) * (player.crouchK > 0.5 ? 0.88 : 1);
-  player.recoilP += def.recoilP * recScale * (0.9 + Math.random() * 0.2);
-  player.recoilY += (def.recoilY * pat[player.sprayCount % pat.length] + rand(-def.recoilY * 0.35, def.recoilY * 0.35)) * recScale;
+  const kick=dustRecoilKick(def,player.sprayCount,player.scoped,player.crouchK>0.5);
+  player.recoilP += kick.pitch;
+  player.recoilY += kick.yaw;
   player.recoilP = Math.min(player.recoilP, 0.32);
   player.bloom = Math.min(player.bloom + def.bloom, def.pellets ? 0.04 : 0.055);
   player.vmKick = 1;

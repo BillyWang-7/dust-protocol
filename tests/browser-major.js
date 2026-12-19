@@ -25,6 +25,10 @@
   must(career.handle==='KSCERATO'&&career.state.stage===3&&career.state.status==='active','FURIA begins at its real invitation stage');
   must(E('majorSeries').textContent.includes('BO3') && E('majorBadge').querySelector('img')?.src.startsWith('data:image/'),'Stage 3 BO3 and an offline official badge');
   must(E('majorFixture').querySelectorAll('img').length===2 && E('majorFixture').textContent.includes('0 : 0'),'next fixture shows both crests and series score');
+  must(E('majorPath').querySelectorAll('.hub-path-steps li').length===4&&E('majorPath').querySelector('[aria-current=step]').textContent.includes('第三阶段')&&E('majorPath').textContent.match(/直邀跳过/g).length===2,'qualification path exposes two direct-invite skips');
+  must(E('majorFixture').querySelector('.hub-fixture-reason').textContent.includes('第三阶段所有系列赛为 BO3'),'current fixture explains the actual series-length rule');
+  clickNamed(E('majorHubTabs'),'真实赛事');
+  must(E('majorHubContent').querySelectorAll('.hub-archive-match').length===8&&E('majorHubContent').textContent.includes('FURIA'),'official history includes eight actual playoff fixtures before playing');
   clickNamed(E('majorHubTabs'),'赛制');
   must(['BO1','BO3','BO5','三胜','三负'].every(t=>E('majorHubContent').textContent.includes(t)),'format explains best-of and qualification before playing');
   clickNamed(E('majorHubTabs'),'赛程');

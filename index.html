@@ -1002,6 +1002,14 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .hub-archive-maps li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #38545b;padding:6px;font-size:11px;color:#e0eded;}
 .hub-archive-maps li span{color:#f5cc89;font-family:var(--mono);}
 
+.hub-path{margin:3px 0 10px;}
+.hub-path h4{margin:0 0 5px;font-size:11px;color:#cde5e1;}
+.hub-path-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;list-style:none;margin:0;padding:0;}
+.hub-path-steps li{display:grid;gap:3px;background:#132b32;border:1px solid #3b585e;border-radius:5px;padding:5px 7px;font-size:11px;}
+.hub-path-steps li.hub-path-current{border-color:#dfb06e;background:#424133;}
+.hub-path-steps small,.hub-fixture .hub-fixture-reason{font-size:10px;color:#b9d5d0;}
+.hub-fixture .hub-fixture-reason{margin-top:6px;border-top:1px solid #506268;padding-top:5px;}
+@media(max-width:480px){.hub-path-steps{grid-template-columns:repeat(2,minmax(0,1fr));}}
 </style>
 </head>
 <body>
@@ -1169,7 +1177,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <b class="ver-tag">V0.1.0.0</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <b class="ver-tag">V0.1.1.0</b></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -1272,7 +1280,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、准星和键位。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.1.0.0</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.1.1.0</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -1305,6 +1313,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
           <div><span class="major-kicker">当前征程</span><h3 id="majorCampaignTitle">我的战队</h3></div>
           <div id="majorTrophy" class="major-trophy"></div>
         </div>
+        <div id="majorPath" class="hub-path" aria-label="我的晋级路径"></div>
         <div id="majorFixture" class="hub-fixture hidden"></div>
         <dl class="major-metrics">
           <div><dt>赛段</dt><dd id="majorStage">—</dd></div>
@@ -1424,7 +1433,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.1.0.0</b> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.1.1.0</b> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 
@@ -1450,7 +1459,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.1.0.0</div>
+      <div class="load-ver">V0.1.1.0</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -1509,7 +1518,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.1.0.0';
+const GAME_VERSION = 'V0.1.1.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -5203,6 +5212,11 @@ const VM_RELOAD=Object.freeze({
   galil:    [.24,.54,.40,.059,-.045,-.218,-.044,-.37,.22,.69,.81],
   sg553:    [.18,.47,.48,.067,-.056,-.204,-.015,-.27,.24,.71,.85]
 });
+const VM_RELOAD_CUES=Object.freeze(Object.fromEntries(Object.entries(VM_RELOAD).map(([id,p])=>[
+  id,Object.freeze([p[8]+.048,p[9],p[9]+.039])
+])));
+const VM_FALLBACK_RELOAD_CUES=Object.freeze([.25,.68,.76]);
+function viewModelReloadCues(id){return VM_RELOAD_CUES[id]||VM_FALLBACK_RELOAD_CUES;}
 const VM_RELOAD_INSERTS={usp:[-.180,.066,.047,.062],p250:[-.193,.070,.048,.060],fiveseven:[-.209,.078,.052,.065],deagle:[-.214,.071,.055,.069],glock:[-.195,.073,.048,.062],mag7:[-.116,-.081,.068,.112]};
 function provisionReloadRig(model,id){
   const profile=VM_RELOAD[id];if(!profile)return;
@@ -6472,6 +6486,11 @@ function physicalBlockedAt(x, z, r = 0.06, y = 0) {
         const dr=Math.max(0,Math.hypot(x-s.x,z-s.z)-s.r);
         const dy=y-clamp(y,s.minY,s.maxY);
         if(dr*dr+dy*dy<r*r)return true;
+      } else if(s.pitch) {
+        const dx=x-s.x, dy=y-s.y, dz=z-s.z;
+        const ly=s.pc*dy+s.ps*dz, lz=s.pc*dz-s.ps*dy;
+        const px=dx-clamp(dx,-s.hw,s.hw), py=ly-clamp(ly,-s.hh,s.hh), pz=lz-clamp(lz,-s.hd,s.hd);
+        if(px*px+py*py+pz*pz<r*r)return true;
       } else {
         const lx=s.yaw?s.c*(x-s.x)-s.s*(z-s.z):x, lz=s.yaw?s.s*(x-s.x)+s.c*(z-s.z):z;
         const dx=lx-clamp(lx,s.yaw?-s.hw:s.minX,s.yaw?s.hw:s.maxX);
@@ -6703,6 +6722,14 @@ function addWorldBoxShape(solids,w,h,d,x,y,z,yaw=0,pen=0,penCost=.8,mat='stone')
   solids.push({kind:'box',minX:x-ax,maxX:x+ax,minY:y-hh,maxY:y+hh,minZ:z-az,maxZ:z+az,
     x,y,z,hw,hh,hd,c,s,yaw,pen,penCost,mat});
 }
+// Awnings tilt about X. The local frame keeps their narrow silhouette and gives
+// throwables the real slope normal instead of a flat rectangular cap.
+function addPitchedWorldBox(solids,w,h,d,x,y,z,pitch,pen=0,penCost=.8,mat='stone'){
+  const hw=w/2,hh=h/2,hd=d/2,pc=Math.cos(pitch),ps=Math.sin(pitch);
+  const ay=Math.abs(pc)*hh+Math.abs(ps)*hd,az=Math.abs(ps)*hh+Math.abs(pc)*hd;
+  solids.push({kind:'box',minX:x-hw,maxX:x+hw,minY:y-ay,maxY:y+ay,minZ:z-az,maxZ:z+az,
+    x,y,z,hw,hh,hd,pc,ps,pitch,pen,penCost,mat});
+}
 function addWorldRoundShape(solids,r,low,high,x,z,mat='stone') {
   solids.push({kind:'round',r,x,z,minX:x-r,maxX:x+r,minY:low,maxY:high,minZ:z-r,maxZ:z+r,mat,pen:0,penCost:.8});
 }
@@ -6789,6 +6816,17 @@ function rayWorldShape(s,origin,dir,radius) {
   if (s.kind==='round') return rayCylinder(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,
     s.x,s.z,s.r+radius,s.minY-radius,s.maxY+radius);
   const box=radius?rayRoundedBox:rayAABB;
+  if (s.pitch) {
+    const y=origin.y-s.y,z=origin.z-s.z;
+    const hit=box(origin.x-s.x,s.pc*y+s.ps*z,s.pc*z-s.ps*y,
+      dir.x,s.pc*dir.y+s.ps*dir.z,s.pc*dir.z-s.ps*dir.y,-s.hw,-s.hh,-s.hd,s.hw,s.hh,s.hd,radius);
+    if(hit){
+      const {y,z}=hit.normal;
+      hit.normal.y=s.pc*y-s.ps*z;
+      hit.normal.z=s.ps*y+s.pc*z;
+    }
+    return hit;
+  }
   if (!s.yaw) return box(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,
     s.minX,s.minY,s.minZ,s.maxX,s.maxY,s.maxZ,radius);
   const x=origin.x-s.x,z=origin.z-s.z;
@@ -7018,8 +7056,10 @@ function addWallPlane(tex, x, y, z, w, h, ry, opt = {}) {
   return m;
 }
 
-function addAwning(x, y, z, w, d, mat, rotZ = 0, rotX = 0) {
-  const m = addBox(worldGroup, mat, w, 0.06, d, x, y, z, rotX, 0, rotZ);
+function addAwning(x, y, z, w, d, mat, tilt) {
+  const thickness=.06;
+  const m = addBox(worldGroup, mat, w, thickness, d, x, y, z, tilt, 0, 0);
+  addPitchedWorldBox(staticWorld.solids,w,thickness,d,x,y,z,tilt,1,.28,'wood');
   m.castShadow = true;
   return m;
 }
@@ -7216,8 +7256,9 @@ function addProps() {
   // No free-standing visual-only poles in lanes; awnings project from solid facades.
   function canopy(c,r,side,material) {
     const p=tileCenter(c,r),edge=p.x+side*(TILE/2-0.49);
-    addAwning(edge,4.35,p.z,1.12,3.1,material,0,side*.11);
+    addAwning(edge,4.35,p.z,1.12,3.1,material,side*.11);
     addBox(worldGroup,material,.06,.29,3.1,edge-side*.52,4.19,p.z);
+    addWorldBoxShape(staticWorld.solids,.06,.29,3.1,edge-side*.52,4.19,p.z,0,1,.28,'wood');
   }
   canopy(50,12,1,MAT.awningRed); canopy(5,13,-1,MAT.awningTeal);
   canopy(21,28,-1,MAT.awningRed); canopy(34,26,1,MAT.awningTeal);
@@ -8324,13 +8365,13 @@ function cancelPlayerReload() {
   player.reloadT = player.reloadDur = player.reloadStage = player.reloadHeldFor = 0;
   player.reloadMode = player.reloadWeapon = player.reloadInputMode = null;
 }
+const RELOAD_CUE_ORDER=Object.freeze(['out','in','bolt']);
 function commitFastReload() {
   const progress = 1 - player.reloadT / player.reloadDur;
-  // If an almost-complete silent reload becomes audible, play the current
-  // action instead of sounding like a fresh reload or replaying skipped cues.
-  player.reloadStage = progress >= .82 ? 3 : progress >= .55 ? 2 : 1;
-  player.reloadMode = 'fast';
-  Sound.reload(['out', 'in', 'bolt'][player.reloadStage - 1]);
+  const markers=viewModelReloadCues(player.reloadWeapon);
+  // Preserve motion already completed in silent mode; never replay its old sounds.
+  player.reloadStage=markers.filter(t=>t<=progress+1e-9).length;
+  player.reloadMode='fast';
   if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
 }
 function startReload(mode = 'fast') {
@@ -8375,13 +8416,12 @@ function advancePlayerReload(dt, held = !!keys.KeyR) {
   }
   const fast = player.reloadMode === 'fast';
   player.reloadT = Math.max(0, player.reloadT - dt / (fast ? 1 : RELOAD_SILENT_MULTIPLIER));
-  if (fast && player.reloadStage < 2 && player.reloadT <= player.reloadDur * .45) {
-    player.reloadStage = 2;
-    Sound.reload('in');
-  }
-  if (fast && player.reloadStage < 3 && player.reloadT <= player.reloadDur * .18) {
-    player.reloadStage = 3;
-    Sound.reload('bolt');
+  if(fast){
+    const progress=1-player.reloadT/player.reloadDur;
+    const markers=viewModelReloadCues(player.reloadWeapon);
+    while(player.reloadStage<markers.length&&progress+1e-9>=markers[player.reloadStage]){
+      Sound.reload(RELOAD_CUE_ORDER[player.reloadStage++]);
+    }
   }
   if (player.reloadT <= 1e-9) {
     Object.assign(ammo, computeReloadAmmo(d, ammo.mag, ammo.reserve));
@@ -8455,6 +8495,36 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
   return best;
 }
 
+// Authored camera response for DUST; separate from the random inaccuracy cone.
+// The first shot climbs without a sideways snap, then each weapon has its own sweep.
+const DUST_RECOIL_PROFILE = Object.freeze({
+  usp: [0,.13,.09,-.14], glock: [0,-.13,-.22,.18], p250: [0,.15,.27,-.18],
+  fiveseven: [0,-.12,-.26,.11], deagle: [0,.08,.28,.18,-.26],
+  mac10: [0,.18,.35,.52,.64,.20,-.28,-.62,-.55,-.16,.23,.57],
+  ump45: [0,-.09,-.18,-.31,-.48,-.42,-.12,.18,.42,.36,.09,-.14],
+  mp9: [0,-.12,-.24,-.40,-.30,.09,.43,.62,.46,.02,-.41,-.54],
+  mp5sd: [0,.06,.11,.15,.24,.31,.16,-.08,-.23,-.34,-.25,-.04],
+  p90: [0,-.07,-.16,-.30,-.44,-.16,.20,.42,.48,.32,.06,-.33],
+  galil: [0,-.16,-.31,-.52,-.64,-.38,.12,.51,.63,.32,-.12,-.55],
+  famas: [0,.07,.19,.37,.50,.32,-.07,-.38,-.51,-.30,.12,.43],
+  ak47: [0,.12,.25,.42,.61,.80,.65,.27,-.21,-.58,-.74,-.35,.12,.43,.66],
+  m4a4: [0,-.09,-.15,-.24,-.35,-.40,-.28,.05,.34,.47,.33,.05,-.28,-.34],
+  m4a1s: [0,.035,.07,.12,.20,.27,.20,.08,-.13,-.21,-.22,-.12,.04,.16],
+  aug: [0,.06,.12,.22,.34,.26,.14,-.15,-.36,-.37,-.19,.11],
+  sg553: [0,-.15,-.26,-.44,-.51,-.40,-.18,.18,.46,.47,.32,.08],
+  ssg08: [0,.12,-.10], awp: [0,.07,-.10], mag7: [0,-.06,.12]
+});
+function dustRecoilKick(def, shotNumber, scoped, crouched) {
+  const pattern=DUST_RECOIL_PROFILE[def.id]||[0];
+  const shot=Math.max(0,(shotNumber|0)-1);
+  const cycleStart=def.auto?Math.max(1,Math.floor(pattern.length/2)):1;
+  const j=shot<pattern.length?shot:(pattern.length===1?0:cycleStart+(shot-cycleStart)%(pattern.length-cycleStart));
+  const scopeScale=scoped?(def.scopeFov>26?.85:.72):1;
+  const posture=scopeScale*(crouched?.88:1);
+  const climb=def.auto?Math.min(1.12,.88+shot*.052):(shot?1:.94);
+  return {pitch:def.recoilP*climb*posture, yaw:def.recoilY*pattern[j]*posture};
+}
+
 function fireGun() {
   const def = curGunDef();
   if (!def) return;
@@ -8481,11 +8551,9 @@ function fireGun() {
   const origin = camera.position.clone();
   const sp = effectivePlayerGunSpread(def);
   // --- 2. then add recoil so the view kicks after the bullet has left ---
-  const pat = [0, 0.7, -0.4, 0.85, -0.6, 0.45, -0.3, 0.2];
-  const scopedRec = def.scopeFov && def.scopeFov > 26 ? 0.85 : 0.72;
-  const recScale = (player.scoped ? scopedRec : 1) * (player.crouchK > 0.5 ? 0.88 : 1);
-  player.recoilP += def.recoilP * recScale * (0.9 + Math.random() * 0.2);
-  player.recoilY += (def.recoilY * pat[player.sprayCount % pat.length] + rand(-def.recoilY * 0.35, def.recoilY * 0.35)) * recScale;
+  const kick=dustRecoilKick(def,player.sprayCount,player.scoped,player.crouchK>0.5);
+  player.recoilP += kick.pitch;
+  player.recoilY += kick.yaw;
   player.recoilP = Math.min(player.recoilP, 0.32);
   player.bloom = Math.min(player.bloom + def.bloom, def.pellets ? 0.04 : 0.055);
   player.vmKick = 1;
@@ -14559,7 +14627,25 @@ const MajorStyles = (() => {
     mouzLead:'https://www.hltv.org/news/45527/torzsi-on-mouzs-new-structure-xertion-and-sycrone-want-the-best-out-of-me',
     falcons:'https://www.hltv.org/news/46217/why-falcons-failed-to-recapture-the-cologne-magic-in-singapore',
     falconsAwp:'https://www.hltv.org/news/46119/visualized-every-team-at-pgl-major-singapore-stage-3',
-    furia:'https://www.hltv.org/news/43208/fallen-falcons-and-vitality-are-coming-for-blood-now-i-think-weve-got-their-respect'
+    furia:'https://www.hltv.org/news/43208/fallen-falcons-and-vitality-are-coming-for-blood-now-i-think-weve-got-their-respect',
+    stage1:'https://www.hltv.org/news/46015/visualized-every-team-at-pgl-major-singapore-stage-1',
+    stage2:'https://www.hltv.org/news/46069/visualized-every-team-at-pgl-major-singapore-stage-2',
+    stage3:'https://www.hltv.org/news/46119/visualized-every-team-at-pgl-major-singapore-stage-3',
+    futLead:'https://www.hltv.org/news/46025/sunpayus-opens-up-about-early-struggles-in-cs2-what-didnt-work-in-g2-and-signing-with-fut',
+    mongolLead:'https://www.hltv.org/news/45882/techno-it-almost-feels-like-we-are-playing-with-two-igls',
+    mongolAwp:'https://www.hltv.org/news/45441/cobrazera-returns-to-the-mongolz-starting-five-for-fissure-playground-3',
+    nemigaAwp:'https://www.hltv.org/news/46120/nemiga-come-back-from-0-7-to-secure-stage-3-spot-over-mibr',
+    g2:'https://g2esports.com/pages/team/cs-go',
+    oneLead:'https://www.hltv.org/news/46159/nafany-when-it-was-2021-or-2022-making-the-major-was-like-a-happy-new-year-but-now-its-like-regular-holidays',
+    oneAwp:'https://www.hltv.org/news/46146/aurora-off-to-losing-start-in-singapore-after-loss-to-1win',
+    mibrLead:'https://www.dust2.com.br/noticias/77087/kakavel-revela-bastidores-da-contratacao-de-lnz',
+    mibrAwp:'https://www.hltv.org/news/45013/mibr-confirm-nqz-signing',
+    astralis:'https://astralis.gg/esports',
+    auroraLead:'https://www.hltv.org/news/45082/official-aurora-complete-rebuild-with-kyxsan',
+    betboomAwp:'https://www.hltv.org/news/45907/zorte-we-just-need-to-focus-on-how-we-play-as-a-team',
+    legacyLead:'https://www.hltv.org/news/43812/official-legacy-sign-art',
+    legacyAwp:'https://www.hltv.org/news/46192/nip-beat-legacy-in-triple-ot-to-complete-run-from-stage-1-to-the-pgl-major-singapore-playoffs',
+    furiaLead:'https://www.hltv.org/news/46238/furia-reach-second-consecutive-major-final-with-2-0-victory-over-1win'
   });
   const weights=Object.freeze({
     entry:    {buy:'entry',  entry:9,support:-3,lurk:-3,anchor:-4,reserve:2},
@@ -14570,7 +14656,13 @@ const MajorStyles = (() => {
     rifle:    {buy:'rifle',  entry:2,support:0,lurk:0,anchor:0,reserve:0},
     igl:      {buy:'utility',entry:0,support:4,lurk:0,anchor:0,reserve:6},
     frontIgl: {buy:'entry',  entry:7,support:3,lurk:-2,anchor:-1,reserve:5},
-    flexIgl:  {buy:'utility',entry:3,support:5,lurk:-1,anchor:0,reserve:6}
+    flexIgl:  {buy:'utility',entry:3,support:5,lurk:-1,anchor:0,reserve:6},
+    // Positive and negative tactical preferences, not speed/aim/stat changes.
+    ctAnchor: {buy:null,anchor:10,reserve:-5},
+    ctRoam:   {buy:null,anchor:-5,reserve:10},
+    lurkIgl:  {buy:'utility',entry:-4,support:3,lurk:12,reserve:4},
+    roamIgl:  {buy:'utility',support:4,anchor:-4,reserve:11},
+    flex:     {buy:null}
   });
   const groups={
     vitality:[['apEX','igl','vitality'],['ZywOo','awp','vitality'],['ropz','lurk','vitality'],['flameZ','entry','vitality'],['mezii','support','vitality']],
@@ -14578,11 +14670,71 @@ const MajorStyles = (() => {
     spirit:[['donk','entry','spirit'],['sh1ro','awp','spirit']],
     mouz:[['xelex','entry','mouz'],['torzsi','awp','mouz'],['xertioN','flexIgl','mouzLead']],
     falcons:[['karrigan','frontIgl','falcons'],['m0NESY','awp','falconsAwp']],
-    furia:[['molodoy','awp','furia']]
+    furia:[['molodoy','awp','furia'],['FalleN','igl','furiaLead']],
+    // Stage 2: documented roles or explicitly reported positional patterns.
+    fut_esports:[['SunPayus','awp','stage2'],['Krabeni','lurkIgl','futLead']],
+    nemiga_gaming:[['robo','frontIgl','stage2'],['SYPH0','ctAnchor','stage2'],['khaN','awp','nemigaAwp']],
+    g2_esports:[['r1nkle','awp','g2'],['MATYS','rifle','g2'],['huNter-','igl','futLead'],['HeavyGod','ctAnchor','stage2']],
+    the_one:[['nafany','igl','oneLead'],['ArtFr0st','awp','oneAwp']],
+    astralis:[['siuhy','igl','astralis'],['phzy','awp','astralis']],
+    the_mongolz:[['bLitz','roamIgl','stage2'],['nin9','flexIgl','mongolLead'],['910','awp','mongolAwp']],
+    mibr:[['LNZ','igl','mibrLead'],['nqz','awp','mibrAwp'],['insani','ctRoam','stage2']],
+    // Stage 3 text does not support extrapolating whole-team metrics to each player.
+    aurora_gaming:[['woxic','awp','stage3'],['kyxsan','igl','auroraLead']],
+    bb_team:[['zorte','awp','betboomAwp']],
+    legacy:[['arT','igl','legacyLead'],['try','awp','legacyAwp'],['latto','ctAnchor','stage3']]
+  };
+  const neutral={buy:null,entry:0,support:0,lurk:0,anchor:0,reserve:0};
+  const adapt={
+    'natus_vincere/b1t':{entry:0,lurk:11,tSource:refs.stage2}, // Official CT anchor; measured T lurking.
+    'vitality/ropz':{anchor:8,ctSource:refs.stage3}, // Official T lurker; HLTV identifies a CT anchor.
+    'vitality/zywoo':{entry:-2,anchor:2,tSource:refs.stage3} // Same AWP identity; less reluctance to join the lead.
   };
   const profiles=new Map();
-  for(const [team,rows] of Object.entries(groups))for(const [handle,role,source] of rows)
-    profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source:refs[source],...weights[role]}));
+  for(const [team,rows] of Object.entries(groups))for(const [handle,role,source] of rows){
+    const key=team+'/'+handle.toLowerCase();
+    profiles.set(key,Object.freeze({team,handle,role,source:refs[source],...neutral,...weights[role],...adapt[key]}));
+  }
+  // HLTV's Stage 1 chart roles are transcribed independently of rating:
+  // each player has a CT position, a T position, and a published category when visible.
+  // Codes: CT A anchor/R rotator/M mixed; T L lurker/P pack/F flex.
+  // Badges A AWPer/I IGL/O opener/C closer/S support; - means no verified label.
+  const stage1={
+    pvision: 'Jame:--:IA HObbit:RF:S FL1T:RF:- zweih:AL:C xiELO:MP:O',
+    liquid: 'EliGE:RP:O NAF-FLY:AL:C JT:RP:I malbsMd:AF:S Jorko:--:A',
+    faze_clan: 'Twistzz:RP:I frozen:RL:C jcobbb:RP:O Neityu:AF:S JBOEN:--:A',
+    ninjas_in_pyjamas: 'sjuush:AL:C stavn:--:A Krimbo:RF:I adamb:MF:S xKacpersky:RP:O',
+    heroic: 'Brollan:RL:S susp:AP:O Chr1zN:RP:I nilo:RL:C MartinezSa:--:A',
+    '9z_globant': 'dgt:RL:C max:AP:I history:--:A luchov:RP:O HUASOPEEK:AL:S',
+    '100_thieves': 'rain:AL:C dev1ce:--:A Gizmy:RP:I sirah:MF:S poiii:RF:O',
+    eternal_fire: 'regali:--:A jottAAA:RL:C soulfly:AL:S Kvem:RP:O MisteM:MP:I',
+    gosh: 's1mple:--:A Magisk:AP:I mzinho:AL:S Senzu:RP:O asap:RL:C',
+    m80: 'slaxz-:--:A s1n:MP:I Swisher:RL:- JBa:AL:S Lake:RP:O',
+    dendele: 'gafolo:RP:I koala:AL:C maxxkor:--:A rdnzao:RF:S doc:RP:O',
+    wildcard: 'HexT:AL:C Cxzi:RP:O reck:AL:S nEMANHA:RP:I fr3nd:--:A',
+    imperial_esports: 'VINI:RP:I chelo:AP:O decenty:RL:C noway:AL:S saadzin:--:A',
+    flyquest: 'jks:AL:C INS:RF:S aliStair:--:IA Vexite:RP:O nettik:AP:-',
+    lynn_vision_gaming: 'westmelon:RP:I z4KR:--:A Starry:RP:O EmiliaQAQ:AL:S C4LLM3SU3:AL:C',
+    chinggis_warriors: 'sk0R:RP:O ROUX:AL:S cool4st:--:A fury5k:RP:I tikuak:AL:C'
+  };
+  for(const [team,row] of Object.entries(stage1))for(const record of row.split(' ')){
+    const [handle,sides,badge]=record.split(':');
+    const ctPosition={A:'anchor',R:'rotator',M:'mixed'}[sides[0]]||null;
+    const tPosition={L:'lurker',P:'pack',F:'flex'}[sides[1]]||null;
+    const labels=Array.from(badge).map(x=>({A:'awp',I:'igl',O:'opener',C:'closer',S:'support'})[x]).filter(Boolean);
+    const role=labels.includes('awp')?'awp':labels.includes('igl')?'igl':tPosition==='lurker'?'lurk':
+      labels.includes('support')?'support':labels.includes('opener')?'opener':ctPosition==='anchor'?'anchor':'flex';
+    const pref={...neutral};
+    if(labels.includes('awp'))Object.assign(pref,weights.awp);
+    if(ctPosition==='anchor'){pref.anchor=10;pref.reserve=-5;}
+    if(ctPosition==='rotator')pref.reserve=7;
+    if(tPosition==='lurker'){pref.lurk=12;pref.entry=-3;}
+    // Pack/Flex are not a bombsite entry label. Preserve the observed Opener
+    // category but don't force entry from an early-duel statistic.
+    if(labels.includes('support')||handle==='VINI'){pref.buy='utility';pref.support=tPosition==='lurker'?2:8;}
+    profiles.set(team+'/'+handle.toLowerCase(),Object.freeze({team,handle,role,source:refs.stage1,
+      ctPosition,tPosition,labels:Object.freeze(labels),...pref}));
+  }
   return Object.freeze({get:(team,handle)=>typeof handle==='string'?profiles.get(team+'/'+handle.toLowerCase())||null:null,
     profiles:Object.freeze([...profiles.values()])});
 })();
@@ -14650,14 +14802,53 @@ const MajorHub = (() => {
     ]) {const card=el('article','hub-rule');card.append(el('h4','',title),el('p','',description));grid.append(card);}
     host.append(grid);
   }
+  function ownStanding(n){
+    const career=snapshot.campaign;
+    if(!career||n>3)return null;
+    return (snapshot.standingsByStage?.[n]||MajorEngine.standings(career.state,n)).find(r=>r.id===career.teamId)||null;
+  }
+  function drawPath(){
+    const host=E('majorPath'),career=snapshot.campaign;
+    if(!host)return;
+    host.replaceChildren();
+    if(!career)return;
+    const {state,teamId}=career;
+    const start=entry(byId(teamId)||{}),here=snapshot.current?.stage||0;
+    const list=el('ol','hub-path-steps');
+    for(let n=1;n<=4;n++){
+      const row=ownStanding(n);
+      const playoffEntry=state.playoffSeeds?.includes(teamId);
+      let text=state.status==='active'?'待晋级':'未进入';
+      if(n<start)text='直邀跳过';
+      else if(n===4 && state.status==='champion')text='已夺冠';
+      else if(n===4 && playoffEntry && state.status==='eliminated')text='淘汰赛止步';
+      else if(n===here && row)text=row.wins+'胜 '+row.losses+'负 · 进行中';
+      else if(n===here)text='进行中';
+      else if(row?.status==='advanced')text=row.wins+'胜 '+row.losses+'负 · 已晋级';
+      else if(row?.status==='eliminated')text=row.wins+'胜 '+row.losses+'负 · 已淘汰';
+      const item=el('li',n===here?'hub-path-current':'');
+      if(n===here)item.setAttribute('aria-current','step');
+      item.append(el('b','',stageNames[n]),el('small','',text));list.append(item);
+    }
+    host.append(el('h4','','我的晋级路径'),list);
+  }
+  function whySeries(c){
+    if(c.stage===4)return c.phase==='final'?'总决赛采用 BO5，先赢三局夺冠。':'淘汰赛采用 BO3，系列赛落败即出局。';
+    const row=ownStanding(c.stage);
+    const rule=c.stage===3?'第三阶段所有系列赛为 BO3。':c.bestOf===3?'晋级或淘汰关口为 BO3。':'普通瑞士轮为 BO1。';
+    if(!row)return rule;
+    const stakes=row.wins===2&&row.losses===2?'本场胜则晋级，负则淘汰。':row.wins===2?'本场胜则晋级。':row.losses===2?'本场负则淘汰。':'';
+    return '瑞士轮第 '+c.round+' 轮 · '+row.wins+'胜 '+row.losses+'负。'+rule+stakes;
+  }
   function drawFixture(){
+    drawPath();
     const box=E('majorFixture'),c=snapshot.current,career=snapshot.campaign;
     box.classList.toggle('hidden',!c||!career);box.replaceChildren();
     if(!c||!career)return;
     const label=el('div','hub-fixture-label','职业生涯 · 下一场');
     const line=el('div','hub-fixture-line');
     line.append(teamLine(career.teamId),el('strong','',c.playerScore+' : '+c.opponentScore),teamLine(c.opponent));
-    box.append(label,line,el('p','',stageNames[c.stage]+' · BO'+c.bestOf+' · 第 '+(c.mapIndex+1)+' 局 · DUST PROTOCOL · '+c.startingSide+' 开局'));
+    box.append(label,line,el('p','',stageNames[c.stage]+' · BO'+c.bestOf+' · 第 '+(c.mapIndex+1)+' 局 · DUST PROTOCOL · '+c.startingSide+' 开局'),el('p','hub-fixture-reason',whySeries(c)));
   }
   function stageControls(host,onChange){
     const tabs=el('div','hub-inline-tabs');

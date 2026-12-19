@@ -24,6 +24,8 @@
   E('majorNew').click();
   if(E('majorNew').textContent.includes('确认'))E('majorNew').click();
   must(E('majorFixture').querySelectorAll('.hub-crest').length===2&&E('majorFixture').textContent.includes('BO3'),'live career fixture displays both emblems and series format');
+  must(E('majorPath').querySelectorAll('.hub-path-steps li').length===4&&E('majorPath').querySelector('[aria-current=step]').textContent.includes('第三阶段')&&E('majorPath').textContent.match(/直邀跳过/g).length===2,'qualification path distinguishes direct invite skips and current stage');
+  must(E('majorFixture').querySelector('.hub-fixture-reason').textContent.includes('第三阶段所有系列赛为 BO3'),'fixture explains why this opening Swiss match is BO3');
   const fixture=E('majorFixture').textContent;
   click('majorHubTabs','赛程');
   must(E('majorHubContent').querySelectorAll('.hub-match').length>0&&E('majorHubContent').textContent.includes('配对待定'),'schedule has resolved current fixtures and future placeholders');

@@ -931,6 +931,11 @@ const VM_RELOAD=Object.freeze({
   galil:    [.24,.54,.40,.059,-.045,-.218,-.044,-.37,.22,.69,.81],
   sg553:    [.18,.47,.48,.067,-.056,-.204,-.015,-.27,.24,.71,.85]
 });
+const VM_RELOAD_CUES=Object.freeze(Object.fromEntries(Object.entries(VM_RELOAD).map(([id,p])=>[
+  id,Object.freeze([p[8]+.048,p[9],p[9]+.039])
+])));
+const VM_FALLBACK_RELOAD_CUES=Object.freeze([.25,.68,.76]);
+function viewModelReloadCues(id){return VM_RELOAD_CUES[id]||VM_FALLBACK_RELOAD_CUES;}
 const VM_RELOAD_INSERTS={usp:[-.180,.066,.047,.062],p250:[-.193,.070,.048,.060],fiveseven:[-.209,.078,.052,.065],deagle:[-.214,.071,.055,.069],glock:[-.195,.073,.048,.062],mag7:[-.116,-.081,.068,.112]};
 function provisionReloadRig(model,id){
   const profile=VM_RELOAD[id];if(!profile)return;

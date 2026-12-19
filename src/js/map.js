@@ -260,6 +260,11 @@ function physicalBlockedAt(x, z, r = 0.06, y = 0) {
         const dr=Math.max(0,Math.hypot(x-s.x,z-s.z)-s.r);
         const dy=y-clamp(y,s.minY,s.maxY);
         if(dr*dr+dy*dy<r*r)return true;
+      } else if(s.pitch) {
+        const dx=x-s.x, dy=y-s.y, dz=z-s.z;
+        const ly=s.pc*dy+s.ps*dz, lz=s.pc*dz-s.ps*dy;
+        const px=dx-clamp(dx,-s.hw,s.hw), py=ly-clamp(ly,-s.hh,s.hh), pz=lz-clamp(lz,-s.hd,s.hd);
+        if(px*px+py*py+pz*pz<r*r)return true;
       } else {
         const lx=s.yaw?s.c*(x-s.x)-s.s*(z-s.z):x, lz=s.yaw?s.s*(x-s.x)+s.c*(z-s.z):z;
         const dx=lx-clamp(lx,s.yaw?-s.hw:s.minX,s.yaw?s.hw:s.maxX);
@@ -491,6 +496,14 @@ function addWorldBoxShape(solids,w,h,d,x,y,z,yaw=0,pen=0,penCost=.8,mat='stone')
   solids.push({kind:'box',minX:x-ax,maxX:x+ax,minY:y-hh,maxY:y+hh,minZ:z-az,maxZ:z+az,
     x,y,z,hw,hh,hd,c,s,yaw,pen,penCost,mat});
 }
+// Awnings tilt about X. The local frame keeps their narrow silhouette and gives
+// throwables the real slope normal instead of a flat rectangular cap.
+function addPitchedWorldBox(solids,w,h,d,x,y,z,pitch,pen=0,penCost=.8,mat='stone'){
+  const hw=w/2,hh=h/2,hd=d/2,pc=Math.cos(pitch),ps=Math.sin(pitch);
+  const ay=Math.abs(pc)*hh+Math.abs(ps)*hd,az=Math.abs(ps)*hh+Math.abs(pc)*hd;
+  solids.push({kind:'box',minX:x-hw,maxX:x+hw,minY:y-ay,maxY:y+ay,minZ:z-az,maxZ:z+az,
+    x,y,z,hw,hh,hd,pc,ps,pitch,pen,penCost,mat});
+}
 function addWorldRoundShape(solids,r,low,high,x,z,mat='stone') {
   solids.push({kind:'round',r,x,z,minX:x-r,maxX:x+r,minY:low,maxY:high,minZ:z-r,maxZ:z+r,mat,pen:0,penCost:.8});
 }
@@ -577,6 +590,17 @@ function rayWorldShape(s,origin,dir,radius) {
   if (s.kind==='round') return rayCylinder(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,
     s.x,s.z,s.r+radius,s.minY-radius,s.maxY+radius);
   const box=radius?rayRoundedBox:rayAABB;
+  if (s.pitch) {
+    const y=origin.y-s.y,z=origin.z-s.z;
+    const hit=box(origin.x-s.x,s.pc*y+s.ps*z,s.pc*z-s.ps*y,
+      dir.x,s.pc*dir.y+s.ps*dir.z,s.pc*dir.z-s.ps*dir.y,-s.hw,-s.hh,-s.hd,s.hw,s.hh,s.hd,radius);
+    if(hit){
+      const {y,z}=hit.normal;
+      hit.normal.y=s.pc*y-s.ps*z;
+      hit.normal.z=s.ps*y+s.pc*z;
+    }
+    return hit;
+  }
   if (!s.yaw) return box(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,
     s.minX,s.minY,s.minZ,s.maxX,s.maxY,s.maxZ,radius);
   const x=origin.x-s.x,z=origin.z-s.z;
@@ -806,8 +830,10 @@ function addWallPlane(tex, x, y, z, w, h, ry, opt = {}) {
   return m;
 }
 
-function addAwning(x, y, z, w, d, mat, rotZ = 0, rotX = 0) {
-  const m = addBox(worldGroup, mat, w, 0.06, d, x, y, z, rotX, 0, rotZ);
+function addAwning(x, y, z, w, d, mat, tilt) {
+  const thickness=.06;
+  const m = addBox(worldGroup, mat, w, thickness, d, x, y, z, tilt, 0, 0);
+  addPitchedWorldBox(staticWorld.solids,w,thickness,d,x,y,z,tilt,1,.28,'wood');
   m.castShadow = true;
   return m;
 }
@@ -1004,8 +1030,9 @@ function addProps() {
   // No free-standing visual-only poles in lanes; awnings project from solid facades.
   function canopy(c,r,side,material) {
     const p=tileCenter(c,r),edge=p.x+side*(TILE/2-0.49);
-    addAwning(edge,4.35,p.z,1.12,3.1,material,0,side*.11);
+    addAwning(edge,4.35,p.z,1.12,3.1,material,side*.11);
     addBox(worldGroup,material,.06,.29,3.1,edge-side*.52,4.19,p.z);
+    addWorldBoxShape(staticWorld.solids,.06,.29,3.1,edge-side*.52,4.19,p.z,0,1,.28,'wood');
   }
   canopy(50,12,1,MAT.awningRed); canopy(5,13,-1,MAT.awningTeal);
   canopy(21,28,-1,MAT.awningRed); canopy(34,26,1,MAT.awningTeal);

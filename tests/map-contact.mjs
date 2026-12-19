@@ -20,7 +20,7 @@ const hash2=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453123;return x-Mat
 const rendered=[];
 function addBox(parent,mat,...dims){rendered.push(dims);return {};}
 `+js+`
-globalThis.a={rendered,staticWorld,addWorldBoxShape,addWorldRoundShape,addWorldFrustumShape,buildBlockerGrid,addWallChunk,addCratePair,addCrateSingle,
+globalThis.a={rendered,staticWorld,addWorldBoxShape,addAwning,addWorldRoundShape,addWorldFrustumShape,buildBlockerGrid,addWallChunk,addCratePair,addCrateSingle,
 rayWorld,physicalBlockedAt,CRATE_PAIRS,CRATE_SINGLES,tileCenter};
 `,ctx);
 const a=ctx.a,solids=a.staticWorld.solids,t=(x,y,z)=>new V(x,y,z);
@@ -85,4 +85,20 @@ const wp=a.tileCenter(2,2), cap=a.rayWorld(t(wp.x,8,wp.z),t(0,-1,0),3);
 assert.ok(cap?.point.y>=7.10-1e-6);
 assert.ok(a.physicalBlockedAt(wp.x,wp.z,.06,cap.point.y-.02));
 assert.ok(!a.physicalBlockedAt(wp.x,wp.z,.06,cap.point.y+.09));
+solids.length=0;
+a.rendered.length=0;
+a.addAwning(0,4.35,0,1.12,3.1,{},.11);
+a.staticWorld.hitGrid=a.buildBlockerGrid(solids);
+close(a.rendered[0][6],.11);
+const sheet=a.rayWorld(t(0,6,.8),t(0,-1,0),3);
+assert.ok(sheet && !sheet.isGround);
+close(sheet.point.y,4.35+.03/Math.cos(.11)-Math.tan(.11)*.8);
+close(sheet.normal.y,Math.cos(.11));close(sheet.normal.z,Math.sin(.11));
+const under=a.rayWorld(t(0,2,0),t(0,1,0),3,.08);
+assert.ok(under, 'a thrown object hits the underside from below');
+close(under.normal.y,-Math.cos(.11));close(under.normal.z,-Math.sin(.11));
+assert.equal(a.rayWorld(t(-2,1.62,0),t(1,0,0),4,.08),null,'walk-height cast remains clear');
+assert.equal(a.rayWorld(t(.65,6,0),t(0,-1,0),3,.08),null,'canopy does not create air collision beyond its lip');
+assert.ok(a.physicalBlockedAt(0,0,.08,4.35));
+assert.ok(!a.physicalBlockedAt(0,0,.08,4.10));
 console.log('Visible crate parts, rounded throwable contacts, rotated cover normals, ground sweep, and round props passed.');

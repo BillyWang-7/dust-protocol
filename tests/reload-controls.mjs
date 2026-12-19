@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const code = ['core','runtime-clock','input-bindings','inventory','weapons']
+const code = ['core','models','runtime-clock','input-bindings','inventory','weapons']
   .map(name => fs.readFileSync(new URL('../src/js/' + name + '.js', import.meta.url), 'utf8')).join('\n');
+const three=fs.readFileSync(new URL('../vendor/three.min.js',import.meta.url),'utf8').replace(/^console\.warn\(/,'void (');
 function fixture(mode = 'hold', weapon = 'usp', mag = 6) {
   const log = [], heard = [], storage = new Map();
   const env = vm.createContext({
@@ -12,6 +13,7 @@ function fixture(mode = 'hold', weapon = 'usp', mag = 6) {
     Sound: { reload: stage => log.push(stage) },
     reportBotSound: (_pos,_team,_radius,kind) => heard.push(kind)
   });
+  vm.runInContext(three,env);
   vm.runInContext(code, env);
   const run = src => vm.runInContext(src, env);
   run(`
@@ -46,11 +48,17 @@ assert.equal(fast.state().t, 2.2);
 assert.deepEqual(fast.log, [], 'no first sound leaks during hold-decision window');
 fast.release(); fast.frame();
 assert.equal(fast.state().mode, 'fast');
-assert.deepEqual(fast.log, ['out']);
+assert.deepEqual(fast.log, [], 'opening cue waits until the cassette visibly starts moving');
 assert.deepEqual(fast.heard, ['reload']);
 fast.run('input.firePressed=true;handleShooting()');
 assert.equal(fast.env.shots, 0, 'reload blocks shots until magazine exchange');
-const fastTicks = fast.finish() + 1;
+const duration=fast.run("player.reloadDur"),markers=JSON.parse(fast.run("JSON.stringify(viewModelReloadCues(player.reloadWeapon))"));
+for(let i=0;i<markers.length;i++){
+  while(fast.log.length===i&&fast.run("player.reloading"))fast.frame();
+  const phase=1-fast.state().t/duration;
+  assert.ok(phase>=markers[i]-1e-9&&phase<markers[i]+1/(60*duration)+1e-9,'cue follows art marker within one fixed tick');
+}
+const fastTicks = fast.finish() + Math.ceil(markers[2]*duration*60);
 fast.run('handleShooting()');
 assert.equal(fast.env.shots, 1);
 assert.deepEqual(fast.log, ['out', 'in', 'bolt']);
@@ -90,9 +98,9 @@ mash.press(); mash.frame(16);
 assert.equal(mash.state().mode, 'fast', 'tap then hold cannot exploit fast prep for a silent reload');
 mash.release();
 mash.run('cancelPlayerReload()');
-assert.deepEqual(mash.log, ['out']);
+assert.deepEqual(mash.log, [], 'cancelling before visible release makes no cassette sound');
 mash.press(); mash.frame(12); mash.finish();
-assert.deepEqual(mash.log, ['out'], 'old audible stages cannot leak into a new silent reload');
+assert.deepEqual(mash.log, [], 'old audible stages cannot leak into a new silent reload');
 
 for (const frames of [4, 18]) {
   const interrupted = fixture();
@@ -103,6 +111,12 @@ for (const frames of [4, 18]) {
   assert.deepEqual(interrupted.log, []);
 }
 
+const late=fixture('toggle');
+late.press();late.frame(12);late.release();
+while(late.state().t>1.15)late.frame(); // Move silently past the first art marker.
+late.press();late.release();late.finish();
+assert.deepEqual(late.log,['in','bolt'],'fast continuation does not replay the silent cassette release');
+assert.deepEqual(late.heard,['reload'],'legacy AI cue remains one per audible reload');
 const rebound = fixture('toggle');
 rebound.run("changeGameBinding('reload','KeyJ'); saveSettings(); G.reloadPreference='hold'; loadSettings()");
 rebound.key = 'KeyJ'; rebound.press(); rebound.frame(12); rebound.release(); rebound.frame(20);

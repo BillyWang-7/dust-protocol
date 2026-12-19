@@ -224,6 +224,18 @@
     d.switchSlot('knife',true);d.switchSlot(d.WEAPONS[id].slot,true);d.updatePlayer(.012);
     must(d.debug.reloadVisual()?.magazine<.001,id+' resets its magazine after a canceled reload');
   }
+  fresh();d.beginLivePhase();
+  function walkSpray(id){
+    d.debug.give(id);Object.assign(d.player,{recoilP:0,recoilY:0,sprayCount:0,lastShotT:-10});
+    d.player.ammo[id].mag=d.WEAPONS[id].mag;
+    d.fireGun();const first=d.player.recoilY;
+    for(let j=1;j<5;j++){G.time+=.10;d.fireGun();}
+    return {first,yaw:d.player.recoilY,spent:d.WEAPONS[id].mag-d.player.ammo[id].mag};
+  }
+  const akKick=walkSpray('ak47'), m4Kick=walkSpray('m4a4');
+  must(akKick.first===0&&m4Kick.first===0&&akKick.spent===5&&m4Kick.spent===5,'real rifle taps fire centered and consume the expected magazines');
+  must(akKick.yaw>0&&m4Kick.yaw<0,'real sustained AK and M4 bursts follow different lateral recoil');
+
   const preset=(v)=>document.querySelector('#videoMenu [data-video="'+v+'"]');
   preset('performance').click();
   must(d.renderStats.preset==='performance'&&d.renderStats.shadows===false,'performance mode disables dynamic shadows');

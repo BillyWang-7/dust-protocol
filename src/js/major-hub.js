@@ -59,14 +59,53 @@ const MajorHub = (() => {
     ]) {const card=el('article','hub-rule');card.append(el('h4','',title),el('p','',description));grid.append(card);}
     host.append(grid);
   }
+  function ownStanding(n){
+    const career=snapshot.campaign;
+    if(!career||n>3)return null;
+    return (snapshot.standingsByStage?.[n]||MajorEngine.standings(career.state,n)).find(r=>r.id===career.teamId)||null;
+  }
+  function drawPath(){
+    const host=E('majorPath'),career=snapshot.campaign;
+    if(!host)return;
+    host.replaceChildren();
+    if(!career)return;
+    const {state,teamId}=career;
+    const start=entry(byId(teamId)||{}),here=snapshot.current?.stage||0;
+    const list=el('ol','hub-path-steps');
+    for(let n=1;n<=4;n++){
+      const row=ownStanding(n);
+      const playoffEntry=state.playoffSeeds?.includes(teamId);
+      let text=state.status==='active'?'待晋级':'未进入';
+      if(n<start)text='直邀跳过';
+      else if(n===4 && state.status==='champion')text='已夺冠';
+      else if(n===4 && playoffEntry && state.status==='eliminated')text='淘汰赛止步';
+      else if(n===here && row)text=row.wins+'胜 '+row.losses+'负 · 进行中';
+      else if(n===here)text='进行中';
+      else if(row?.status==='advanced')text=row.wins+'胜 '+row.losses+'负 · 已晋级';
+      else if(row?.status==='eliminated')text=row.wins+'胜 '+row.losses+'负 · 已淘汰';
+      const item=el('li',n===here?'hub-path-current':'');
+      if(n===here)item.setAttribute('aria-current','step');
+      item.append(el('b','',stageNames[n]),el('small','',text));list.append(item);
+    }
+    host.append(el('h4','','我的晋级路径'),list);
+  }
+  function whySeries(c){
+    if(c.stage===4)return c.phase==='final'?'总决赛采用 BO5，先赢三局夺冠。':'淘汰赛采用 BO3，系列赛落败即出局。';
+    const row=ownStanding(c.stage);
+    const rule=c.stage===3?'第三阶段所有系列赛为 BO3。':c.bestOf===3?'晋级或淘汰关口为 BO3。':'普通瑞士轮为 BO1。';
+    if(!row)return rule;
+    const stakes=row.wins===2&&row.losses===2?'本场胜则晋级，负则淘汰。':row.wins===2?'本场胜则晋级。':row.losses===2?'本场负则淘汰。':'';
+    return '瑞士轮第 '+c.round+' 轮 · '+row.wins+'胜 '+row.losses+'负。'+rule+stakes;
+  }
   function drawFixture(){
+    drawPath();
     const box=E('majorFixture'),c=snapshot.current,career=snapshot.campaign;
     box.classList.toggle('hidden',!c||!career);box.replaceChildren();
     if(!c||!career)return;
     const label=el('div','hub-fixture-label','职业生涯 · 下一场');
     const line=el('div','hub-fixture-line');
     line.append(teamLine(career.teamId),el('strong','',c.playerScore+' : '+c.opponentScore),teamLine(c.opponent));
-    box.append(label,line,el('p','',stageNames[c.stage]+' · BO'+c.bestOf+' · 第 '+(c.mapIndex+1)+' 局 · DUST PROTOCOL · '+c.startingSide+' 开局'));
+    box.append(label,line,el('p','',stageNames[c.stage]+' · BO'+c.bestOf+' · 第 '+(c.mapIndex+1)+' 局 · DUST PROTOCOL · '+c.startingSide+' 开局'),el('p','hub-fixture-reason',whySeries(c)));
   }
   function stageControls(host,onChange){
     const tabs=el('div','hub-inline-tabs');

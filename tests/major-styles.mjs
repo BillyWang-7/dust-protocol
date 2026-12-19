@@ -74,9 +74,49 @@ assert(scores.lurk>=14,'lurk preference weak '+JSON.stringify(scores));
 assert(scores.support>=12,'support preference weak '+JSON.stringify(scores));
 assert(scores.anchor>=15,'CT anchor preference weak '+JSON.stringify(scores));
 assert(Object.keys(neutral).every(k=>scores[k]>neutral[k]),'role signals must improve assignment relative to neutral '+JSON.stringify(neutral));
+const profile=(team,handle)=>MajorStyles.get(team,handle);
+const stageCoverage={1:0,2:0,3:0};
+for(const team of MAJOR_ROSTERS)for(const member of team.players){
+  const p=profile(team.id,member.handle);
+  if(p)stageCoverage[team.stage]++;
+}
+assert.equal(stageCoverage[1],80,'all 16 exact Stage 1 lineups mapped without missing/substituted players');
+assert.equal(stageCoverage[2],24);
+assert.equal(stageCoverage[3],20);
+assert.equal(profile('9z_globant','history').buy,'scope');
+assert.equal(profile('9z_globant','meyern'),null,'absent roster player must not receive the substitute profile');
+assert.equal(profile('100_thieves','dev1ce').buy,'scope');
+assert.equal(profile('liquid','NAF-FLY').ctPosition,'anchor');
+assert.equal(profile('liquid','NAF-FLY').tPosition,'lurker');
+assert.equal(profile('liquid','EliGE').tPosition,'pack');
+assert.equal(profile('liquid','EliGE').entry,0,'published opener/pack is not evidence of site entry');
+assert.equal(profile('faze_clan','jcobbb').entry,0,'T pack remains neutral');
+assert.equal(profile('ninjas_in_pyjamas','Krimbo').tPosition,'flex');
+assert.equal(profile('ninjas_in_pyjamas','Krimbo').lurk,0,'T flex is neutral');
+assert(profile('pvision','Jame').labels.includes('igl')&&profile('pvision','Jame').buy==='scope','dual AWP/IGL keeps budget priority');
+assert(!profile('m80','Swisher').labels.includes('opener'));
+assert(!profile('flyquest','nettik').labels.includes('igl'));
+assert.equal(profile('imperial_esports','VINI').buy,'utility');
+assert(profile('natus_vincere','b1t').anchor>=8&&profile('natus_vincere','b1t').lurk>=8,'CT anchor and T lurk are independent choices');
+assert(profile('vitality','ropz').anchor>=8&&profile('vitality','ropz').lurk>=8);
+assert(profile('mibr','insani').reserve>0&&profile('mibr','insani').entry===0,'CT mid-control is not a T entry role');
+assert(profile('g2_esports','HeavyGod').anchor>=8&&profile('g2_esports','HeavyGod').entry===0);
+assert(profile('fut_esports','Krabeni').lurk>=8&&profile('fut_esports','Krabeni').entry<0,'lurk IGL does not become a front-leading IGL');
+assert(profile('nemiga_gaming','robo').entry>0);
+assert.equal(profile('nemiga_gaming','SYPH0').anchor,10);
+assert.equal(profile('fut_esports','cmtry'),null,'former FUT player is not in Singapore snapshot');
+assert.equal(profile('astralis','cmtry'),null,'Singapore substitute must not inherit replaced player style');
+assert.equal(profile('aurora_gaming','Wicadia'),null,'rifler AWP duel count does not justify a primary AWP role');
+assert.equal(profile('legacy','latto').entry,0,'CT anchor data says nothing about T openings');
+assert.equal(profile('aurora_gaming','woxic').buy,'scope');
+assert.equal(profile('bb_team','zorte').buy,'scope');
+for(const p of MajorStyles.profiles){
+  for(const key of ['entry','support','lurk','anchor','reserve'])assert(Number.isFinite(p[key]),p.handle+' finite preference');
+  for(const key of ['accuracy','aim','damage','reaction','vision','hp','rating'])assert(!Object.hasOwn(p,key),p.handle+' must not have gameplay advantages');
+}
 const weapon={weapon:'m4a4',crouchK:0,aimTime:1};
 const target={speedNow:2,crouchK:0};
 assert.equal(botAccuracy(weapon,target,DIFFICULTY.normal,20),
  botAccuracy({...weapon,majorRole:MajorStyles.get(a.id,'flameZ')},target,DIFFICULTY.normal,20));
-console.log(JSON.stringify({verifiedProfiles:MajorStyles.profiles.length,totalCases:24,scores,neutral}));
+console.log(JSON.stringify({verifiedProfiles:MajorStyles.profiles.length,stageCoverage,totalCases:24,scores,neutral}));
 `,{assert,console});
