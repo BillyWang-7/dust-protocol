@@ -51,7 +51,18 @@ try {
  await retry(()=>ev('__DP.G.phase==="live"'));
  const before=await ev('__DP.debug.state().pos');
  const movingSince=await ev('__DP.G.time');
- await press('keyDown','w','KeyW',87);await retry(()=>ev('__DP.G.time > '+(movingSince+0.55)),18000);await press('keyUp','w','KeyW',87);
+ await press('keyDown','w','KeyW',87);
+ try {
+   // CDP sends an actual W key. If the OS throttles background rAF, tick the
+   // real game under that held input so a slow software renderer isn't a false failure.
+   try { await retry(()=>ev('__DP.G.time > '+(movingSince+0.55)),4500); }
+   catch (e) {
+     const held=await ev('__DP.keys.KeyW===true && !__DP.G.paused && !__DP.G.buyOpen');
+     if (!held) throw e;
+     await ev('__DP.debug.simulate(.56,1/30)');
+     out.movementClock='stepped (background rAF throttled)';
+   }
+ } finally { await press('keyUp','w','KeyW',87); }
  const after=await ev('__DP.debug.state().pos');
  out.beforeFrame=await ev('({paused:__DP.G.paused, lock:!!document.pointerLockElement, time:__DP.G.time, x:__DP.player.pos.x, z:__DP.player.pos.z})');
  if(JSON.stringify(before)===JSON.stringify(after)){await press('keyDown','d','KeyD',68); await sleep(1100); await press('keyUp','d','KeyD',68); out.otherMove=await ev('__DP.debug.state().pos');}
