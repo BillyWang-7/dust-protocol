@@ -25,10 +25,10 @@ function computeSpread(def) {
   return sp;
 }
 
-function raycastBots(origin, dir, maxDist, targetTeam) {
+function raycastBots(origin, dir, maxDist, targetTeam, ignored = null, roster = bots, minDist = .05) {
   let best = null;
-  for (const b of bots) {
-    if (!b.alive || b.team !== targetTeam) continue;
+  for (const b of roster) {
+    if (!b.alive || (targetTeam && b.team !== targetTeam) || ignored?.has(b)) continue;
     const bx = b.pos.x, bz = b.pos.z, by = b.pos.y || 0;
     const drop = /^(plant|defuse)$/.test(b.state) ? .08 : .30 * (b.crouchK || 0);
     // head sphere
@@ -40,23 +40,23 @@ function raycastBots(origin, dir, maxDist, targetTeam) {
       const disc = bq * bq - cq;
       if (disc >= 0) {
         const t = -bq - Math.sqrt(disc);
-        if (t > 0.05 && t < maxDist && (!best || t < best.t)) best = { t, bot: b, zone: 'head' };
+        if (t > minDist && t < maxDist && (!best || t < best.t)) best = { t, bot: b, zone: 'head' };
       }
     }
     // Torso hit volumes track the standing/crouching presentation.
     {
       const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - 0.3, by + 1.10 - drop, bz - .28, bx + .3, by + 1.47 - drop, bz + .28);
-      if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'body' };
+      if (h && h.t > minDist && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'body' };
     }
     // The stomach is covered by a vest, but is more vulnerable than the chest.
     {
       const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - .27, by + .86 - drop, bz - .26, bx + .27, by + 1.10 - drop, bz + .26);
-      if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'stomach' };
+      if (h && h.t > minDist && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'stomach' };
     }
     // legs
     {
       const h = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, bx - .25, by, bz - .25, bx + .25, by + .86 - drop, bz + .25);
-      if (h && h.t > 0.05 && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'legs' };
+      if (h && h.t > minDist && h.t < maxDist && (!best || h.t < best.t)) best = { t: h.t, bot: b, zone: 'legs' };
     }
   }
   return best;
@@ -90,6 +90,46 @@ function dustRecoilKick(def, shotNumber, scoped, crouched) {
   const posture=scopeScale*(crouched?.88:1);
   const climb=def.auto?Math.min(1.12,.88+shot*.052):(shot?1:.94);
   return {pitch:def.recoilP*climb*posture, yaw:def.recoilY*pattern[j]*posture};
+}
+
+// DUST body penetration: a separate game tuning layer on the existing shot energy.
+// Friendly firearm damage is disabled in this mode; friendly bodies stop the shot.
+function bodyExitBudget(def,power,scale) {
+  const cost=def.pellets?.26:(def.bolt?.34:.32);
+  const keep=def.id==='awp'?.93:(def.bolt?.78:(def.pellets?.47:.56+.13*Math.min(1.1,def.pen||0)));
+  if(power+1e-6<cost || def.damage*scale*keep<2) return null;
+  return {power:Math.max(0,power-cost),scale:scale*keep};
+}
+function botBodyFollowThrough(shooter,first,def,eye,endPoint,firstRaw,firstDistance,blindShooter) {
+  let budget=bodyExitBudget(def,def.pen||0,1);
+  if(!budget)return endPoint;
+  const dx=endPoint.x-eye.x,dy=endPoint.y-eye.y,dz=endPoint.z-eye.z;
+  const firstRayDistance=Math.hypot(dx,dy,dz);
+  if(firstRayDistance<.05)return endPoint;
+  const dir=new THREE.Vector3(dx/firstRayDistance,dy/firstRayDistance,dz/firstRayDistance);
+  const limit=190;
+  const world=rayWorld(eye,dir,limit), stop=world?Math.min(limit,world.t):limit;
+  if(stop<=firstRayDistance+.01)return endPoint;
+  const seen=new Set([first,shooter]);
+  const roster=[player,...bots].filter(Boolean);
+  let visualEnd=endPoint;
+  for(let i=0;i<4 && budget;i++){
+    const hit=raycastBots(eye,dir,stop,null,seen,roster,firstRayDistance);
+    if(!hit)break;
+    visualEnd=eye.clone().addScaledVector(dir,hit.t);
+    if(hit.bot.team===shooter.team)break;
+    seen.add(hit.bot);
+    const distance=Math.hypot(visualEnd.x-eye.x,visualEnd.z-eye.z);
+    const falloff=weaponRangeDamage(def,distance,.70)/weaponRangeDamage(def,firstDistance,.70);
+    const raw=firstRaw*budget.scale*falloff;
+    if(raw<2)break;
+    applyDamage(hit.bot,raw,hit.zone,shooter,def.id,{
+      smokeKill:smokes.length>0&&smokeBlocksSeg(eye.x,eye.z,visualEnd.x,visualEnd.z),
+      blindShooter:!!blindShooter
+    });
+    budget=bodyExitBudget(def,budget.power,budget.scale);
+  }
+  return visualEnd;
 }
 
 function fireGun() {
@@ -155,15 +195,17 @@ function fireGun() {
     let pens = 0;
     let traveled = 0;
     let endPoint = null;
-    for (let iter = 0; iter < 5; iter++) {
+    const seen=new Set();
+    for (let iter = 0; iter < 10; iter++) {
       const wHit = rayWorld(o, dir, remaining);
       const wT = wHit ? wHit.t : remaining;
-      const bHit = raycastBots(o, dir, remaining, player.team === CT ? TT : CT);
+      const bHit = raycastBots(o, dir, remaining, null, seen);
       if (bHit && bHit.t < wT) {
         const hitPoint = o.clone().addScaledVector(dir, bHit.t);
         endPoint = hitPoint;
-        traveled += bHit.t;
-        const falloff = weaponRangeDamage(def, traveled);
+        if(bHit.bot.team===player.team)break;
+        seen.add(bHit.bot);
+        const falloff = weaponRangeDamage(def, traveled+bHit.t);
         const flags = {
           wallbang: pens > 0,
           smokeKill: smokes.length > 0 && smokeBlocksSeg(origin.x, origin.z, bHit.bot.pos.x, bHit.bot.pos.z),
@@ -180,7 +222,10 @@ function fireGun() {
           if (pi === 0) Sound._click(2300, 0.03, 0.05);
         }
         if (pi === 0) alertBotsNear(hitPoint, player.team, 14);
-        break;
+        const exit=seen.size<=4&&bodyExitBudget(def,penPower,dmgMult);
+        if(!exit)break;
+        penPower=exit.power;dmgMult=exit.scale;
+        continue;
       }
       if (!wHit) {
         endPoint = o.clone().addScaledVector(dir, remaining);

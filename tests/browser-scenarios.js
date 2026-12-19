@@ -248,6 +248,48 @@
   must(akKick.first===0&&m4Kick.first===0&&akKick.spent===5&&m4Kick.spent===5,'real rifle taps fire centered and consume the expected magazines');
   must(akKick.yaw>0&&m4Kick.yaw<0,'real sustained AK and M4 bursts follow different lateral recoil');
 
+  {
+  fresh();d.beginLivePhase();
+  // Select a clear line in real world geometry, then place a close grouping on that line.
+  let testLine=null;
+  for(const t of d.staticWorld.floorTiles){
+    const p=d.tileCenter(t.c,t.r);
+    if(d.groundHeightAt(p.x,p.z)>.04)continue;
+    for(const [vx,vz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const aim=new d.THREE.Vector3(vx,0,vz), position=new d.THREE.Vector3(p.x,1.27,p.z);
+      if([4,6,8,10].every(n=>!d.circleBlocked(p.x+vx*n,p.z+vz*n,.31) && d.groundHeightAt(p.x+vx*n,p.z+vz*n)<.04)&&!d.rayWorld(position,aim,11)){
+        testLine={p,aim,position};break;
+      }
+    }
+    if(testLine)break;
+  }
+  must(!!testLine,'body penetration fixture uses a genuinely clear in-map lane');
+  const {p:base,aim,position}=testLine;
+  const row=d.bots.filter(b=>b.team!==d.player.team).slice(0,3);
+  const friend=d.bots.find(b=>b.team===d.player.team);
+  function armTest(id,armor,block=false){
+    d.debug.give(id);
+    d.player.pos.set(base.x,0,base.z);d.player.vel.set(0,0,0);
+    Object.assign(d.player,{recoilP:0,recoilY:0,bloom:0,scoped:!!d.WEAPONS[id].scope,onGround:true});
+    for(const b of d.bots)b.pos.copy(d.player.pos).addScaledVector(aim,-2);
+    row.forEach((b,i)=>{
+      b.pos.copy(d.player.pos).addScaledVector(aim,6+i*2);
+      Object.assign(b,{alive:true,health:100,armor,helmet:!!armor,state:'hold',crouchK:0});
+    });
+    if(block){friend.pos.copy(d.player.pos).addScaledVector(aim,4);friend.health=100;}
+    d.camera.position.copy(position);d.camera.lookAt(position.clone().add(aim));
+    const rng=Math.random;try{Math.random=()=>0;d.fireGun();}finally{Math.random=rng;}
+    return row.map(b=>b.health);
+  }
+  const collateral=armTest('awp',100);
+  must(collateral[0]===0&&collateral[1]===0&&collateral[2]>0&&collateral[2]<100,
+    'one AWP shot kills two aligned armored targets but its third hit loses more energy: '+collateral.join(','));
+  const pistolThrough=armTest('glock',0);
+  must(pistolThrough[0]<pistolThrough[1]&&pistolThrough[1]<100,'low-power pistol can hit a second target with reduced damage');
+  const blockedByFriend=armTest('awp',0,true);
+  must(friend.health===100&&blockedByFriend.every(v=>v===100),'friendly body stops a bullet without taking friendly firearm damage');
+
+  }
   const preset=(v)=>document.querySelector('#videoMenu [data-video="'+v+'"]');
   preset('performance').click();
   must(d.renderStats.preset==='performance'&&d.renderStats.shadows===false,'performance mode disables dynamic shadows');

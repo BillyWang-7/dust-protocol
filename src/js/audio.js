@@ -387,3 +387,121 @@ const Sound = {
     this._tone({ type: 'triangle', freq: 247, freqEnd: 165, dur: 0.115, vol: 0.19, bus: 'ui' });
   },
 };
+
+/* Embedded original Mandarin radio; captions do not depend on WebAudio or device voices. */
+const RadioPresentation={
+  settings:{voice:true,captions:true}, controls:[], bufferCache:new Map(),
+  live:null, caption:null, hideTimer:0, nextSerial:0, current:null,
+  key:'dust_team_radio_audio_v1'
+};
+function initTeamRadioPresentation(){
+  const r=RadioPresentation;
+  if(typeof document==='undefined'||r.caption)return;
+  try {
+    const saved=JSON.parse(localStorage.getItem(r.key)||'{}');
+    for(const key of ['voice','captions'])if(typeof saved?.[key]==='boolean')r.settings[key]=saved[key];
+  } catch {}
+  const caption=document.createElement('div');
+  caption.id='teamRadioCaption';caption.hidden=true;caption.setAttribute('role','status');
+  caption.setAttribute('aria-live','polite');caption.setAttribute('aria-atomic','true');
+  Object.assign(caption.style,{
+    position:'fixed',inset:'auto 16px 20%',margin:'auto',width:'fit-content',maxWidth:'min(38rem, calc(100vw - 32px))',
+    textAlign:'center',zIndex:'22',pointerEvents:'none',whiteSpace:'normal',padding:'.44rem .78rem',
+    color:'#f9eacf',background:'rgba(14,24,27,.93)',border:'1px solid #a88a5d',borderRadius:'.36rem',
+    font:'600 14px/1.4 system-ui,sans-serif'
+  });
+  document.body.append(caption);r.caption=caption;
+  for(const id of ['volRange','pauseVol']){
+    const range=document.getElementById(id);if(!range)continue;
+    const controls=document.createElement('div');controls.className='radio-settings';
+    Object.assign(controls.style,{display:'flex',gap:'.65rem',flexWrap:'wrap',margin:'.42rem 0'});
+    for(const [key,label] of [['voice','中文队伍语音'],['captions','队伍电台字幕']]){
+      const name=document.createElement('label'), input=document.createElement('input');
+      input.type='checkbox'; input.checked=r.settings[key];
+      name.append(input,document.createTextNode(label));controls.append(name);
+      r.controls.push({key,input});
+      input.addEventListener('change',()=>setTeamRadioPreference(key,input.checked));
+    }
+    range.insertAdjacentElement('afterend',controls);
+  }
+}
+function setTeamRadioPreference(key,value){
+  const r=RadioPresentation;
+  if(!Object.hasOwn(r.settings,key))return;
+  r.settings[key]=!!value;
+  for(const control of r.controls)if(control.key===key)control.input.checked=!!value;
+  if(!value && key==='voice')stopTeamRadioVoice();
+  if(!value && key==='captions' && r.caption)r.caption.hidden=true;
+  try {localStorage.setItem(r.key,JSON.stringify(r.settings));}catch{}
+}
+function teamRadioBuffer(ctx,id){
+  const r=RadioPresentation;
+  if(typeof TEAM_RADIO_CLIPS==='undefined'||!Object.hasOwn(TEAM_RADIO_CLIPS,id))return null;
+  if(r.bufferContext!==ctx){r.bufferContext=ctx;r.bufferCache.clear();}
+  if(r.bufferCache.has(id))return r.bufferCache.get(id);
+  const data=atob(TEAM_RADIO_CLIPS[id]);
+  if(!data.length)return null;
+  const buf=ctx.createBuffer(1,data.length,TEAM_RADIO_SAMPLE_RATE), wave=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const x=(data.charCodeAt(i)-128)/127;
+    wave[i]=Math.sign(x)*Math.expm1(Math.abs(x)*Math.log(256))/255;
+  }
+  r.bufferCache.set(id,buf);
+  return buf;
+}
+function stopTeamRadioVoice(){
+  const r=RadioPresentation;
+  if(!r.live)return;
+  const n=r.live;r.live=null;
+  try { n.source.stop(); } catch {}
+  for(const node of n.nodes)try {node.disconnect();}catch{}
+}
+function radioVoice(id){
+  const r=RadioPresentation;
+  if(!r.settings.voice||!Sound._playing())return 0;
+  const c=Sound.ctx, buffer=teamRadioBuffer(c,id);
+  if(!buffer)return 0;
+  stopTeamRadioVoice();
+  const source=c.createBufferSource(),hi=c.createBiquadFilter(),lo=c.createBiquadFilter(),gain=c.createGain();
+  source.buffer=buffer;
+  hi.type='highpass';hi.frequency.value=225;hi.Q.value=.63;
+  lo.type='lowpass';lo.frequency.value=4450;lo.Q.value=.62;
+  gain.gain.value=.67;
+  source.connect(hi);hi.connect(lo);lo.connect(gain);gain.connect(Sound.buses.feedback);
+  const handle={source,nodes:[source,hi,lo,gain]};
+  r.live=handle;
+  source.onended=()=>{
+    if(r.live===handle)r.live=null;
+    for(const node of handle.nodes)try {node.disconnect();}catch{}
+  };
+  source.start();
+  return buffer.duration;
+}
+function clearTeamRadio(){
+  const r=RadioPresentation;
+  if(r.hideTimer){clearTimeout(r.hideTimer);r.hideTimer=0;}
+  r.current=null;
+  if(r.caption){r.caption.hidden=true;r.caption.textContent='';}
+  stopTeamRadioVoice();
+}
+function presentTeamRadio(line){
+  if(!line||typeof line.text!=='string'||!line.text.trim())return false;
+  initTeamRadioPresentation();
+  const r=RadioPresentation,now=Date.now(),priority=Number(line.priority)||0;
+  if(r.current&&now<r.current.until&&priority<r.current.priority)return false;
+  if(r.hideTimer)clearTimeout(r.hideTimer);
+  const seconds=radioVoice(line.kind);
+  const ms=Math.max(1950,Math.min(4500,seconds*1000+420));
+  const serial=++r.nextSerial;
+  r.current={serial,priority,until:now+Math.max(0,seconds*1000-60)};
+  if(r.caption&&r.settings.captions){
+    r.caption.textContent=(line.speaker||'队伍电台')+'：'+line.text;
+    r.caption.hidden=false;
+  }
+  r.hideTimer=setTimeout(()=>{
+    if(r.current?.serial!==serial)return;
+    if(r.caption){r.caption.hidden=true;r.caption.textContent='';}
+    r.current=null;r.hideTimer=0;
+  },ms);
+  return true;
+}

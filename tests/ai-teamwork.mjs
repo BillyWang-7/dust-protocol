@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['core','map-layout','map','bots'].map(n=>fs.readFileSync(new URL('../src/js/'+n+'.js',import.meta.url),'utf8')).join('\n');
+const source = ['core','map-layout','map','weapons','bots'].map(n=>fs.readFileSync(new URL('../src/js/'+n+'.js',import.meta.url),'utf8')).join('\n');
 const context = vm.createContext({console});
 vm.runInContext(`
 class TestVector {

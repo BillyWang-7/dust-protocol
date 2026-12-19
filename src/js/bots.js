@@ -780,8 +780,6 @@ function botFire(bot, def, dt) {
     botTraceSegment(eye,new THREE.Vector3(victim.pos.x,botShotAimY(victim),victim.pos.z));
   const tracerStyle=weaponTracerStyle(bot,bot.weapon,G.time);
   if (hit && victim && !cover && !memoryBlocked) {
-    const muzzleCover = tracerStart === eye ? null : botTraceSegment(muzzle,endPoint);
-    if(tracerStyle)spawnTracer(muzzleCover ? eye : tracerStart,endPoint,0xffd49a,.07,tracerStyle);
     let zone = 'body';
     const r = Math.random();
     const headChance = 0.045 + 0.075 * Math.min(1, bot.aimTime / 1.2);
@@ -795,6 +793,9 @@ function botFire(bot, def, dt) {
       blindShooter: G.time < (bot.flashUntil || 0)
     };
     applyDamage(victim, raw, zone, bot, def.id, flags);
+    const visibleEnd=botBodyFollowThrough(bot,victim,def,eye,endPoint,raw,dist,flags.blindShooter);
+    const muzzleCover=tracerStart===eye?null:botTraceSegment(muzzle,visibleEnd);
+    if(tracerStyle)spawnTracer(muzzleCover?eye:tracerStart,visibleEnd,0xffd49a,.07,tracerStyle);
   } else {
     // miss: whiz past target
     const side = rand(-1, 1) > 0 ? 1 : -1;

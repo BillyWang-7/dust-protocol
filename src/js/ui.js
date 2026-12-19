@@ -1181,6 +1181,7 @@ function pauseGame() {
   blurActive();
   if (G.buyOpen) { closeBuyMenu(true); }
   G.paused = true;
+  clearTeamRadio();
   G.pausedAt = performance.now();
   clearHeldInput();
   hideScoreboard();
@@ -1216,6 +1217,7 @@ function restartFromPause() {
 }
 
 function quitToMenu() {
+  clearTeamRadio();
   if (typeof MajorMode !== 'undefined') MajorMode.applyRoster(null);
   stopBindingCapture();
   blurActive();

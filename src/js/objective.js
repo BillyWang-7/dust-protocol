@@ -97,6 +97,7 @@ function plantBomb(bot) {
   Sound.bombPlanted();
   addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
   onBombPlantedUI(bomb.site);
+  if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
   orderCTRetake();
 }
@@ -134,6 +135,7 @@ function plantBombByPlayer(site) {
   Sound.bombPlanted();
   addKillfeed({ sys: true, text: `C4 已在 ${bomb.site} 点安放` });
   onBombPlantedUI(bomb.site);
+  if (typeof TeamRadio !== 'undefined') TeamRadio.event('planted',{site:bomb.site});
   orderTPostPlant();
   orderCTRetake();
 }

@@ -278,7 +278,8 @@ function stepSim(dt) {
   updateSmokes(dt);
   updateFires(dt);
   updateBots(dt);
-  if (G.phase !== 'buy') { updateBomb(dt); updatePickups(dt); } // resolve after players/bots establish current-tick intent
+  if (G.phase !== 'buy') { updateBomb(dt); updatePickups(dt); }
+  TeamRadio.update(); // resolve after players/bots establish current-tick intent
   updateSpotted();
   updateFx(dt);
   updateDust(dt, camera.position);
@@ -382,6 +383,7 @@ function boot() {
     initBots();
     initBomb();
     initUI();
+    initTeamRadioPresentation();
     bindEvents();
     MajorMode.bind();
     botGroup.visible = false;

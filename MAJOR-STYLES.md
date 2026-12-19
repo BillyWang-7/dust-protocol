@@ -21,6 +21,6 @@ The roles bias legal gear buying, lead/service/late-lurk assignments, and defens
 
 目前 **124/160**（第一阶段直邀 80/80、第二阶段直邀 24/40、第三阶段直邀 20/40）。[HLTV 第一阶段图表和指标定义](https://www.hltv.org/news/46015/visualized-every-team-at-pgl-major-singapore-stage-1)、[第二阶段资料](https://www.hltv.org/news/46069/visualized-every-team-at-pgl-major-singapore-stage-2)、[第三阶段资料](https://www.hltv.org/news/46119/visualized-every-team-at-pgl-major-singapore-stage-3) 记录的是开赛前一段样本，不代表此后一成不变。只把明确的站位和职责映射到游戏里的偏好；例如 CT 守点与 T 方绕后可并存，跟队不等于总是第一个进点，Flex 保持可变，场内指挥不是固定的枪法加成。读不到或证据不足的 36 人仍用原行为，避免按评分补猜。
 
-### 后续工作稿
+### V0.1.2.0 扩展
 
 新增 17 个有公开证据的职责样本，当前为 **141/160**（第一阶段 80、第二阶段 29、第三阶段 32），其余 19 人保持通用。第二/三阶段的选手以对应赛事首发校验，明确区分临时替补、队伍统计与个人职责。仍不从胜率、伤害或单回合片段反推真实个人能力。

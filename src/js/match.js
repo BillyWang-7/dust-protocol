@@ -76,6 +76,7 @@ function startMatch(options = {}) {
 }
 
 function startRound(first) {
+  if (typeof TeamRadio !== 'undefined') TeamRadio.reset();
   clearRoundFx();
   G.round++;
   if (G.ot > 0) {
@@ -242,6 +243,7 @@ function endRound(winner, reason, type) {
   if (G.phase === 'roundEnd' || G.state !== 'playing') return;
   G.phase = 'roundEnd';
   G.roundEndWinner = winner; G.roundEndReason = reason; G.roundEndType = type;
+  if (typeof TeamRadio !== 'undefined') TeamRadio.event('roundEnd',{winner});
   (G.roundHistory ||= []).push({round:G.round,half:G.half,ot:G.ot,otHalf:G.otHalf,winner,
     site:['planted','defused','exploded'].includes(bomb.state) ? bomb.site : null,
     type,remaining:type==='defuse'||type==='explosion'?bomb.timer:G.phaseTime,
