@@ -183,6 +183,8 @@ function fireGun() {
   const maxD = 190;
 
   let anyHit = false, anyKill = false, anyHead = false;
+  let mostVisibleVictims=0;
+  G.lastCollateralFeedback=null;
   const tracerStyle=weaponTracerStyle(player,def.id,G.time);
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
@@ -196,6 +198,7 @@ function fireGun() {
     let traveled = 0;
     let endPoint = null;
     const seen=new Set();
+    let visibleVictims=0;
     for (let iter = 0; iter < 10; iter++) {
       const wHit = rayWorld(o, dir, remaining);
       const wT = wHit ? wHit.t : remaining;
@@ -212,6 +215,7 @@ function fireGun() {
           blindShooter: G.flashTimer > 0.35
         };
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
+        if(res.dmg>0&&!flags.wallbang&&!flags.smokeKill&&!flags.blindShooter)visibleVictims++;
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
         if (res.absorbed && res.dmg > 0) {
@@ -271,6 +275,7 @@ function fireGun() {
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
+    mostVisibleVictims=Math.max(mostVisibleVictims,visibleVictims);
     if(tracerStyle&&pi===0&&endPoint){
       // Decorative muzzle-to-impact line can disagree with the crosshair ray at a tight corner.
       const visualRay=endPoint.clone().sub(muzzleWorld), visualDist=visualRay.length();
@@ -283,6 +288,7 @@ function fireGun() {
     }
   }
   if (anyHit) {
+    if(mostVisibleVictims>1)G.lastCollateralFeedback={id:def.id,count:mostVisibleVictims,until:G.time+1.45,round:G.round};
     G.stats.hits++;
     if (anyHead) G.stats.headHits = (G.stats.headHits || 0) + 1;
     showHitmarker(anyKill, anyHead);

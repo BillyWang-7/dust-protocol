@@ -1177,7 +1177,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <b class="ver-tag">V0.1.2.0</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <b class="ver-tag">V0.1.2.1</b></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
@@ -1280,7 +1280,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、准星和键位。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.1.2.0</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.1.2.1</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -1433,7 +1433,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.1.2.0</b> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.1.2.1</b> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 
@@ -1459,7 +1459,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.1.2.0</div>
+      <div class="load-ver">V0.1.2.1</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -1518,7 +1518,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.1.2.0';
+const GAME_VERSION = 'V0.1.2.1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -8817,6 +8817,8 @@ function fireGun() {
   const maxD = 190;
 
   let anyHit = false, anyKill = false, anyHead = false;
+  let mostVisibleVictims=0;
+  G.lastCollateralFeedback=null;
   const tracerStyle=weaponTracerStyle(player,def.id,G.time);
   for (let pi = 0; pi < pellets; pi++) {
     const dir = fwd.clone();
@@ -8830,6 +8832,7 @@ function fireGun() {
     let traveled = 0;
     let endPoint = null;
     const seen=new Set();
+    let visibleVictims=0;
     for (let iter = 0; iter < 10; iter++) {
       const wHit = rayWorld(o, dir, remaining);
       const wT = wHit ? wHit.t : remaining;
@@ -8846,6 +8849,7 @@ function fireGun() {
           blindShooter: G.flashTimer > 0.35
         };
         const res = applyDamage(bHit.bot, def.damage * falloff * dmgMult, bHit.zone, player, def.id, flags);
+        if(res.dmg>0&&!flags.wallbang&&!flags.smokeKill&&!flags.blindShooter)visibleVictims++;
         anyHit = true; if (res.killed) anyKill = true; if (bHit.zone === 'head') anyHead = true;
         spawnBlood(hitPoint, dir, bHit.zone === 'head' ? 6 : (pellets > 1 ? 2 : 4));
         if (res.absorbed && res.dmg > 0) {
@@ -8905,6 +8909,7 @@ function fireGun() {
       if (pi === 0) { Sound.bulletImpact(0.6); alertBotsNear(hp, player.team, 10); }
       break;
     }
+    mostVisibleVictims=Math.max(mostVisibleVictims,visibleVictims);
     if(tracerStyle&&pi===0&&endPoint){
       // Decorative muzzle-to-impact line can disagree with the crosshair ray at a tight corner.
       const visualRay=endPoint.clone().sub(muzzleWorld), visualDist=visualRay.length();
@@ -8917,6 +8922,7 @@ function fireGun() {
     }
   }
   if (anyHit) {
+    if(mostVisibleVictims>1)G.lastCollateralFeedback={id:def.id,count:mostVisibleVictims,until:G.time+1.45,round:G.round};
     G.stats.hits++;
     if (anyHead) G.stats.headHits = (G.stats.headHits || 0) + 1;
     showHitmarker(anyKill, anyHead);
@@ -14266,8 +14272,12 @@ function updateHUD(force) {
       if (showGunNumbers) {
         const layers = penLayers(def.pen);
         setClass(UI.penTag, 'penTag', 'hidden', false);
-        setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
-        setClass(UI.penTag, 'penTag', 'none', layers === 0);
+        const hit=G.lastCollateralFeedback;
+        const fresh=hit?.id===def.id&&hit.round===G.round&&G.time<hit.until;
+        setText(UI.penTag,'penTag',fresh?'单发贯穿：命中 '+hit.count+' 人':
+          '掩体穿透力：'+(layers>=3?'高':layers>=2?'中':layers===1?'低':'极低'));
+        UI.penTag.title=fresh?'同一发子弹实际击中的目标数':'能否穿过掩体取决于材质和剩余穿透力';
+        setClass(UI.penTag, 'penTag', 'none', !fresh&&layers === 0);
       } else {
         setClass(UI.penTag, 'penTag', 'hidden', true);
       }

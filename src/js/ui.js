@@ -874,8 +874,12 @@ function updateHUD(force) {
       if (showGunNumbers) {
         const layers = penLayers(def.pen);
         setClass(UI.penTag, 'penTag', 'hidden', false);
-        setText(UI.penTag, 'penTag', layers > 0 ? '可穿透 ' + layers + ' 层' : '不可穿箱');
-        setClass(UI.penTag, 'penTag', 'none', layers === 0);
+        const hit=G.lastCollateralFeedback;
+        const fresh=hit?.id===def.id&&hit.round===G.round&&G.time<hit.until;
+        setText(UI.penTag,'penTag',fresh?'单发贯穿：命中 '+hit.count+' 人':
+          '掩体穿透力：'+(layers>=3?'高':layers>=2?'中':layers===1?'低':'极低'));
+        UI.penTag.title=fresh?'同一发子弹实际击中的目标数':'能否穿过掩体取决于材质和剩余穿透力';
+        setClass(UI.penTag, 'penTag', 'none', !fresh&&layers === 0);
       } else {
         setClass(UI.penTag, 'penTag', 'hidden', true);
       }
