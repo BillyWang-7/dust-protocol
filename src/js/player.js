@@ -107,6 +107,19 @@ function findBuyItem(id) {
   for (const sec of getBuySections(player.team)) for (const it of sec.items) if (it.id === id) return it;
   return null;
 }
+function purchasePrice(item) {
+  if (item.type === 'helmet' && player.armor >= 100 && !player.helmet) {
+    // A full vest needs only the helmet upgrade, not another vest.
+    return item.price - (findBuyItem('kevlar')?.price || 650);
+  }
+  return item.price;
+}
+function buyCredit(item) {
+  if (item.type !== 'weapon') return 0;
+  const oldId = player.inv[WEAPONS[item.id].slot];
+  const i = oldId && oldId !== item.id ? buyRecordIndex(oldId) : -1;
+  return i >= 0 ? player.buyLog[i].price : 0;
+}
 function itemState(item) {
   if (!player) return 'cant';
   if (G.phase !== 'buy' || !player.alive) return 'cant';
@@ -119,11 +132,11 @@ function itemState(item) {
     if (d.slot === 'primary' && player.inv.primary === item.id) return 'owned';
     if (d.slot === 'secondary' && player.inv.secondary === item.id) return 'owned';
   } else if (item.type === 'nade') {
-    if (player.inv.nades[item.id] >= 1) return 'owned';
+    if (player.inv.nades[item.id] >= (NADE_CAPS[item.id] || 1)) return 'owned';
   } else if (item.type === 'kit') {
     if (player.defuseKit) return 'owned';
   }
-  if (player.money < item.price) return 'cant';
+  if (player.money + buyCredit(item) < purchasePrice(item)) return 'cant';
   return 'ok';
 }
 function buyItem(itemId) {
@@ -137,36 +150,38 @@ function buyItem(itemId) {
     else showToast('资金不足');
     return;
   }
-  player.money -= item.price;
-  // every purchase during the buy phase is logged so it can be refunded (click the owned card)
+  const price = purchasePrice(item);
+  const credit = buyCredit(item);
+  const rec = { id: item.id, type: item.type, price };
   if (!player.buyLog) player.buyLog = [];
-  player.buyLog.push({ id: item.id, type: item.type, price: item.price });
-  if (item.type === 'kevlar') { player.armor = 100; }
-  else if (item.type === 'helmet') { player.armor = 100; player.helmet = true; }
-  else if (item.type === 'kit') { player.defuseKit = true; }
-  else if (item.type === 'weapon') {
+  if (item.type === 'kevlar' || item.type === 'helmet') {
+    rec.priorArmor = player.armor;
+    rec.priorHelmet = player.helmet;
+    player.armor = 100;
+    if (item.type === 'helmet') player.helmet = true;
+  } else if (item.type === 'kit') {
+    player.defuseKit = true;
+  } else if (item.type === 'weapon') {
     const d = WEAPONS[item.id];
-    // buying a gun over the same slot refunds the replaced one (if it was bought this buy phase) — CS2 style
-    const oldId = d.slot === 'primary' ? player.inv.primary : player.inv.secondary;
-    if (oldId && oldId !== item.id) {
-      const oi = buyRecordIndex(oldId);
-      if (oi >= 0) {
-        const oldRec = player.buyLog[oi];
-        player.buyLog.splice(oi, 1);
-        player.money = Math.min(MAX_MONEY, player.money + oldRec.price);
-        showMoneyDelta(oldRec.price);
-        delete player.ammo[oldId];
-      }
+    const oldId = player.inv[d.slot];
+    const oi = oldId ? buyRecordIndex(oldId) : -1;
+    const oldRec = oi >= 0 ? player.buyLog[oi] : null;
+    rec.priorWeapon = oldRec ? oldRec.priorWeapon : oldId;
+    rec.priorAmmo = oldRec ? oldRec.priorAmmo : (oldId && player.ammo[oldId] ? { ...player.ammo[oldId] } : null);
+    if (oldRec) {
+      player.buyLog.splice(oi, 1);
+      delete player.ammo[oldId];
     }
-    if (d.slot === 'primary') player.inv.primary = item.id;
-    else player.inv.secondary = item.id;
+    player.inv[d.slot] = item.id;
     initAmmo(item.id);
     switchSlot(d.slot, true);
   } else if (item.type === 'nade') {
-    player.inv.nades[item.id] = 1;
+    player.inv.nades[item.id] = (player.inv.nades[item.id] | 0) + 1;
   }
+  player.buyLog.push(rec);
+  player.money = Math.min(MAX_MONEY, player.money - price + credit);
   Sound.buy();
-  showMoneyDelta(-item.price);
+  showMoneyDelta(credit - price);
   refreshBuyMenu();
   updateHUD(true);
 }
@@ -193,24 +208,29 @@ function refundItem(itemId) {
   const rec = log[idx];
   log.splice(idx, 1);
   let refund = rec.price;
-  // armour is sold as two overlapping packs — refunding the vest also returns a helmet pack bought on top of it
   if (rec.type === 'kevlar') {
-    player.armor = 0;
+    player.armor = rec.priorArmor;
+    player.helmet = rec.priorHelmet;
     const hi = buyRecordIndex('kevlarhelmet');
-    if (hi >= 0) { refund += log[hi].price; log.splice(hi, 1); player.helmet = false; }
+    if (hi >= 0) { refund += log[hi].price; log.splice(hi, 1); }
   } else if (rec.type === 'helmet') {
-    player.armor = 0; player.helmet = false;
+    player.armor = rec.priorArmor;
+    player.helmet = rec.priorHelmet;
   } else if (rec.type === 'weapon') {
     const d = WEAPONS[rec.id];
-    if (d && d.slot === 'primary' && player.inv.primary === rec.id) {
-      player.inv.primary = null; delete player.ammo[rec.id];
-      clearScope();
-      if (player.slot === 'primary') { player.slot = ''; switchSlot(player.inv.secondary ? 'secondary' : 'knife', true); }
-    } else if (d && d.slot === 'secondary' && player.inv.secondary === rec.id) {
-      player.inv.secondary = defaultPistol(player.team); initAmmo(player.inv.secondary);
+    if (d && player.inv[d.slot] === rec.id) {
+      player.inv[d.slot] = rec.priorWeapon ?? (d.slot === 'secondary' ? defaultPistol(player.team) : null);
       delete player.ammo[rec.id];
-      clearScope();
-      if (player.slot === 'secondary') { player.slot = ''; switchSlot('secondary', true); }
+      const restore = player.inv[d.slot];
+      if (restore) {
+        if (rec.priorAmmo) player.ammo[restore] = { ...rec.priorAmmo };
+        else initAmmo(restore);
+      }
+      if (player.slot === d.slot) {
+        clearScope();
+        player.slot = '';
+        switchSlot(restore ? d.slot : player.inv.secondary ? 'secondary' : 'knife', true);
+      }
     }
   } else if (rec.type === 'nade') {
     player.inv.nades[rec.id] = Math.max(0, (player.inv.nades[rec.id] | 0) - 1);
@@ -306,6 +326,7 @@ function startReload() {
   player.reloadT = d.reload; player.reloadDur = d.reload; player.reloadStage = 0;
   player.autoReloadAt = 0;
   Sound.reload('out');
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
   const slotAt = player.slot;
   later(d.reload * 0.55, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('in'); } });
   later(d.reload * 0.82, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('bolt'); } });
@@ -375,6 +396,7 @@ function fireGun() {
     return;
   }
   ammo.mag--;
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, ['usp', 'mp5sd', 'm4a1s'].includes(def.id) ? 13 : 22, 'shot');
   if (G.phase !== 'roundEnd') G.stats.shots++;   // post-round free fire is not part of match accuracy
   player.nextFire = G.time + 60 / def.rpm;
   const firingSpray = (G.time - player.lastShotT) < 0.42;
@@ -829,7 +851,7 @@ function updateFires(dt) {
         if (!e.alive) continue;
         // friendly fire is on: fire burns teammates too
         const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
-        if (d > f.radius + 0.3) continue;
+        if (d > f.radius) continue; // use the same radius as the HUD/radar ring
         if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
         if (!losClear(f.pos.x, f.pos.z, e.pos.x, e.pos.z, true)) continue;
         applyDamage(e, 12, 'legs', f.owner, 'molotov');
@@ -1225,6 +1247,7 @@ function updatePlayer(dt) {
       if (player.vel.y < -2.2) {
         const v = clamp(-player.vel.y / 7, 0.3, 1);
         Sound.land(v);
+        if (active) reportBotSound(player.pos, player.team, 10, 'land');
         player.landDip = v;
         G.shake = Math.max(G.shake, v * 0.12);
       }
@@ -1232,11 +1255,13 @@ function updatePlayer(dt) {
     }
   }
   // horizontal move & collision
+  const prevX = player.pos.x, prevZ = player.pos.z;
   moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
   const worldLim = GW * TILE / 2 - 0.6;
   player.pos.x = clamp(player.pos.x, -worldLim, worldLim);
   player.pos.z = clamp(player.pos.z, -worldLim, worldLim);
 
+  const covered = Math.hypot(player.pos.x - prevX, player.pos.z - prevZ);
   const speedNow = Math.hypot(player.vel.x, player.vel.z);
   player.speedNow = speedNow;
 
@@ -1256,10 +1281,11 @@ function updatePlayer(dt) {
 
   // footsteps
   if (player.onGround && canMove && speedNow > 0.9 && !walking && !crouching && !player.defusing) {
-    player.stepDist += speedNow * dt;
+    player.stepDist += covered;
     if (player.stepDist > 2.05) {
       player.stepDist = 0;
       Sound.step(clamp(speedNow / 5.0, 0.5, 1.0));
+      if (active) reportBotSound(player.pos, player.team, 12, 'step');
     }
   } else if (speedNow < 0.4) {
     player.stepDist = Math.min(player.stepDist, 1.2);
@@ -1318,9 +1344,9 @@ function updatePlayer(dt) {
   // defuse check
   player.defusing = false;
   player.nearBomb = false;
-  if (bomb && bomb.state === 'planted' && (G.phase === 'planted') && active) {
+  if (player.team === CT && bomb && bomb.state === 'planted' && G.phase === 'planted' && active) {
     const dx = player.pos.x - bomb.pos.x, dz = player.pos.z - bomb.pos.z;
-    if (Math.hypot(dx, dz) < 2.35) {
+    if (Math.hypot(dx, dz) < 2.35 && losClear(player.pos.x, player.pos.z, bomb.pos.x, bomb.pos.z, true)) {
       player.nearBomb = true;
       if (keys.KeyE && player.onGround) {
         player.defusing = true;

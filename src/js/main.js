@@ -4,14 +4,135 @@
 let lastFrameT = 0;
 let frameCount = 0;
 
+const GRAPHICS_STORAGE = 'dust_protocol_video_v1';
+const GRAPHICS_DEFAULT = 'auto';
+const GRAPHICS_TIERS = {
+  quality: { ratio: 1.5, shadowEvery: 2 },
+  auto: [
+    { ratio: 1.25, shadowEvery: 2 },
+    { ratio: 1.0, shadowEvery: 4 },
+    { ratio: 0.82, shadowEvery: 0 }
+  ],
+  performance: { ratio: 0.75, shadowEvery: 0 }
+};
+const reducedMenuMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const video = {
+  preset: GRAPHICS_DEFAULT, lighting: 'day', tier: 0, windowMs: 0, samples: 0,
+  fastWindows: 0, slowWindows: 0, dirty: true, lastMode: '', lastDraw: 0
+};
+let sceneLights = null;
+
+function readVideoSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRAPHICS_STORAGE) || '{}') || {};
+    if (['auto', 'quality', 'performance'].includes(saved.preset)) video.preset = saved.preset;
+    if (saved.lighting === 'dusk') video.lighting = 'dusk';
+  } catch (_) { /* Private/offline browser profiles may disable storage. */ }
+}
+function saveVideoSettings() {
+  try {
+    localStorage.setItem(GRAPHICS_STORAGE, JSON.stringify({ preset: video.preset, lighting: video.lighting }));
+  } catch (_) { /* Presets still work without persistence. */ }
+}
+function graphicsTier() {
+  return video.preset === 'auto' ? GRAPHICS_TIERS.auto[video.tier] : GRAPHICS_TIERS[video.preset];
+}
+function requestSceneFrame() { video.dirty = true; }
+function applyGraphicsTier() {
+  if (!renderer) return;
+  const tier = graphicsTier();
+  const ratio = Math.min(Math.max(0.5, window.devicePixelRatio || 1), tier.ratio);
+  if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) renderer.setPixelRatio(ratio);
+  renderer.shadowMap.enabled = tier.shadowEvery > 0;
+  renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
+  requestSceneFrame();
+}
+function setGraphicsPreset(preset) {
+  if (!['auto', 'quality', 'performance'].includes(preset) || preset === video.preset) return;
+  video.preset = preset;
+  video.tier = 0;
+  video.fastWindows = video.slowWindows = video.samples = video.windowMs = 0;
+  saveVideoSettings();
+  applyGraphicsTier();
+  syncVideoUI();
+}
+function collectFrameTiming(dt) {
+  if (video.preset !== 'auto' || dt <= 0 || dt > 0.25) return;
+  video.windowMs += dt * 1000;
+  video.samples++;
+  if (video.windowMs < 1200 || video.samples < 10) return;
+  const mean = video.windowMs / video.samples;
+  video.windowMs = video.samples = 0;
+  video.slowWindows = mean > 24 ? video.slowWindows + 1 : 0;
+  video.fastWindows = mean < 15.8 ? video.fastWindows + 1 : 0;
+  let next = video.tier;
+  if (video.slowWindows >= 2) next = Math.min(GRAPHICS_TIERS.auto.length - 1, next + 1);
+  if (video.fastWindows >= 6) next = Math.max(0, next - 1);
+  if (next === video.tier) return;
+  video.tier = next;
+  video.fastWindows = video.slowWindows = 0;
+  applyGraphicsTier();
+  syncVideoUI();
+}
+
+function captureSceneLighting() {
+  const sky = scene.children.find(o => o.material && o.material.uniforms && o.material.uniforms.horizonColor);
+  const hemi = scene.children.find(o => o.isHemisphereLight);
+  const sun = scene.children.find(o => o.isDirectionalLight && o.castShadow);
+  const fill = scene.children.find(o => o.isDirectionalLight && !o.castShadow);
+  if (!sky || !hemi || !sun || !fill || !scene.fog) return;
+  const uniforms = sky.material.uniforms;
+  sceneLights = { uniforms, hemi, sun, fill, day: {
+    sky: ['topColor', 'midColor', 'horizonColor', 'sunColor'].map(k => uniforms[k].value.getHex()),
+    hemi: [hemi.color.getHex(), hemi.groundColor.getHex(), hemi.intensity],
+    sun: [sun.color.getHex(), sun.intensity],
+    fill: [fill.color.getHex(), fill.intensity],
+    fog: scene.fog.color.getHex(), exposure: renderer.toneMappingExposure
+  } };
+}
+function applySceneLighting() {
+  if (!sceneLights) return;
+  const palette = video.lighting === 'dusk' ? {
+    sky: [0x343f69, 0xa49ab6, 0xf6ab7b, 0xffb779],
+    hemi: [0xb1c7ff, 0xaa6c59, 1.28], sun: [0xffbf89, 2.15],
+    fill: [0xa7baff, 0.46], fog: 0xd2a88f, exposure: 1.04
+  } : sceneLights.day;
+  ['topColor', 'midColor', 'horizonColor', 'sunColor'].forEach((k, i) => {
+    sceneLights.uniforms[k].value.setHex(palette.sky[i]);
+  });
+  sceneLights.hemi.color.setHex(palette.hemi[0]);
+  sceneLights.hemi.groundColor.setHex(palette.hemi[1]);
+  sceneLights.hemi.intensity = palette.hemi[2];
+  sceneLights.sun.color.setHex(palette.sun[0]); sceneLights.sun.intensity = palette.sun[1];
+  sceneLights.fill.color.setHex(palette.fill[0]); sceneLights.fill.intensity = palette.fill[1];
+  scene.fog.color.setHex(palette.fog);
+  renderer.toneMappingExposure = palette.exposure;
+  requestSceneFrame();
+}
+function setSceneLighting(lighting) {
+  if (!['day', 'dusk'].includes(lighting) || video.lighting === lighting) return;
+  video.lighting = lighting;
+  saveVideoSettings();
+  applySceneLighting();
+  syncVideoUI();
+}
+function getRenderStats() {
+  return {
+    preset: video.preset, lighting: video.lighting, tier: video.tier,
+    pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+    shadowEvery: graphicsTier().shadowEvery,
+    drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles
+  };
+}
+
 function initRenderer() {
   const canvas = document.createElement('canvas');
   canvas.id = 'gl';
   $('stage').appendChild(canvas);
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.info.autoReset = false;
+  applyGraphicsTier();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // shadow pass is the most expensive part of the frame; refresh it every other frame (visually indistinguishable)
   renderer.shadowMap.autoUpdate = false;
@@ -95,6 +216,7 @@ function stepSim(dt) {
 
 function renderScene() {
   if (!renderer) return;
+  renderer.info.reset(); // Aggregate world, shadow, and first-person passes for this frame.
   renderer.clear();
   renderer.render(scene, camera);
   if (G.state === 'playing' && !G.paused && !G.buyOpen && player &&
@@ -107,32 +229,59 @@ function renderScene() {
 
 function mainLoop(now) {
   requestAnimationFrame(mainLoop);
-  if (!lastFrameT) lastFrameT = now;
-  let dt = (now - lastFrameT) / 1000;
+  const rawDt = lastFrameT ? (now - lastFrameT) / 1000 : 0;
   lastFrameT = now;
-  if (!(dt > 0)) dt = 0.016;
-  dt = Math.min(dt, 0.05);
-  if (G.state === 'playing' && !G.paused && !G.buyOpen) {
-    stepSim(dt);
-  } else if (G.state === 'menu') {
-    G.menuT += dt;
-    updateMenuCamera();
-    updateFx(dt);
-    updateDust(dt, camera.position);
+  const dt = Math.min(rawDt > 0 ? rawDt : 0.016, 0.05);
+  if (document.hidden) {
+    video.lastMode = '';
+    video.windowMs = video.samples = video.fastWindows = video.slowWindows = 0;
+    return;
   }
-  if (G.state === 'playing' || G.state === 'matchEnd') updateHUD();
-  if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
+  const playing = G.state === 'playing' && !G.paused && !G.buyOpen;
+  if (playing) {
+    if (video.lastMode === 'playing') collectFrameTiming(rawDt);
+    stepSim(dt);
+  }
+  const menu = G.state === 'menu';
+  const frozen = !playing && !menu;
+  const staticMenu = menu && reducedMenuMotion.matches;
+  const mode = frozen ? G.state + ':' + G.paused + ':' + G.buyOpen : menu ? (staticMenu ? 'menu-static' : 'menu') : 'playing';
+  const changed = video.lastMode !== mode;
+  if (frozen && !changed && !video.dirty) return;
+  if (staticMenu && !changed && !video.dirty) return;
+  // The menu background is decorative; serve it at 30 Hz even on high-refresh displays.
+  if (menu && !staticMenu && !changed && !video.dirty && now - video.lastDraw < 31) return;
+  if (menu) {
+    const menuDt = staticMenu ? 0 : Math.min((now - video.lastDraw) / 1000, 0.05);
+    G.menuT += menuDt;
+    updateMenuCamera();
+    if (!staticMenu) {
+      updateFx(menuDt);
+      updateDust(menuDt, camera.position);
+    }
+  }
+  if (G.state === 'playing' || G.state === 'matchEnd') updateHUD(changed);
+  const shadowEvery = graphicsTier().shadowEvery;
+  if (shadowEvery && (changed || frameCount % (menu ? Math.max(4, shadowEvery) : shadowEvery) === 0)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   renderScene();
+  video.lastMode = mode;
+  video.lastDraw = now;
+  video.dirty = false;
 }
 
 function boot() {
   try {
     loadSettings();
+    readVideoSettings();
     buildTextures();
     buildMaterials();
     initRenderer();
     buildGrid();
     buildWorld();
+    captureSceneLighting();
+    applySceneLighting();
     initFx();
     buildViewModels();
     initPlayer();
@@ -179,6 +328,7 @@ function setupDebugApi() {
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
+    get renderStats() { return getRenderStats(); },
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
     pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {

@@ -13,11 +13,11 @@
 
 ## 每次发版流程（Checklist）
 
-1. 修改代码，`node build.mjs` 重新生成 `index.html`（版本号由 `package.json` 的 `version` 自动注入游戏界面与 `GAME_VERSION`）。
-2. 更新 `package.json` 的 `version`（唯一版本源，不带 `V` 前缀，如 `0.0.0.4`）。
+1. 修改源代码，并先更新 `package.json` 的 `version`（唯一版本源，不带 `V`）。
+2. 使用 `node build.mjs` 重新生成 `index.html`，确保该版本号同时注入页面与 `GAME_VERSION`。
 3. 在 `CHANGELOG.md` 顶部新增本次条目（日期、版本号、新增 / 修复 / 优化）。
 4. 更新 `ROADMAP.md`：把本次完成项从“后续版本”移出，并**续写之后的 5 个版本方向 + 长远规划**（每次升级完都必须列出来）。
-5. 回归验证（无头浏览器跑通关键流程、无控制台错误）。
+5. 回归验证：`node tests/gameplay-rules.mjs` 与 `node tests/browser.mjs`。无头浏览器从真实离线 HTML 跑通关键流程，检查脚本错误和外部请求。
 6. 提交并打标签（带注释的 tag）：
 
 ```bash
@@ -31,6 +31,7 @@ git tag -a v0.0.0.4 -m "V0.0.0.4: 本次升级要点"
 - 主分支：`main`；每个版本一个 tag（`v0.0.0.3`、`v0.0.0.4`…），tag 即“可回退的版本快照”。
 - 提交信息前缀：`feat:` 新功能、`fix:` 修 Bug、`polish:` 建模/UI/音频打磨、`balance:` 数值平衡、`docs:` 文档、`release:` 发版提交。
 - **回退到任意版本**：
+  - 推荐独立试玩旧版：`git worktree add --detach ../dust-v0022 v0.0.2.2`，不会切换当前分支。
   - 临时查看 / 试玩某个旧版：`git checkout v0.0.0.3`（之后 `git checkout main` 回来）；
   - 撤销某次改动但保留历史：`git revert <commit>`；
   - 把整个项目恢复到某个旧版本（会丢弃之后未备份的改动，谨慎）：`git reset --hard v0.0.0.3`。

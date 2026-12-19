@@ -1228,10 +1228,30 @@ function buildWorld() {
   addWallPlane(TEX.rugB, tileEdgeX(2) + 0.045, 2.7, tileCenter(0, 39).z, 1.5, 2.7, Math.PI / 2); // B 后巷西墙
   reserved.add(key(1, 39));
 
-  // windows
+  // District signage is decorative; nav, collision and interaction volumes do not change.
+  const districtSigns = [
+    ['NORTH COURT', '01 / CT LINK', '#8bc9e2', 0, tileEdgeZ(1) + 0.06, 0],
+    ['EAST COURT', '02 / A LINK', '#e7ae74', tileCenter(52, 0).x, tileEdgeZ(46) - 0.06, Math.PI],
+    ['SOUTH MARKET', '03 / T LINK', '#e7ae74', tileCenter(27, 0).x, tileEdgeZ(55) - 0.06, Math.PI],
+    ['WEST ALLEY', '04 / B LINK', '#8bc9e2', tileEdgeX(2) + 0.06, tileCenter(0, 39).z, Math.PI / 2]
+  ];
+  for (const [title, sub, accent, x, z, yaw] of districtSigns) {
+    const tex = canvasTex(256, 80, (ctx, w, h) => {
+      ctx.fillStyle = '#24353a'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#cbb58b'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = accent; ctx.fillRect(13, 15, 5, 50);
+      ctx.font = 'bold 24px sans-serif'; ctx.fillText(title, 27, 37, w - 42);
+      ctx.fillStyle = '#eadfc7'; ctx.font = '15px sans-serif'; ctx.fillText(sub, 29, 61);
+    }, { repeat: false });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.73), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+    plate.position.set(x, 1.32, z); plate.rotation.y = yaw;
+    worldGroup.add(plate);
+  }
+
+  // These canvas textures paint every pixel. Opaque windows now batch with world geometry.
   const winMats = [
-    new THREE.MeshStandardMaterial({ map: TEX.windowBlue, roughness: 0.85, transparent: true }),
-    new THREE.MeshStandardMaterial({ map: TEX.windowWood, roughness: 0.85, transparent: true })
+    new THREE.MeshStandardMaterial({ map: TEX.windowBlue, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: TEX.windowWood, roughness: 0.85 })
   ];
   const trimMerger = new MeshMerger();
   let winCount = 0;
@@ -1254,6 +1274,16 @@ function buildWorld() {
         const sx = dc !== 0 ? 0.17 : 1.34, sz = dc !== 0 ? 1.34 : 0.17;
         trimMerger.addBox(MAT.trimLight, sx, 0.11, sz, fx + dc * 0.06, 2.31, fz + dr * 0.06);
         trimMerger.addBox(MAT.trim, sx, 0.13, sz, fx + dc * 0.05, 3.95, fz + dr * 0.05);
+        // Recess frame, side reveals and occasional paired metal shutter grips.
+        for (const side of [-1, 1]) {
+          const px = fx + dc * 0.035 + dr * side * 0.59;
+          const pz = fz + dr * 0.035 - dc * side * 0.59;
+          trimMerger.addBox(MAT.trimLight, dc ? 0.12 : 0.10, 1.58, dc ? 0.10 : 0.12, px, 3.12, pz);
+          if ((c + r) % 4 === 0) {
+            trimMerger.addBox(MAT.pole, dc ? 0.11 : 0.055, 0.36, dc ? 0.055 : 0.11,
+              fx + dc * 0.07 + dr * side * 0.32, 3.02, fz + dr * 0.07 - dc * side * 0.32);
+          }
+        }
         reserved.add(key(c, r));
         winCount++;
         break;

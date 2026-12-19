@@ -30,7 +30,7 @@ function initUI() {
     'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
     'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
-    'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
+    'videoMenu', 'videoPause', 'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
   for (const id of ids) UI[id] = $(id);
   UI.timerPanel = UI.roundTimer.parentElement;
   UI.ammoNums = UI.ammoMag.parentElement;
@@ -51,7 +51,26 @@ function initUI() {
 }
 
 /* ---------------- settings panel (crosshair / trajectory / persistence) ---------------- */
+function syncVideoUI() {
+  for (const el of [UI.videoMenu, UI.videoPause]) {
+    if (!el) continue;
+    for (const button of el.querySelectorAll('button')) {
+      const active = button.dataset.video ? button.dataset.video === video.preset
+        : button.dataset.lighting === video.lighting;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    const note = el.querySelector('.video-meter');
+    if (note) {
+      const tier = graphicsTier();
+      const ratio = Math.round(renderer.getPixelRatio() * 100);
+      const description = tier.shadowEvery ? '动态阴影' : '关闭动态阴影';
+      note.textContent = ratio + '% 渲染比例 · ' + description;
+    }
+  }
+}
 function syncSettingsUI() {
+  syncVideoUI();
   if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
   if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
   if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
@@ -213,14 +232,20 @@ function buildBuyMenu(team) {
   buyCards = {};
   UI.buyGrid.querySelectorAll('.buy-card').forEach(el => {
     const id = el.dataset.id;
-    buyCards[id] = { el, tag: el.querySelector('.bc-tag'), price: el.querySelector('.bc-price') };
-    el.addEventListener('click', () => {
+    buyCards[id] = { el, tag: el.querySelector('.bc-tag'), price: el.querySelector('.bc-price'), baseTitle: el.title };
+    const useCard = (event, refundOnly) => {
       if (!G.buyOpen) return;
       const item = findBuyItem(id);
-      // an owned item that was bought this buy phase can be refunded by clicking its card again
-      if (item && itemState(item) === 'owned' && refundInfo(id)) refundItem(id);
+      if (!item) return;
+      if (refundOnly || (itemState(item) === 'owned' && refundInfo(id))) refundItem(id);
       else buyItem(id);
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    };
+    el.addEventListener('click', (event) => useCard(event, event.shiftKey));
+    el.addEventListener('contextmenu', (event) => {
+      if (!G.buyOpen) return;
+      event.preventDefault();
+      useCard(event, true);
     });
   });
 }
@@ -234,19 +259,22 @@ function refreshBuyMenu() {
     const c = buyCards[item.id];
     if (!c) continue;
     const st = itemState(item);
-    c.el.classList.remove('owned', 'cant', 'refundable');
-    const ri = st === 'owned' ? refundInfo(item.id) : null;
+    const ri = refundInfo(item.id);
+    const cost = purchasePrice(item);
+    const trade = buyCredit(item);
+    c.el.classList.toggle('owned', st === 'owned');
+    c.el.classList.toggle('cant', st === 'cant' && !ri);
+    c.el.classList.toggle('refundable', !!ri);
+    const refundHint = ri ? ' · Shift+点击或右键退款 +$' + ri.price : '';
+    c.el.title = c.baseTitle + (trade ? ' · 换购抵扣 $' + trade : '') + refundHint;
     if (st === 'owned') {
-      c.el.classList.add('owned');
-      if (ri) { c.el.classList.add('refundable'); c.tag.textContent = '退款'; c.price.textContent = '+$' + ri.price; }
-      else { c.tag.textContent = '已拥有'; c.price.textContent = '$' + item.price; }
-    } else if (st === 'cant') {
-      c.el.classList.add('cant');
-      c.tag.textContent = (G.phase !== 'buy') ? '已结束' : '资金不足';
-      c.price.textContent = '$' + item.price;
+      c.tag.textContent = ri ? '退款' : '已拥有';
+      c.price.textContent = ri ? '+$' + ri.price : '$' + cost;
     } else {
-      c.tag.textContent = '购买';
-      c.price.textContent = '$' + item.price;
+      c.price.textContent = '$' + cost;
+      if (st === 'cant') c.tag.textContent = G.phase !== 'buy' ? '已结束' : (ri ? '可退款' : '资金不足');
+      else if (trade) c.tag.textContent = cost >= trade ? '实付 $' + (cost - trade) : '退差额 $' + (trade - cost);
+      else c.tag.textContent = ri ? '购买 · 可退款' : '购买';
     }
   }
 }
@@ -1137,6 +1165,16 @@ function bindEvents() {
     if (e.code === 'Tab') hideScoreboard();
   });
 
+  // Shared controls work both before a match and while paused.
+  for (const el of [UI.videoMenu, UI.videoPause]) {
+    if (!el) continue;
+    el.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      if (button.dataset.video) setGraphicsPreset(button.dataset.video);
+      if (button.dataset.lighting) setSceneLighting(button.dataset.lighting);
+    });
+  }
   // menu controls
   UI.btnStart.addEventListener('click', () => startGameFromMenu());
   UI.diffGroup.querySelectorAll('button').forEach(btn => {
@@ -1213,7 +1251,10 @@ function bindEvents() {
 function onResize() {
   if (!renderer) return;
   const w = window.innerWidth, h = window.innerHeight;
+  applyGraphicsTier();
   renderer.setSize(w, h);
+  syncVideoUI();
+  requestSceneFrame();
   camera.aspect = w / h; camera.updateProjectionMatrix();
   vmCamera.aspect = w / h; vmCamera.updateProjectionMatrix();
   resizeFxCanvas();

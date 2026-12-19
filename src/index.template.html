@@ -147,7 +147,7 @@
       <div id="buyGrid"></div>
       <div class="buy-foot">
         <span>购买阶段计时在你挑选装备时暂停</span>
-        <span>点击卡片购买 · 再次按 <kbd>B</kbd> 返回战场</span>
+        <span>点击购买 · <kbd>Shift</kbd>+点击 / 右键退款 · <kbd>B</kbd> 返回</span>
       </div>
     </div>
   </div>
@@ -176,15 +176,18 @@
         <div class="eyebrow"><i></i> TACTICAL 5V5 · BOMB DEFUSAL</div>
         <h1 class="title"><span class="title-dust">DUST</span><span class="title-proto">PROTOCOL</span></h1>
         <div class="cn-title">沙城协议 <span>爆破行动</span></div>
-        <p class="menu-desc">黄沙掩埋了旧城，也掩埋了秘密。你将以反恐精英身份加入 5v5 爆破行动，在 112 米见方的沙城战区（56×56 格 · 四大新街区）中阻止 C4 在 A / B 点引爆；上半场 8 回合结束后自动换边，改打恐怖分子，携带 C4 攻入爆破点并守住 40 秒。先取 9 分者获胜。</p>
+        <p class="menu-desc">攻守各一轮，目标只有一个：拿下沙城。开场守住 A / B，八回合后换边进攻。先得 9 分获胜；8:8 进入加时。</p>
         <div class="menu-stats">
           <div><b>5 v 5</b><span>战术爆破 · CT / T 双阵营</span></div>
           <div><b>先胜 9 回合</b><span>MR17 · 8 回合换边</span></div>
-          <div><b>20 种枪械</b><span>+ 3 种投掷物 · 护甲</span></div>
+          <div><b>20 种枪械</b><span>4 类投掷物 · 护甲</span></div>
           <div><b>A / B 双爆破点</b><span>112m 沙城 · 四个新街区</span></div>
         </div>
         <div class="menu-actions">
-          <button id="btnStart" class="btn-primary"><span>开始行动</span><i>›</i></button>
+          <div class="menu-launch">
+            <button id="btnStart" class="btn-primary"><span>开始行动</span><i aria-hidden="true">›</i></button>
+            <span class="menu-launch-note">本地单人 · 键鼠操作 · 无需联网</span>
+          </div>
           <div class="menu-settings">
             <div class="setting-row">
               <label>对手强度</label>
@@ -204,6 +207,23 @@
             </div>
           </div>
         </div>
+          <div class="video-settings" id="videoMenu">
+            <div class="setting-row">
+              <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
+              <div class="seg" role="group" aria-label="渲染模式">
+                <button type="button" data-video="auto" aria-pressed="true">自适应</button>
+                <button type="button" data-video="quality" aria-pressed="false">清晰</button>
+                <button type="button" data-video="performance" aria-pressed="false">流畅</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="video-label"><span>沙城光照</span></div>
+              <div class="seg" role="group" aria-label="沙城光照">
+                <button type="button" data-lighting="day" aria-pressed="true">日间</button>
+                <button type="button" data-lighting="dusk" aria-pressed="false">黄昏</button>
+              </div>
+            </div>
+          </div>
         <div class="controls-grid">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
           <div><kbd>鼠标左键</kbd><span>射击</span></div>
@@ -231,7 +251,7 @@
             <span><i class="dot bomb"></i> 闪烁点：C4</span>
           </div>
         </div>
-        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 暂停可调整准星颜色 / 间隙 / 长度、投掷轨迹预览等，设置会自动保存</div>
+        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、沙城光照、准星和投掷轨迹。设置自动保存。</div>
       </div>
     </div>
     <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V__VERSION__</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
@@ -252,6 +272,23 @@
           <label>主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
+          <div class="video-settings" id="videoPause">
+            <div class="setting-row">
+              <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
+              <div class="seg" role="group" aria-label="渲染模式">
+                <button type="button" data-video="auto" aria-pressed="true">自适应</button>
+                <button type="button" data-video="quality" aria-pressed="false">清晰</button>
+                <button type="button" data-video="performance" aria-pressed="false">流畅</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="video-label"><span>沙城光照</span></div>
+              <div class="seg" role="group" aria-label="沙城光照">
+                <button type="button" data-lighting="day" aria-pressed="true">日间</button>
+                <button type="button" data-lighting="dusk" aria-pressed="false">黄昏</button>
+              </div>
+            </div>
+          </div>
         <div class="setting-row">
           <label>准星颜色</label>
           <div class="swatches" id="chSwatches"></div>

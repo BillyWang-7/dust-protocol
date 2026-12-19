@@ -612,6 +612,49 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
 .sb-weapon.unknown{color:rgba(255,255,255,.3);font-style:italic;}
 .sb-note{font-size:10px;letter-spacing:.05em;color:rgba(255,255,255,.36);text-align:center;border-top:1px solid rgba(255,255,255,.07);padding-top:7px;margin-top:7px;}
 
+/* Dispatch / display controls */
+.video-settings{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.video-label{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:#cbc6bf;font-size:10.5px;letter-spacing:.05em;}
+.video-meter{font-family:var(--mono);color:#f2c888;font-size:10px;text-align:right;}
+.menu-launch{display:flex;flex:none;flex-direction:column;gap:9px;max-width:245px;}
+.menu-launch-note{font-size:10px;line-height:1.55;letter-spacing:.06em;color:#a9a9a3;}
+.menu-left .eyebrow{color:#fac782;}
+.menu-desc{color:#eee3d4;max-width:59ch;}
+.menu-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:linear-gradient(90deg,rgba(16,20,23,.82),rgba(16,20,23,.35));border-top-color:#64523a;border-bottom-color:#453823;padding:9px 12px;}
+.menu-stats span{color:#c4c0b6;}
+.brief-objective p{color:#d2ccc0;}
+.brief-head .brief-tag{color:#d5c6af;}
+.brief-tips{color:#c2bbb0;}
+.menu-main{overflow:auto;scrollbar-width:thin;}
+.menu-bg{background:linear-gradient(90deg,#080a0eea 0%,#0a0b0fdd 29%,#0b12186b 58%,#0b121822 80%,#0a0c106b 100%),linear-gradient(0deg,#070a10ee 0%,transparent 46%,transparent 77%,#08090ec9 100%);}
+.btn-primary:focus-visible,.btn-ghost:focus-visible,.seg button:focus-visible,.toggle-chip:focus-visible,.swatch:focus-visible,input[type=range]:focus-visible{outline:2px solid #d9edff;outline-offset:3px;}
+@media (max-height:760px){
+  .menu-main{align-items:safe center;}
+  .menu-launch-note{line-height:1.3;}
+}
+@media (max-width:820px){
+  .menu-launch{max-width:100%;}
+  .menu-actions{align-items:stretch;}
+  .menu-launch-note{display:none;}
+  .menu-stats{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .menu-main{align-items:safe center;}
+}
+@media (max-width:520px){
+  .menu-top-right{font-size:9px;letter-spacing:.07em;gap:4px;}
+  .brand-text{display:none;}
+  .brand-sep{display:none;}
+  .title-proto{font-size:clamp(35px,12vw,64px);}
+  .menu-footer span:last-child{display:none;}
+  .controls-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (prefers-reduced-motion:reduce){
+  .title-dust{animation:none;background-image:none;color:#fbf5ea;}
+  .btn-primary,.btn-ghost,.seg button,.toggle-chip,.swatch{transition:none;}
+  .btn-ghost:hover,.swatch:hover{transform:none;}
+}
+.menu-left>.video-settings{display:grid;grid-template-columns:minmax(190px,1.1fr) minmax(136px,.75fr);gap:10px 16px;max-width:505px;margin-bottom:14px;}
+@media (max-width:460px){.menu-left>.video-settings{grid-template-columns:1fr;gap:8px;}}
+
 </style>
 </head>
 <body>
@@ -753,7 +796,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
       <div id="buyGrid"></div>
       <div class="buy-foot">
         <span>购买阶段计时在你挑选装备时暂停</span>
-        <span>点击卡片购买 · 再次按 <kbd>B</kbd> 返回战场</span>
+        <span>点击购买 · <kbd>Shift</kbd>+点击 / 右键退款 · <kbd>B</kbd> 返回</span>
       </div>
     </div>
   </div>
@@ -775,22 +818,25 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.2.2</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 离线可用 · <b class="ver-tag">V0.0.3.0</b></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
         <div class="eyebrow"><i></i> TACTICAL 5V5 · BOMB DEFUSAL</div>
         <h1 class="title"><span class="title-dust">DUST</span><span class="title-proto">PROTOCOL</span></h1>
         <div class="cn-title">沙城协议 <span>爆破行动</span></div>
-        <p class="menu-desc">黄沙掩埋了旧城，也掩埋了秘密。你将以反恐精英身份加入 5v5 爆破行动，在 112 米见方的沙城战区（56×56 格 · 四大新街区）中阻止 C4 在 A / B 点引爆；上半场 8 回合结束后自动换边，改打恐怖分子，携带 C4 攻入爆破点并守住 40 秒。先取 9 分者获胜。</p>
+        <p class="menu-desc">攻守各一轮，目标只有一个：拿下沙城。开场守住 A / B，八回合后换边进攻。先得 9 分获胜；8:8 进入加时。</p>
         <div class="menu-stats">
           <div><b>5 v 5</b><span>战术爆破 · CT / T 双阵营</span></div>
           <div><b>先胜 9 回合</b><span>MR17 · 8 回合换边</span></div>
-          <div><b>20 种枪械</b><span>+ 3 种投掷物 · 护甲</span></div>
+          <div><b>20 种枪械</b><span>4 类投掷物 · 护甲</span></div>
           <div><b>A / B 双爆破点</b><span>112m 沙城 · 四个新街区</span></div>
         </div>
         <div class="menu-actions">
-          <button id="btnStart" class="btn-primary"><span>开始行动</span><i>›</i></button>
+          <div class="menu-launch">
+            <button id="btnStart" class="btn-primary"><span>开始行动</span><i aria-hidden="true">›</i></button>
+            <span class="menu-launch-note">本地单人 · 键鼠操作 · 无需联网</span>
+          </div>
           <div class="menu-settings">
             <div class="setting-row">
               <label>对手强度</label>
@@ -810,6 +856,23 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
             </div>
           </div>
         </div>
+          <div class="video-settings" id="videoMenu">
+            <div class="setting-row">
+              <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
+              <div class="seg" role="group" aria-label="渲染模式">
+                <button type="button" data-video="auto" aria-pressed="true">自适应</button>
+                <button type="button" data-video="quality" aria-pressed="false">清晰</button>
+                <button type="button" data-video="performance" aria-pressed="false">流畅</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="video-label"><span>沙城光照</span></div>
+              <div class="seg" role="group" aria-label="沙城光照">
+                <button type="button" data-lighting="day" aria-pressed="true">日间</button>
+                <button type="button" data-lighting="dusk" aria-pressed="false">黄昏</button>
+              </div>
+            </div>
+          </div>
         <div class="controls-grid">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
           <div><kbd>鼠标左键</kbd><span>射击</span></div>
@@ -837,10 +900,10 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
             <span><i class="dot bomb"></i> 闪烁点：C4</span>
           </div>
         </div>
-        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 暂停可调整准星颜色 / 间隙 / 长度、投掷轨迹预览等，设置会自动保存</div>
+        <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、沙城光照、准星和投掷轨迹。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.2.2</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.0.3.0</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -858,6 +921,23 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
           <label>主音量 <b id="pauseVolVal">70</b></label>
           <input id="pauseVol" type="range" min="0" max="100" step="1" value="70">
         </div>
+          <div class="video-settings" id="videoPause">
+            <div class="setting-row">
+              <div class="video-label"><span>渲染模式</span><output class="video-meter"></output></div>
+              <div class="seg" role="group" aria-label="渲染模式">
+                <button type="button" data-video="auto" aria-pressed="true">自适应</button>
+                <button type="button" data-video="quality" aria-pressed="false">清晰</button>
+                <button type="button" data-video="performance" aria-pressed="false">流畅</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="video-label"><span>沙城光照</span></div>
+              <div class="seg" role="group" aria-label="沙城光照">
+                <button type="button" data-lighting="day" aria-pressed="true">日间</button>
+                <button type="button" data-lighting="dusk" aria-pressed="false">黄昏</button>
+              </div>
+            </div>
+          </div>
         <div class="setting-row">
           <label>准星颜色</label>
           <div class="swatches" id="chSwatches"></div>
@@ -877,7 +957,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.2.2</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd>R</kbd> 装填 · <kbd>E</kbd> 互动 · <kbd>G</kbd> 丢枪 · <kbd>X</kbd> 切换拾取 · <kbd>B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.0.3.0</b> · 设置自动保存 · 开局 8 回合半场 / 先胜 9 分 / 8:8 进入 MR3 加时</div>
     </div>
   </div>
 
@@ -903,7 +983,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;background:var(--ambe
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.0.2.2</div>
+      <div class="load-ver">V0.0.3.0</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -960,7 +1040,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.0.2.2';
+const GAME_VERSION = 'V0.0.3.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -4982,10 +5062,30 @@ function buildWorld() {
   addWallPlane(TEX.rugB, tileEdgeX(2) + 0.045, 2.7, tileCenter(0, 39).z, 1.5, 2.7, Math.PI / 2); // B 后巷西墙
   reserved.add(key(1, 39));
 
-  // windows
+  // District signage is decorative; nav, collision and interaction volumes do not change.
+  const districtSigns = [
+    ['NORTH COURT', '01 / CT LINK', '#8bc9e2', 0, tileEdgeZ(1) + 0.06, 0],
+    ['EAST COURT', '02 / A LINK', '#e7ae74', tileCenter(52, 0).x, tileEdgeZ(46) - 0.06, Math.PI],
+    ['SOUTH MARKET', '03 / T LINK', '#e7ae74', tileCenter(27, 0).x, tileEdgeZ(55) - 0.06, Math.PI],
+    ['WEST ALLEY', '04 / B LINK', '#8bc9e2', tileEdgeX(2) + 0.06, tileCenter(0, 39).z, Math.PI / 2]
+  ];
+  for (const [title, sub, accent, x, z, yaw] of districtSigns) {
+    const tex = canvasTex(256, 80, (ctx, w, h) => {
+      ctx.fillStyle = '#24353a'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#cbb58b'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = accent; ctx.fillRect(13, 15, 5, 50);
+      ctx.font = 'bold 24px sans-serif'; ctx.fillText(title, 27, 37, w - 42);
+      ctx.fillStyle = '#eadfc7'; ctx.font = '15px sans-serif'; ctx.fillText(sub, 29, 61);
+    }, { repeat: false });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.73), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+    plate.position.set(x, 1.32, z); plate.rotation.y = yaw;
+    worldGroup.add(plate);
+  }
+
+  // These canvas textures paint every pixel. Opaque windows now batch with world geometry.
   const winMats = [
-    new THREE.MeshStandardMaterial({ map: TEX.windowBlue, roughness: 0.85, transparent: true }),
-    new THREE.MeshStandardMaterial({ map: TEX.windowWood, roughness: 0.85, transparent: true })
+    new THREE.MeshStandardMaterial({ map: TEX.windowBlue, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: TEX.windowWood, roughness: 0.85 })
   ];
   const trimMerger = new MeshMerger();
   let winCount = 0;
@@ -5008,6 +5108,16 @@ function buildWorld() {
         const sx = dc !== 0 ? 0.17 : 1.34, sz = dc !== 0 ? 1.34 : 0.17;
         trimMerger.addBox(MAT.trimLight, sx, 0.11, sz, fx + dc * 0.06, 2.31, fz + dr * 0.06);
         trimMerger.addBox(MAT.trim, sx, 0.13, sz, fx + dc * 0.05, 3.95, fz + dr * 0.05);
+        // Recess frame, side reveals and occasional paired metal shutter grips.
+        for (const side of [-1, 1]) {
+          const px = fx + dc * 0.035 + dr * side * 0.59;
+          const pz = fz + dr * 0.035 - dc * side * 0.59;
+          trimMerger.addBox(MAT.trimLight, dc ? 0.12 : 0.10, 1.58, dc ? 0.10 : 0.12, px, 3.12, pz);
+          if ((c + r) % 4 === 0) {
+            trimMerger.addBox(MAT.pole, dc ? 0.11 : 0.055, 0.36, dc ? 0.055 : 0.11,
+              fx + dc * 0.07 + dr * side * 0.32, 3.02, fz + dr * 0.07 - dc * side * 0.32);
+          }
+        }
         reserved.add(key(c, r));
         winCount++;
         break;
@@ -5413,6 +5523,19 @@ function findBuyItem(id) {
   for (const sec of getBuySections(player.team)) for (const it of sec.items) if (it.id === id) return it;
   return null;
 }
+function purchasePrice(item) {
+  if (item.type === 'helmet' && player.armor >= 100 && !player.helmet) {
+    // A full vest needs only the helmet upgrade, not another vest.
+    return item.price - (findBuyItem('kevlar')?.price || 650);
+  }
+  return item.price;
+}
+function buyCredit(item) {
+  if (item.type !== 'weapon') return 0;
+  const oldId = player.inv[WEAPONS[item.id].slot];
+  const i = oldId && oldId !== item.id ? buyRecordIndex(oldId) : -1;
+  return i >= 0 ? player.buyLog[i].price : 0;
+}
 function itemState(item) {
   if (!player) return 'cant';
   if (G.phase !== 'buy' || !player.alive) return 'cant';
@@ -5425,11 +5548,11 @@ function itemState(item) {
     if (d.slot === 'primary' && player.inv.primary === item.id) return 'owned';
     if (d.slot === 'secondary' && player.inv.secondary === item.id) return 'owned';
   } else if (item.type === 'nade') {
-    if (player.inv.nades[item.id] >= 1) return 'owned';
+    if (player.inv.nades[item.id] >= (NADE_CAPS[item.id] || 1)) return 'owned';
   } else if (item.type === 'kit') {
     if (player.defuseKit) return 'owned';
   }
-  if (player.money < item.price) return 'cant';
+  if (player.money + buyCredit(item) < purchasePrice(item)) return 'cant';
   return 'ok';
 }
 function buyItem(itemId) {
@@ -5443,36 +5566,38 @@ function buyItem(itemId) {
     else showToast('资金不足');
     return;
   }
-  player.money -= item.price;
-  // every purchase during the buy phase is logged so it can be refunded (click the owned card)
+  const price = purchasePrice(item);
+  const credit = buyCredit(item);
+  const rec = { id: item.id, type: item.type, price };
   if (!player.buyLog) player.buyLog = [];
-  player.buyLog.push({ id: item.id, type: item.type, price: item.price });
-  if (item.type === 'kevlar') { player.armor = 100; }
-  else if (item.type === 'helmet') { player.armor = 100; player.helmet = true; }
-  else if (item.type === 'kit') { player.defuseKit = true; }
-  else if (item.type === 'weapon') {
+  if (item.type === 'kevlar' || item.type === 'helmet') {
+    rec.priorArmor = player.armor;
+    rec.priorHelmet = player.helmet;
+    player.armor = 100;
+    if (item.type === 'helmet') player.helmet = true;
+  } else if (item.type === 'kit') {
+    player.defuseKit = true;
+  } else if (item.type === 'weapon') {
     const d = WEAPONS[item.id];
-    // buying a gun over the same slot refunds the replaced one (if it was bought this buy phase) — CS2 style
-    const oldId = d.slot === 'primary' ? player.inv.primary : player.inv.secondary;
-    if (oldId && oldId !== item.id) {
-      const oi = buyRecordIndex(oldId);
-      if (oi >= 0) {
-        const oldRec = player.buyLog[oi];
-        player.buyLog.splice(oi, 1);
-        player.money = Math.min(MAX_MONEY, player.money + oldRec.price);
-        showMoneyDelta(oldRec.price);
-        delete player.ammo[oldId];
-      }
+    const oldId = player.inv[d.slot];
+    const oi = oldId ? buyRecordIndex(oldId) : -1;
+    const oldRec = oi >= 0 ? player.buyLog[oi] : null;
+    rec.priorWeapon = oldRec ? oldRec.priorWeapon : oldId;
+    rec.priorAmmo = oldRec ? oldRec.priorAmmo : (oldId && player.ammo[oldId] ? { ...player.ammo[oldId] } : null);
+    if (oldRec) {
+      player.buyLog.splice(oi, 1);
+      delete player.ammo[oldId];
     }
-    if (d.slot === 'primary') player.inv.primary = item.id;
-    else player.inv.secondary = item.id;
+    player.inv[d.slot] = item.id;
     initAmmo(item.id);
     switchSlot(d.slot, true);
   } else if (item.type === 'nade') {
-    player.inv.nades[item.id] = 1;
+    player.inv.nades[item.id] = (player.inv.nades[item.id] | 0) + 1;
   }
+  player.buyLog.push(rec);
+  player.money = Math.min(MAX_MONEY, player.money - price + credit);
   Sound.buy();
-  showMoneyDelta(-item.price);
+  showMoneyDelta(credit - price);
   refreshBuyMenu();
   updateHUD(true);
 }
@@ -5499,24 +5624,29 @@ function refundItem(itemId) {
   const rec = log[idx];
   log.splice(idx, 1);
   let refund = rec.price;
-  // armour is sold as two overlapping packs — refunding the vest also returns a helmet pack bought on top of it
   if (rec.type === 'kevlar') {
-    player.armor = 0;
+    player.armor = rec.priorArmor;
+    player.helmet = rec.priorHelmet;
     const hi = buyRecordIndex('kevlarhelmet');
-    if (hi >= 0) { refund += log[hi].price; log.splice(hi, 1); player.helmet = false; }
+    if (hi >= 0) { refund += log[hi].price; log.splice(hi, 1); }
   } else if (rec.type === 'helmet') {
-    player.armor = 0; player.helmet = false;
+    player.armor = rec.priorArmor;
+    player.helmet = rec.priorHelmet;
   } else if (rec.type === 'weapon') {
     const d = WEAPONS[rec.id];
-    if (d && d.slot === 'primary' && player.inv.primary === rec.id) {
-      player.inv.primary = null; delete player.ammo[rec.id];
-      clearScope();
-      if (player.slot === 'primary') { player.slot = ''; switchSlot(player.inv.secondary ? 'secondary' : 'knife', true); }
-    } else if (d && d.slot === 'secondary' && player.inv.secondary === rec.id) {
-      player.inv.secondary = defaultPistol(player.team); initAmmo(player.inv.secondary);
+    if (d && player.inv[d.slot] === rec.id) {
+      player.inv[d.slot] = rec.priorWeapon ?? (d.slot === 'secondary' ? defaultPistol(player.team) : null);
       delete player.ammo[rec.id];
-      clearScope();
-      if (player.slot === 'secondary') { player.slot = ''; switchSlot('secondary', true); }
+      const restore = player.inv[d.slot];
+      if (restore) {
+        if (rec.priorAmmo) player.ammo[restore] = { ...rec.priorAmmo };
+        else initAmmo(restore);
+      }
+      if (player.slot === d.slot) {
+        clearScope();
+        player.slot = '';
+        switchSlot(restore ? d.slot : player.inv.secondary ? 'secondary' : 'knife', true);
+      }
     }
   } else if (rec.type === 'nade') {
     player.inv.nades[rec.id] = Math.max(0, (player.inv.nades[rec.id] | 0) - 1);
@@ -5612,6 +5742,7 @@ function startReload() {
   player.reloadT = d.reload; player.reloadDur = d.reload; player.reloadStage = 0;
   player.autoReloadAt = 0;
   Sound.reload('out');
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, 7, 'reload');
   const slotAt = player.slot;
   later(d.reload * 0.55, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('in'); } });
   later(d.reload * 0.82, () => { if (player.reloading && player.slot === slotAt) { Sound.reload('bolt'); } });
@@ -5681,6 +5812,7 @@ function fireGun() {
     return;
   }
   ammo.mag--;
+  if (G.phase === 'live' || G.phase === 'planted') reportBotSound(player.pos, player.team, ['usp', 'mp5sd', 'm4a1s'].includes(def.id) ? 13 : 22, 'shot');
   if (G.phase !== 'roundEnd') G.stats.shots++;   // post-round free fire is not part of match accuracy
   player.nextFire = G.time + 60 / def.rpm;
   const firingSpray = (G.time - player.lastShotT) < 0.42;
@@ -6135,7 +6267,7 @@ function updateFires(dt) {
         if (!e.alive) continue;
         // friendly fire is on: fire burns teammates too
         const d = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z);
-        if (d > f.radius + 0.3) continue;
+        if (d > f.radius) continue; // use the same radius as the HUD/radar ring
         if (e.pos.y > 1.5) continue;                       // jumping over the flames avoids the tick
         if (!losClear(f.pos.x, f.pos.z, e.pos.x, e.pos.z, true)) continue;
         applyDamage(e, 12, 'legs', f.owner, 'molotov');
@@ -6531,6 +6663,7 @@ function updatePlayer(dt) {
       if (player.vel.y < -2.2) {
         const v = clamp(-player.vel.y / 7, 0.3, 1);
         Sound.land(v);
+        if (active) reportBotSound(player.pos, player.team, 10, 'land');
         player.landDip = v;
         G.shake = Math.max(G.shake, v * 0.12);
       }
@@ -6538,11 +6671,13 @@ function updatePlayer(dt) {
     }
   }
   // horizontal move & collision
+  const prevX = player.pos.x, prevZ = player.pos.z;
   moveEntity(player.pos, player.vel.x * dt, player.vel.z * dt, PLAYER_RADIUS);
   const worldLim = GW * TILE / 2 - 0.6;
   player.pos.x = clamp(player.pos.x, -worldLim, worldLim);
   player.pos.z = clamp(player.pos.z, -worldLim, worldLim);
 
+  const covered = Math.hypot(player.pos.x - prevX, player.pos.z - prevZ);
   const speedNow = Math.hypot(player.vel.x, player.vel.z);
   player.speedNow = speedNow;
 
@@ -6562,10 +6697,11 @@ function updatePlayer(dt) {
 
   // footsteps
   if (player.onGround && canMove && speedNow > 0.9 && !walking && !crouching && !player.defusing) {
-    player.stepDist += speedNow * dt;
+    player.stepDist += covered;
     if (player.stepDist > 2.05) {
       player.stepDist = 0;
       Sound.step(clamp(speedNow / 5.0, 0.5, 1.0));
+      if (active) reportBotSound(player.pos, player.team, 12, 'step');
     }
   } else if (speedNow < 0.4) {
     player.stepDist = Math.min(player.stepDist, 1.2);
@@ -6624,9 +6760,9 @@ function updatePlayer(dt) {
   // defuse check
   player.defusing = false;
   player.nearBomb = false;
-  if (bomb && bomb.state === 'planted' && (G.phase === 'planted') && active) {
+  if (player.team === CT && bomb && bomb.state === 'planted' && G.phase === 'planted' && active) {
     const dx = player.pos.x - bomb.pos.x, dz = player.pos.z - bomb.pos.z;
-    if (Math.hypot(dx, dz) < 2.35) {
+    if (Math.hypot(dx, dz) < 2.35 && losClear(player.pos.x, player.pos.z, bomb.pos.x, bomb.pos.z, true)) {
       player.nearBomb = true;
       if (keys.KeyE && player.onGround) {
         player.defusing = true;
@@ -6910,6 +7046,7 @@ function createBot(id, name, team, index) {
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
     routeSite: null, homeSite: 'A', postPlant: false,
     target: null, reactT: 0, aimTime: 0, lastSeenPos: new THREE.Vector3(), lastSeenT: -10,
+    heardPos: new THREE.Vector3(), heardT: -10, heardKind: '', heardQuality: 0, stepDist: 0, heardDefuseUntil: 0,
     burstLeft: 0, burstPause: 0, strafeDir: 1, strafeT: 0,
     flashUntil: 0, flashT: 0, alertT: 0, lastHitBy: null, lastHitT: -10, lastHitFrom: null,
     defusing: false, retakeDefuser: false, plantT: 0, planting: false,
@@ -6963,7 +7100,7 @@ function replaceBotGun(bot, weaponId) {
 function initBomb() {
   bomb = {
     state: 'carried', carrier: null, planter: null, pos: new THREE.Vector3(),
-    timer: BOMB_TIMER, defuseProgress: 0, botDefuser: null, playerDefusing: false,
+    timer: BOMB_TIMER, defuseProgress: 0, activeDefuser: null, botDefuser: null, playerDefusing: false,
     retriever: null, nextBeep: 0, nextDefuseTick: 0, plantProgress: 0, site: 'A',
     mesh: createBombMesh()
   };
@@ -7094,6 +7231,7 @@ function startRound(first) {
     b.reloading = false; b.reloadT = 0; b.nextFire = 0; b.reactT = 0; b.aimTime = 0;
     b.burstLeft = 0; b.burstPause = 0; b.flashUntil = 0; b.flashT = 0; b.alertT = 0;
     b.lastHitBy = null; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
+    b.heardT = -10; b.heardKind = ''; b.heardQuality = 0; b.stepDist = 0; b.heardDefuseUntil = 0;
     b.plantT = 0; b.planting = false; b.moving = false; b.speedNow = 0; b.walkT = 0;
     b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
     b.throwT = 0; b.gunKick = 0; b.flashT = 0; b.rotating = false; b.rotSite = null;
@@ -7134,7 +7272,7 @@ function startRound(first) {
   }
   // bomb
   bomb.state = 'carried'; bomb.planter = null; bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.retriever = null; bomb.nextBeep = 0; bomb.nextDefuseTick = 0; bomb.plantProgress = 0;
   bomb.site = G.tSite;
   bomb.pos.set(0, 0, 0);
@@ -7297,7 +7435,7 @@ function endRound(winner, reason, type) {
     if (b.mesh.flash) b.mesh.flash.visible = false;
     b.flashT = 0;
   }
-  bomb.botDefuser = null;
+  bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false;
   player.defusing = false;
   G.ctRotateSite = '';
   if (player.scoped) {
@@ -7394,7 +7532,7 @@ function plantBomb(bot) {
   bomb.pos.copy(tileCenter(...PLANT_TILES[bomb.site]));
   bomb.pos.y = 0;
   bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
@@ -7423,7 +7561,7 @@ function plantBombByPlayer(site) {
   bomb.pos.set(player.pos.x - dx / d * off, 0, player.pos.z - dz / d * off);
   bomb.carrier = null; bomb.planter = player; bomb.plantProgress = 0;
   bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
@@ -7518,6 +7656,12 @@ function reassignDefuser() {
   }
 }
 
+function canDefuseAtBomb(entity) {
+  return !!entity && entity.alive && entity.team === CT && bomb.state === 'planted' &&
+    Math.hypot(entity.pos.x - bomb.pos.x, entity.pos.z - bomb.pos.z) < 2.35 &&
+    losClear(entity.pos.x, entity.pos.z, bomb.pos.x, bomb.pos.z, true);
+}
+
 function updateBomb(dt) {
   if (!bomb) return;
   if (bomb.state === 'dropped') {
@@ -7528,48 +7672,51 @@ function updateBomb(dt) {
     }
   }
   if (bomb.state === 'planted') {
-    bomb.timer = Math.max(0, bomb.timer - dt);
-    G.phaseTime = bomb.timer;
-    // T-side defenders hear the defuse kit: converge on the bomb to stop it
-    if (G.time >= (bomb.nextDefuseAlertT || 0)) {
-      const defusingNow = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ||
-        (bomb.playerDefusing && player.alive && player.defusing) || bomb.defuseProgress > 0.02;
-      if (defusingNow) {
-        bomb.nextDefuseAlertT = G.time + 0.7;
-        for (const b of bots) {
-          if (b.team !== TT || !b.alive) continue;
-          const d = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
-          if (d < 26) {
-            b.alertT = Math.max(b.alertT || 0, G.time + 2.6);
-            if (!b.target) { b.lastSeenPos.copy(bomb.pos); b.lastSeenT = G.time; }
-            if (b.state === 'hold' && !b.target && d > 6.5) {
-              const bt = worldToTile(bomb.pos.x, bomb.pos.z);
-              const t = nearestFloorTile(bt.c + randInt(-2, 2), bt.r + randInt(-2, 2));
-              const tp = tileCenter(t.c, t.r);
-              b.pushUntil = G.time + 2.4; b.pushTarget = { x: tp.x, z: tp.z };
-            }
-          }
-        }
-      }
+    const fuse = bomb.timer;
+    const liveDefuse = G.phase === 'planted';
+    const pDef = liveDefuse && player.defusing && canDefuseAtBomb(player);
+    const b = bomb.botDefuser;
+    const bDef = liveDefuse && b && b.defusing && canDefuseAtBomb(b);
+    const owner = bomb.activeDefuser === b && bDef ? b : (pDef ? player : (bDef ? b : null));
+    if (owner !== bomb.activeDefuser || !owner) {
+      bomb.activeDefuser = owner;
+      bomb.defuseProgress = 0;
+      bomb.nextDefuseTick = G.time;
+      bomb.nextDefuseAlertT = G.time;
     }
-    const pDef = player.alive && player.defusing;
-    const bDef = bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing;
-    if (bomb.defuseProgress <= 0) bomb.playerDefusing = pDef;
-    else if (pDef) bomb.playerDefusing = true;
-    if (pDef || bDef) {
-      if (!bDef) bomb.botDefuser = null;
-      // a defuse kit halves the time (CS-style: 5 s → 2.5 s)
-      const dtime = (pDef && player.defuseKit) || (bDef && bomb.botDefuser && bomb.botDefuser.defuseKit) ? DEFUSE_KIT_TIME : DEFUSE_TIME;
-      bomb.defuseProgress += dt / dtime;
+    bomb.playerDefusing = owner === player;
+    bomb.timer = Math.max(0, fuse - dt);
+    if (liveDefuse) G.phaseTime = bomb.timer;  // post-round planting cannot replace the round-end UI clock
+
+    if (owner) {
+      const duration = owner.defuseKit ? DEFUSE_KIT_TIME : DEFUSE_TIME;
+      const remaining = Math.max(0, (1 - bomb.defuseProgress) * duration);
+      // Compare completion times, not event order within a simulation frame. A tie detonates.
+      if (remaining <= dt + 1e-7 && remaining < fuse - 1e-7) {
+        bomb.defuseProgress = 1;
+        defuseBomb();
+        return;
+      }
+      bomb.defuseProgress = Math.min(1, bomb.defuseProgress + Math.min(dt, fuse) / duration);
       if (G.time >= bomb.nextDefuseTick) {
         bomb.nextDefuseTick = G.time + 0.3;
         Sound.defuseTick();
       }
-      if (bomb.defuseProgress >= 1) { bomb.defuseProgress = 1; defuseBomb(); return; }
-    } else if (bomb.defuseProgress > 0) {
-      bomb.defuseProgress = Math.max(0, bomb.defuseProgress - dt * 1.3);
-      if (bomb.defuseProgress <= 0) bomb.playerDefusing = false;
-      bomb.botDefuser = null;
+      // Audible action reveals the known bomb spot, never the hidden CT's exact position.
+      if (G.time >= (bomb.nextDefuseAlertT || 0)) {
+        bomb.nextDefuseAlertT = G.time + 0.7;
+        for (const b of bots) {
+          if (b.team !== TT || !b.alive || !hearBotSound(b, bomb.pos, 21, 'defuse')) continue;
+          b.heardDefuseUntil = G.time + 1;
+          const distance = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
+          if (b.state === 'hold' && !b.target && distance > 6.5) {
+            const bt = worldToTile(bomb.pos.x, bomb.pos.z);
+            const t = nearestFloorTile(bt.c + randInt(-2, 2), bt.r + randInt(-2, 2));
+            const tp = tileCenter(t.c, t.r);
+            b.pushUntil = G.time + 2.4; b.pushTarget = { x: tp.x, z: tp.z };
+          }
+        }
+      }
     }
     // beeping
     const interval = clamp(0.16 + 0.84 * (bomb.timer / BOMB_TIMER), 0.14, 1.0);
@@ -7606,6 +7753,7 @@ function defuseBomb() {
   const byPlayer = !!bomb.playerDefusing;
   bomb.state = 'defused';
   bomb.defuseProgress = 1;
+  bomb.activeDefuser = null;
   if (bomb.botDefuser) { bomb.botDefuser.defusing = false; bomb.botDefuser.state = 'retake_hold'; }
   bomb.botDefuser = null;
   player.defusing = false;
@@ -7700,7 +7848,7 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   // bot
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
   entity.hitShake = Math.min(1.4, (entity.hitShake || 0) + 0.55 + dmg / 90);
-  if (attacker && attacker.pos) { entity.lastSeenPos.copy(attacker.pos); entity.lastSeenT = G.time; }
+  if (attacker && attacker.pos && attacker.team !== entity.team) hearBotSound(entity, attacker.pos, 32, 'impact');
   if (attacker && attacker !== entity) {
     const aid = attacker.isPlayer ? 'player' : attacker.id;
     if (!entity.damageContrib) entity.damageContrib = {};
@@ -7885,15 +8033,40 @@ function wdefKillReward(weaponId) {
   return w && w.killReward !== undefined ? w.killReward : 300;
 }
 
+// A virtual sound is a fallible position hint. It cannot grant line of sight.
+function hearBotSound(bot, point, radius, kind) {
+  const dx = point.x - bot.pos.x, dz = point.z - bot.pos.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= radius) return false;
+  const clear = losClear(bot.pos.x, bot.pos.z, point.x, point.z, true);
+  const loud = kind === 'shot' || kind === 'impact' || kind === 'defuse';
+  const reach = radius * (clear ? 1 : (loud ? 0.64 : 0.43));
+  if (distance >= reach) return false;
+  const quality = (loud ? 1 : 0.68) * (1 - distance / reach * 0.65);
+  bot.alertT = Math.max(bot.alertT || 0, G.time + (loud ? 2.2 : 1.4));
+  if (G.time - (bot.heardT ?? -10) < 0.25 && quality < (bot.heardQuality || 0) * 0.72) return true;
+  const r = Math.min(4.2, (0.75 + distance * 0.09) * (clear ? 1 : 1.7));
+  // Stable error per listener and event window avoids tracking a stream of noisy coordinates exactly.
+  const a = (bot.index || 0) * 2.399963 + Math.floor(G.time * 1.5) * 1.91;
+  if (!bot.heardPos) bot.heardPos = new THREE.Vector3();
+  bot.heardPos.set(point.x + Math.cos(a) * r, point.y || 0, point.z + Math.sin(a) * r);
+  bot.heardT = G.time; bot.heardKind = kind; bot.heardQuality = quality;
+  return true;
+}
+
+function reportBotSound(point, team, radius, kind) {
+  if (G.phase !== 'live' && G.phase !== 'planted') return;
+  for (const b of bots) if (b.alive && b.team !== team) hearBotSound(b, point, radius, kind);
+}
+
 function alertBotsNear(point, attackerTeam, radius) {
-  for (const b of bots) {
-    if (!b.alive || b.team === attackerTeam) continue;
-    const d = Math.hypot(b.pos.x - point.x, b.pos.z - point.z);
-    if (d < radius) {
-      b.alertT = Math.max(b.alertT || 0, G.time + 2.2);
-      if (!b.target) { b.lastSeenPos.copy(point); b.lastSeenT = G.time; }
-    }
-  }
+  reportBotSound(point, attackerTeam, radius, 'impact');
+}
+
+function botThreatCue(bot) {
+  if (G.time - (bot.lastSeenT ?? -10) < 2.8) return bot.lastSeenPos;
+  if (G.time - (bot.heardT ?? -10) < 1.8) return bot.heardPos;
+  return null;
 }
 
 /* ---------------- bot perception & combat ---------------- */
@@ -7909,7 +8082,7 @@ function botThink(bot, flashed) {
     if (dist > 46) return;
     const dot = (dx * fx + dz * fz) / (dist || 1);
     // Sight only: smoke and solid cover really hide enemies — no "magic feel" through a wall.
-    if (dist > 3.4 && !alert && dot < 0.2) return;
+    if (dist > 3.4 && dot < (alert ? -0.22 : 0.2)) return;
     if (!losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) return;
     let score = dist * (e.isPlayer ? 0.8 : 1.0);
     if (bot.target === e) score *= 0.72;
@@ -7917,15 +8090,7 @@ function botThink(bot, flashed) {
   };
   if (player.alive && player.team !== bot.team) consider(player);
   for (const b of bots) if (b.alive && b.team !== bot.team) consider(b);
-  // spam the smoke: a defuse is audible, so T defenders shoot through the cloud at the bomb / the defuser
   bot.throughSmoke = false;
-  if (!best && bot.team === TT && bomb.state === 'planted' && bomb.defuseProgress > 0) {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive) ? bomb.botDefuser : (bomb.playerDefusing && player.alive && player.team === CT ? player : null);
-    if (defuser) {
-      const dd = Math.hypot(defuser.pos.x - bot.pos.x, defuser.pos.z - bot.pos.z);
-      if (dd < 17 && (dd < 3.8 || losClear(bot.pos.x, bot.pos.z, defuser.pos.x, defuser.pos.z, true))) { best = defuser; bot.throughSmoke = true; }
-    }
-  }
   if (best) {
     if (bot.target !== best) {
       const diff = DIFFICULTY[G.difficulty];
@@ -7948,26 +8113,30 @@ function botThink(bot, flashed) {
     // spot. It is a judgement call (personality / range / weapon), not an obligation, and it always aims at the
     // remembered position — never at the enemy's real-time position behind the smoke.
     const canSpray = (G.phase === 'live' || G.phase === 'planted') && !bot.defusing && bot.state !== 'defuse' && bot.state !== 'plant';
-    if (canSpray && bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 2.2) {
+    const heardDefuse = bot.team === TT && bomb.state === 'planted' && G.time < (bot.heardDefuseUntil || 0);
+    const recentSight = G.time - (bot.lastSeenT ?? -10) < 2.2;
+    const freshShot = (bot.heardKind === 'shot' || bot.heardKind === 'impact') && G.time - (bot.heardT ?? -10) < 0.95;
+    const sprayPos = heardDefuse ? bomb.pos : (recentSight ? bot.lastSeenPos : (freshShot ? bot.heardPos : null));
+    if (canSpray && (sprayPos || (bot.memTarget && G.time < bot.smokeSprayUntil))) {
       if (bot.smokeSprayUntil && G.time < bot.smokeSprayUntil) {
         bot.target = bot.memTarget; bot.throughSmoke = true;
       } else {
         if (bot.smokeSprayUntil && G.time >= bot.smokeSprayUntil) bot.smokeSprayUntil = 0;
-        if (G.time >= (bot.smokeSprayCooldown || 0)) {
+        if (sprayPos && G.time >= (bot.smokeSprayCooldown || 0)) {
           const w = WEAPONS[bot.weapon];
-          const mx = bot.lastSeenPos.x, mz = bot.lastSeenPos.z;
+          const mx = sprayPos.x, mz = sprayPos.z;
           const md = Math.hypot(mx - bot.pos.x, mz - bot.pos.z);
           // the memory spot is hidden by smoke (ignoring smoke it is still a clear line, so it is the cloud doing the hiding)
           const bySmoke = md > 3.5 && md < 30 && !losClear(bot.pos.x, bot.pos.z, mx, mz) && losClear(bot.pos.x, bot.pos.z, mx, mz, true);
           if (w && w.kind === 'gun' && !w.scope && bot.ammoMag > 0 && !bot.reloading && bySmoke) {
             const skill = G.difficulty === 'hard' ? 1.0 : (G.difficulty === 'easy' ? 0.5 : 0.8);
-            let chance = 0.24 + 0.2 * skill;
+            let chance = heardDefuse ? 0.64 : (freshShot && !recentSight ? 0.2 : 0.24 + 0.2 * skill);
             if (bot.state === 'hold' || bot.state === 'retake_hold') chance += 0.16;   // holding an angle: pre-fire the spot
             if (bot.lootStyle === 'rush') chance += 0.12;
             if (md > 22) chance *= 0.6;
             if (Math.random() < chance) {
               if (!bot.memTarget) bot.memTarget = { pos: new THREE.Vector3(), alive: true, isMemory: true, moving: true };
-              bot.memTarget.pos.copy(bot.lastSeenPos);
+              bot.memTarget.pos.copy(sprayPos);
               bot.smokeSprayUntil = G.time + rand(0.55, 1.25);
               bot.smokeSprayCooldown = G.time + rand(1.6, 3.0);
               bot.reactT = rand(0.1, 0.28);
@@ -7986,6 +8155,7 @@ function botStartReload(bot, def) {
   bot.reloading = true;
   bot.reloadT = def.reload || 2.3;
   bot.burstLeft = 0;
+  reportBotSound(bot.pos, bot.team, 7, 'reload');
 }
 
 /* ---------------- tactical grenade planner ----------------
@@ -8079,27 +8249,23 @@ function botConsiderGrenade(bot, target) {
 
   // 2) HE — T defenders grenade a CT who is defusing the bomb ("手雷逼拆")
   if (hasHe && bot.team === TT && bomb && bomb.state === 'planted') {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ? bomb.botDefuser
-      : ((bomb.playerDefusing && player.alive && player.team === CT && player.defusing) ? player : null);
-    if (defuser && defuser !== bot) {
-      const dd = distTo(defuser.pos.x, defuser.pos.z);
-      if (dd > 7.5 && dd < 27 && !allyNear(defuser.pos.x, defuser.pos.z, 6.5)) {
-        if (Math.random() < 0.45 + 0.35 * skill) {
-          return botThrowSetup(bot, 'he', { x: defuser.pos.x, z: defuser.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
-        }
-      }
+    const heardDefuse = G.time < (bot.heardDefuseUntil || 0);
+    const dd = distTo(bomb.pos.x, bomb.pos.z);
+    if (heardDefuse && dd > 7.5 && dd < 27 && !allyNear(bomb.pos.x, bomb.pos.z, 6.5) &&
+      Math.random() < 0.45 + 0.35 * skill) {
+      return botThrowSetup(bot, 'he', { x: bomb.pos.x, z: bomb.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
     }
   }
 
-  // 2b) MOLOTOV — T defenders set the bomb spot ablaze to deny a defuse (bot fire never burns its own squad)
+  // Deny the fixed objective after setup or a nearby defuse cue; don't track a smoke-hidden player.
   if (hasMolt && bot.team === TT && bomb && bomb.state === 'planted') {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ? bomb.botDefuser
-      : ((bomb.playerDefusing && player.alive && player.team === CT && player.defusing) ? player : null);
-    const tx = defuser ? defuser.pos.x : bomb.pos.x, tz = defuser ? defuser.pos.z : bomb.pos.z;
+    const heardDefuse = G.time < (bot.heardDefuseUntil || 0);
+    const tx = bomb.pos.x, tz = bomb.pos.z;
     const dd = distTo(tx, tz);
     const burning = typeof fireAt === 'function' && fireAt(tx, tz);
-    const fresh = bomb.timer > BOMB_TIMER - 9 && !burning;   // right after the plant: pre-fire the bomb spot
-    if (dd > 6.5 && dd < 24 && (defuser || fresh) && Math.random() < (defuser ? 0.7 : 0.3)) {
+    const fresh = bomb.timer > BOMB_TIMER - 9 && !burning;
+    if (dd > 6.5 && dd < 24 && !allyNear(tx, tz, 5.0) && (heardDefuse || fresh) &&
+      Math.random() < (heardDefuse ? 0.7 : 0.3)) {
       return botThrowSetup(bot, 'molotov', { x: tx, z: tz, y: 0.1 }, clamp(dd / 13, 0.45, 1.1), clamp(dd * 0.04, 0.25, 0.9) * errScale);
     }
   }
@@ -8179,6 +8345,13 @@ function botFire(bot, def, dt) {
   if (bot.burstPause > 0) { bot.burstPause -= dt; return; }
   if (G.time < bot.nextFire) return;
   if (bot.ammoMag <= 0) { botStartReload(bot, def); return; }
+  // The target may have moved behind cover since the last batched perception update.
+  if (!losClear(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z, !!target.isMemory)) {
+    bot.target = null;
+    return;
+  }
+  const aimYaw = yawTo(target.pos.x - bot.pos.x, target.pos.z - bot.pos.z);
+  if (Math.abs(angDiff(bot.yaw, aimYaw)) > (target.isMemory ? 0.28 : 0.18)) return;
   // do not fire through a teammate standing in the line of fire
   {
     const tdx = target.pos.x - bot.pos.x, tdz = target.pos.z - bot.pos.z;
@@ -8225,10 +8398,10 @@ function botFire(bot, def, dt) {
   const pan = spatialPan(bot.pos);
   Sound.gun(def.sound, clamp(1 / (1 + camDist * 0.085), 0.05, 1), pan);
   bot.spottedUntil = Math.max(bot.spottedUntil, G.time + 1.2);
-  // gunfire makes nearby bots of both teams alert
-  alertBotsNear(bot.pos, bot.team, 22);
+  // Nearby enemies hear an uncertain bearing, not a sighting.
+  reportBotSound(bot.pos, bot.team, 22, 'shot');
   for (const ally of bots) {
-    if (ally === bot || !ally.alive || ally.team !== bot.team) continue;
+    if (target.isMemory || ally === bot || !ally.alive || ally.team !== bot.team) continue;
     if (Math.hypot(ally.pos.x - bot.pos.x, ally.pos.z - bot.pos.z) < 16) {
       ally.alertT = Math.max(ally.alertT || 0, G.time + 1.6);
       if (!ally.target) { ally.lastSeenPos.copy(target.pos); ally.lastSeenT = G.time; }
@@ -8263,7 +8436,7 @@ function botFire(bot, def, dt) {
   let victim = target;
   if (target.isMemory) {
     victim = null;
-    const nearSpot = (e) => e && e.alive && e.team !== bot.team && Math.hypot(e.pos.x - target.pos.x, e.pos.z - target.pos.z) < 1.0;
+    const nearSpot = (e) => e && e.alive && e.team !== bot.team && Math.hypot(e.pos.x - target.pos.x, e.pos.z - target.pos.z) < 1.0 && losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z, true);
     if (nearSpot(player)) victim = player;
     if (!victim) for (const b of bots) if (nearSpot(b)) { victim = b; break; }
   }
@@ -8577,7 +8750,21 @@ function botFollowPath(bot, dt, speed) {
     dist = Math.hypot(dx, dz);
   }
   const vx = dx / dist * speed, vz = dz / dist * speed;
+  const prevX = bot.pos.x, prevZ = bot.pos.z;
   moveEntity(bot.pos, vx * dt, vz * dt, 0.36);
+  if (bot.walking || bot.crouch) bot.stepDist = 0;
+  else {
+    bot.stepDist = (bot.stepDist || 0) + Math.hypot(bot.pos.x - prevX, bot.pos.z - prevZ);
+    if (bot.stepDist >= 2.05) {
+      bot.stepDist -= 2.05;
+      reportBotSound(bot.pos, bot.team, 12, 'step');
+      const distToCamera = Math.hypot(bot.pos.x - camera.position.x, bot.pos.z - camera.position.z);
+      if (distToCamera < 12) {
+        const clear = losClear(bot.pos.x, bot.pos.z, camera.position.x, camera.position.z, true);
+        Sound.step((1 - distToCamera / 12) * (clear ? 0.5 : 0.17), spatialPan(bot.pos));
+      }
+    }
+  }
   const desiredYaw = yawTo(dx, dz);
   bot.yaw += clamp(angDiff(bot.yaw, desiredYaw), -7.5 * dt, 7.5 * dt);
   bot.moving = true; bot.speedNow = speed;
@@ -8743,9 +8930,9 @@ function botStateUpdate(bot, dt, def) {
   let wantYaw = bot.holdYaw || 0;
   if (bot.state === 'retake_hold' && bomb.state === 'planted') {
     wantYaw = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
-  } else if (G.time < (bot.alertT || 0) && bot.lastSeenPos) {
-    const d = Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
-    if (d > 0.5) wantYaw = yawTo(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
+  } else {
+    const cue = botThreatCue(bot);
+    if (cue && Math.hypot(cue.x - bot.pos.x, cue.z - bot.pos.z) > 0.5) wantYaw = yawTo(cue.x - bot.pos.x, cue.z - bot.pos.z);
   }
   bot.yaw += clamp(angDiff(bot.yaw, wantYaw), -3.6 * dt, 3.6 * dt);
   // if T bot idle/hold but bomb dropped and retriever is me -> pickup
@@ -8775,10 +8962,10 @@ function defuseDecision(bot, flashed) {
   const underFire = G.time - (bot.lastHitT || -10) < 1.4;
   const lowHp = bot.health <= 35;
   // Only credible cues: a visible target, or a recently called-out / shot-at position. No hidden-enemy sixth sense.
-  const cue = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 6) &&
-    Math.hypot(bot.lastSeenPos.x - bomb.pos.x, bot.lastSeenPos.z - bomb.pos.z) < 13;
+  const hint = botThreatCue(bot);
+  const cue = hint && Math.hypot(hint.x - bomb.pos.x, hint.z - bomb.pos.z) < 13;
   const enemyNear = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z)
-    : (cue ? Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z) : 99);
+    : (cue ? Math.hypot(hint.x - bot.pos.x, hint.z - bot.pos.z) : 99);
   // if the bomb is smoked AND we have fresh info that someone is around, wait for sight instead of blindly defusing
   if (smokeCovers(bomb.pos.x, bomb.pos.z) && cue && slack > 2.2) return 'abort';
   if (flashed) {
@@ -8862,7 +9049,7 @@ function updateBot(bot, dt) {
   if (bot.target && (!bot.target.alive || flashed)) bot.target = null;
 
   // defuse decision: commit (stay on the C4), abort (step off and wait) or fight (enemy in sight)
-  if (bot.state === 'defuse' && bomb.state === 'planted' && bot.retakeDefuser) {
+  if (bot.state === 'defuse' && bot.retakeDefuser && canDefuseAtBomb(bot)) {
     const dec = defuseDecision(bot, flashed);
     if (dec === 'commit') {
       bot.defusing = true; bomb.botDefuser = bot; bot.moving = false; bot.speedNow = 0;
@@ -8950,7 +9137,7 @@ function updateBot(bot, dt) {
       if (path) { bot.path = path; bot.pathIdx = 0; bot.goalTile = [bt.c, bt.r]; bot.state = 'retake_move'; bot.holdReached = false; }
     }
     // CT defuse trigger: only starts a new defuse with clear sight (blind bots must decide via defuseDecision)
-    if (distB < 2.3 && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold')) {
+    if (distB < 2.3 && !player.defusing && canDefuseAtBomb(bot) && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold')) {
       bot.state = 'defuse'; bot.defusing = true; bot.moving = false; bot.speedNow = 0; bot.reloading = false;
       bomb.botDefuser = bot;
       const dy = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
@@ -9226,7 +9413,8 @@ function halftimeSwap() {
   swapSides();
   G.half = 2;
   // fresh half economy/loadout
-  for (const b of bots) b.looted = false;
+  G.lossStreak = { CT: 0, T: 0 };
+  for (const b of bots) { b.looted = false; b.money = 800; }
   player.money = 800;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound
@@ -9237,7 +9425,7 @@ function halftimeSwap() {
 
 function resetForOvertime() {
   G.lossStreak = { CT: 0, T: 0 };
-  for (const b of bots) b.looted = false;
+  for (const b of bots) { b.looted = false; b.money = OT_MONEY; }
   player.money = OT_MONEY;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound
@@ -9332,7 +9520,7 @@ function initUI() {
     'menu', 'menuRadar', 'btnStart', 'diffGroup', 'sensRange', 'sensVal', 'volRange', 'volVal', 'pause', 'btnResume', 'btnRestart',
     'btnQuit', 'pauseSens', 'pauseSensVal', 'pauseVol', 'pauseVolVal', 'matchEnd', 'endEyebrow', 'endTitle', 'endSub', 'endCt', 'endT',
     'endStats', 'btnAgain', 'btnMenu', 'toast', 'loading', 'keyHint', 'penTag',
-    'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
+    'videoMenu', 'videoPause', 'chSwatches', 'chGap', 'chGapVal', 'chLen', 'chLenVal', 'chDot', 'chHideScoped', 'chTraj'];
   for (const id of ids) UI[id] = $(id);
   UI.timerPanel = UI.roundTimer.parentElement;
   UI.ammoNums = UI.ammoMag.parentElement;
@@ -9353,7 +9541,26 @@ function initUI() {
 }
 
 /* ---------------- settings panel (crosshair / trajectory / persistence) ---------------- */
+function syncVideoUI() {
+  for (const el of [UI.videoMenu, UI.videoPause]) {
+    if (!el) continue;
+    for (const button of el.querySelectorAll('button')) {
+      const active = button.dataset.video ? button.dataset.video === video.preset
+        : button.dataset.lighting === video.lighting;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    const note = el.querySelector('.video-meter');
+    if (note) {
+      const tier = graphicsTier();
+      const ratio = Math.round(renderer.getPixelRatio() * 100);
+      const description = tier.shadowEvery ? '动态阴影' : '关闭动态阴影';
+      note.textContent = ratio + '% 渲染比例 · ' + description;
+    }
+  }
+}
 function syncSettingsUI() {
+  syncVideoUI();
   if (UI.pauseSens) { UI.pauseSens.value = G.sensitivity; UI.pauseSensVal.textContent = Number(G.sensitivity).toFixed(2); }
   if (UI.pauseVol) { UI.pauseVol.value = Math.round(G.volume * 100); UI.pauseVolVal.textContent = Math.round(G.volume * 100); }
   if (UI.sensRange) { UI.sensRange.value = G.sensitivity; UI.sensVal.textContent = Number(G.sensitivity).toFixed(2); }
@@ -9515,14 +9722,20 @@ function buildBuyMenu(team) {
   buyCards = {};
   UI.buyGrid.querySelectorAll('.buy-card').forEach(el => {
     const id = el.dataset.id;
-    buyCards[id] = { el, tag: el.querySelector('.bc-tag'), price: el.querySelector('.bc-price') };
-    el.addEventListener('click', () => {
+    buyCards[id] = { el, tag: el.querySelector('.bc-tag'), price: el.querySelector('.bc-price'), baseTitle: el.title };
+    const useCard = (event, refundOnly) => {
       if (!G.buyOpen) return;
       const item = findBuyItem(id);
-      // an owned item that was bought this buy phase can be refunded by clicking its card again
-      if (item && itemState(item) === 'owned' && refundInfo(id)) refundItem(id);
+      if (!item) return;
+      if (refundOnly || (itemState(item) === 'owned' && refundInfo(id))) refundItem(id);
       else buyItem(id);
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    };
+    el.addEventListener('click', (event) => useCard(event, event.shiftKey));
+    el.addEventListener('contextmenu', (event) => {
+      if (!G.buyOpen) return;
+      event.preventDefault();
+      useCard(event, true);
     });
   });
 }
@@ -9536,19 +9749,22 @@ function refreshBuyMenu() {
     const c = buyCards[item.id];
     if (!c) continue;
     const st = itemState(item);
-    c.el.classList.remove('owned', 'cant', 'refundable');
-    const ri = st === 'owned' ? refundInfo(item.id) : null;
+    const ri = refundInfo(item.id);
+    const cost = purchasePrice(item);
+    const trade = buyCredit(item);
+    c.el.classList.toggle('owned', st === 'owned');
+    c.el.classList.toggle('cant', st === 'cant' && !ri);
+    c.el.classList.toggle('refundable', !!ri);
+    const refundHint = ri ? ' · Shift+点击或右键退款 +$' + ri.price : '';
+    c.el.title = c.baseTitle + (trade ? ' · 换购抵扣 $' + trade : '') + refundHint;
     if (st === 'owned') {
-      c.el.classList.add('owned');
-      if (ri) { c.el.classList.add('refundable'); c.tag.textContent = '退款'; c.price.textContent = '+$' + ri.price; }
-      else { c.tag.textContent = '已拥有'; c.price.textContent = '$' + item.price; }
-    } else if (st === 'cant') {
-      c.el.classList.add('cant');
-      c.tag.textContent = (G.phase !== 'buy') ? '已结束' : '资金不足';
-      c.price.textContent = '$' + item.price;
+      c.tag.textContent = ri ? '退款' : '已拥有';
+      c.price.textContent = ri ? '+$' + ri.price : '$' + cost;
     } else {
-      c.tag.textContent = '购买';
-      c.price.textContent = '$' + item.price;
+      c.price.textContent = '$' + cost;
+      if (st === 'cant') c.tag.textContent = G.phase !== 'buy' ? '已结束' : (ri ? '可退款' : '资金不足');
+      else if (trade) c.tag.textContent = cost >= trade ? '实付 $' + (cost - trade) : '退差额 $' + (trade - cost);
+      else c.tag.textContent = ri ? '购买 · 可退款' : '购买';
     }
   }
 }
@@ -10439,6 +10655,16 @@ function bindEvents() {
     if (e.code === 'Tab') hideScoreboard();
   });
 
+  // Shared controls work both before a match and while paused.
+  for (const el of [UI.videoMenu, UI.videoPause]) {
+    if (!el) continue;
+    el.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      if (button.dataset.video) setGraphicsPreset(button.dataset.video);
+      if (button.dataset.lighting) setSceneLighting(button.dataset.lighting);
+    });
+  }
   // menu controls
   UI.btnStart.addEventListener('click', () => startGameFromMenu());
   UI.diffGroup.querySelectorAll('button').forEach(btn => {
@@ -10515,7 +10741,10 @@ function bindEvents() {
 function onResize() {
   if (!renderer) return;
   const w = window.innerWidth, h = window.innerHeight;
+  applyGraphicsTier();
   renderer.setSize(w, h);
+  syncVideoUI();
+  requestSceneFrame();
   camera.aspect = w / h; camera.updateProjectionMatrix();
   vmCamera.aspect = w / h; vmCamera.updateProjectionMatrix();
   resizeFxCanvas();
@@ -10529,14 +10758,135 @@ function onResize() {
 let lastFrameT = 0;
 let frameCount = 0;
 
+const GRAPHICS_STORAGE = 'dust_protocol_video_v1';
+const GRAPHICS_DEFAULT = 'auto';
+const GRAPHICS_TIERS = {
+  quality: { ratio: 1.5, shadowEvery: 2 },
+  auto: [
+    { ratio: 1.25, shadowEvery: 2 },
+    { ratio: 1.0, shadowEvery: 4 },
+    { ratio: 0.82, shadowEvery: 0 }
+  ],
+  performance: { ratio: 0.75, shadowEvery: 0 }
+};
+const reducedMenuMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const video = {
+  preset: GRAPHICS_DEFAULT, lighting: 'day', tier: 0, windowMs: 0, samples: 0,
+  fastWindows: 0, slowWindows: 0, dirty: true, lastMode: '', lastDraw: 0
+};
+let sceneLights = null;
+
+function readVideoSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRAPHICS_STORAGE) || '{}') || {};
+    if (['auto', 'quality', 'performance'].includes(saved.preset)) video.preset = saved.preset;
+    if (saved.lighting === 'dusk') video.lighting = 'dusk';
+  } catch (_) { /* Private/offline browser profiles may disable storage. */ }
+}
+function saveVideoSettings() {
+  try {
+    localStorage.setItem(GRAPHICS_STORAGE, JSON.stringify({ preset: video.preset, lighting: video.lighting }));
+  } catch (_) { /* Presets still work without persistence. */ }
+}
+function graphicsTier() {
+  return video.preset === 'auto' ? GRAPHICS_TIERS.auto[video.tier] : GRAPHICS_TIERS[video.preset];
+}
+function requestSceneFrame() { video.dirty = true; }
+function applyGraphicsTier() {
+  if (!renderer) return;
+  const tier = graphicsTier();
+  const ratio = Math.min(Math.max(0.5, window.devicePixelRatio || 1), tier.ratio);
+  if (Math.abs(renderer.getPixelRatio() - ratio) > 0.001) renderer.setPixelRatio(ratio);
+  renderer.shadowMap.enabled = tier.shadowEvery > 0;
+  renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
+  requestSceneFrame();
+}
+function setGraphicsPreset(preset) {
+  if (!['auto', 'quality', 'performance'].includes(preset) || preset === video.preset) return;
+  video.preset = preset;
+  video.tier = 0;
+  video.fastWindows = video.slowWindows = video.samples = video.windowMs = 0;
+  saveVideoSettings();
+  applyGraphicsTier();
+  syncVideoUI();
+}
+function collectFrameTiming(dt) {
+  if (video.preset !== 'auto' || dt <= 0 || dt > 0.25) return;
+  video.windowMs += dt * 1000;
+  video.samples++;
+  if (video.windowMs < 1200 || video.samples < 10) return;
+  const mean = video.windowMs / video.samples;
+  video.windowMs = video.samples = 0;
+  video.slowWindows = mean > 24 ? video.slowWindows + 1 : 0;
+  video.fastWindows = mean < 15.8 ? video.fastWindows + 1 : 0;
+  let next = video.tier;
+  if (video.slowWindows >= 2) next = Math.min(GRAPHICS_TIERS.auto.length - 1, next + 1);
+  if (video.fastWindows >= 6) next = Math.max(0, next - 1);
+  if (next === video.tier) return;
+  video.tier = next;
+  video.fastWindows = video.slowWindows = 0;
+  applyGraphicsTier();
+  syncVideoUI();
+}
+
+function captureSceneLighting() {
+  const sky = scene.children.find(o => o.material && o.material.uniforms && o.material.uniforms.horizonColor);
+  const hemi = scene.children.find(o => o.isHemisphereLight);
+  const sun = scene.children.find(o => o.isDirectionalLight && o.castShadow);
+  const fill = scene.children.find(o => o.isDirectionalLight && !o.castShadow);
+  if (!sky || !hemi || !sun || !fill || !scene.fog) return;
+  const uniforms = sky.material.uniforms;
+  sceneLights = { uniforms, hemi, sun, fill, day: {
+    sky: ['topColor', 'midColor', 'horizonColor', 'sunColor'].map(k => uniforms[k].value.getHex()),
+    hemi: [hemi.color.getHex(), hemi.groundColor.getHex(), hemi.intensity],
+    sun: [sun.color.getHex(), sun.intensity],
+    fill: [fill.color.getHex(), fill.intensity],
+    fog: scene.fog.color.getHex(), exposure: renderer.toneMappingExposure
+  } };
+}
+function applySceneLighting() {
+  if (!sceneLights) return;
+  const palette = video.lighting === 'dusk' ? {
+    sky: [0x343f69, 0xa49ab6, 0xf6ab7b, 0xffb779],
+    hemi: [0xb1c7ff, 0xaa6c59, 1.28], sun: [0xffbf89, 2.15],
+    fill: [0xa7baff, 0.46], fog: 0xd2a88f, exposure: 1.04
+  } : sceneLights.day;
+  ['topColor', 'midColor', 'horizonColor', 'sunColor'].forEach((k, i) => {
+    sceneLights.uniforms[k].value.setHex(palette.sky[i]);
+  });
+  sceneLights.hemi.color.setHex(palette.hemi[0]);
+  sceneLights.hemi.groundColor.setHex(palette.hemi[1]);
+  sceneLights.hemi.intensity = palette.hemi[2];
+  sceneLights.sun.color.setHex(palette.sun[0]); sceneLights.sun.intensity = palette.sun[1];
+  sceneLights.fill.color.setHex(palette.fill[0]); sceneLights.fill.intensity = palette.fill[1];
+  scene.fog.color.setHex(palette.fog);
+  renderer.toneMappingExposure = palette.exposure;
+  requestSceneFrame();
+}
+function setSceneLighting(lighting) {
+  if (!['day', 'dusk'].includes(lighting) || video.lighting === lighting) return;
+  video.lighting = lighting;
+  saveVideoSettings();
+  applySceneLighting();
+  syncVideoUI();
+}
+function getRenderStats() {
+  return {
+    preset: video.preset, lighting: video.lighting, tier: video.tier,
+    pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+    shadowEvery: graphicsTier().shadowEvery,
+    drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles
+  };
+}
+
 function initRenderer() {
   const canvas = document.createElement('canvas');
   canvas.id = 'gl';
   $('stage').appendChild(canvas);
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.info.autoReset = false;
+  applyGraphicsTier();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // shadow pass is the most expensive part of the frame; refresh it every other frame (visually indistinguishable)
   renderer.shadowMap.autoUpdate = false;
@@ -10620,6 +10970,7 @@ function stepSim(dt) {
 
 function renderScene() {
   if (!renderer) return;
+  renderer.info.reset(); // Aggregate world, shadow, and first-person passes for this frame.
   renderer.clear();
   renderer.render(scene, camera);
   if (G.state === 'playing' && !G.paused && !G.buyOpen && player &&
@@ -10632,32 +10983,59 @@ function renderScene() {
 
 function mainLoop(now) {
   requestAnimationFrame(mainLoop);
-  if (!lastFrameT) lastFrameT = now;
-  let dt = (now - lastFrameT) / 1000;
+  const rawDt = lastFrameT ? (now - lastFrameT) / 1000 : 0;
   lastFrameT = now;
-  if (!(dt > 0)) dt = 0.016;
-  dt = Math.min(dt, 0.05);
-  if (G.state === 'playing' && !G.paused && !G.buyOpen) {
-    stepSim(dt);
-  } else if (G.state === 'menu') {
-    G.menuT += dt;
-    updateMenuCamera();
-    updateFx(dt);
-    updateDust(dt, camera.position);
+  const dt = Math.min(rawDt > 0 ? rawDt : 0.016, 0.05);
+  if (document.hidden) {
+    video.lastMode = '';
+    video.windowMs = video.samples = video.fastWindows = video.slowWindows = 0;
+    return;
   }
-  if (G.state === 'playing' || G.state === 'matchEnd') updateHUD();
-  if ((frameCount & 1) === 0) renderer.shadowMap.needsUpdate = true;
+  const playing = G.state === 'playing' && !G.paused && !G.buyOpen;
+  if (playing) {
+    if (video.lastMode === 'playing') collectFrameTiming(rawDt);
+    stepSim(dt);
+  }
+  const menu = G.state === 'menu';
+  const frozen = !playing && !menu;
+  const staticMenu = menu && reducedMenuMotion.matches;
+  const mode = frozen ? G.state + ':' + G.paused + ':' + G.buyOpen : menu ? (staticMenu ? 'menu-static' : 'menu') : 'playing';
+  const changed = video.lastMode !== mode;
+  if (frozen && !changed && !video.dirty) return;
+  if (staticMenu && !changed && !video.dirty) return;
+  // The menu background is decorative; serve it at 30 Hz even on high-refresh displays.
+  if (menu && !staticMenu && !changed && !video.dirty && now - video.lastDraw < 31) return;
+  if (menu) {
+    const menuDt = staticMenu ? 0 : Math.min((now - video.lastDraw) / 1000, 0.05);
+    G.menuT += menuDt;
+    updateMenuCamera();
+    if (!staticMenu) {
+      updateFx(menuDt);
+      updateDust(menuDt, camera.position);
+    }
+  }
+  if (G.state === 'playing' || G.state === 'matchEnd') updateHUD(changed);
+  const shadowEvery = graphicsTier().shadowEvery;
+  if (shadowEvery && (changed || frameCount % (menu ? Math.max(4, shadowEvery) : shadowEvery) === 0)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   renderScene();
+  video.lastMode = mode;
+  video.lastDraw = now;
+  video.dirty = false;
 }
 
 function boot() {
   try {
     loadSettings();
+    readVideoSettings();
     buildTextures();
     buildMaterials();
     initRenderer();
     buildGrid();
     buildWorld();
+    captureSceneLighting();
+    applySceneLighting();
     initFx();
     buildViewModels();
     initPlayer();
@@ -10704,6 +11082,7 @@ function setupDebugApi() {
     rayWorld, losClear, circleBlocked, physicalBlockedAt, moveEntity, staticWorld, CRATE_PAIRS, CRATE_SINGLES, WEAPONS, PLANT_TILES, tileCenter, worldToTile, getBuySections, plantBombByPlayer,
     get camera() { return camera; },
     get frameCount() { return frameCount; },
+    get renderStats() { return getRenderStats(); },
     startGameFromMenu, startMatch, startRound, beginLivePhase, buyItem, refundItem, refundInfo, buyRecordIndex, switchSlot, setScoped, openBuyMenu, closeBuyMenu,
     pauseGame, resumeGame, quitToMenu, updateHUD, renderScene, stepSim, fireGun, endRound, startReload, throwNade, knifeAttack, applyDamage, alertBotsNear, showHitmarker, showKillPop, showToast, showBanner, tryPickupNearby, tryPickupBomb, spawnPickup, updatePickups, plantBombByPlayer, dropBotLoot,
     debug: {

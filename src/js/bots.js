@@ -27,6 +27,7 @@ function createBot(id, name, team, index) {
     state: 'idle', path: [], pathIdx: 0, goalTile: null, holdTile: null, holdYaw: 0, holdReached: false,
     routeSite: null, homeSite: 'A', postPlant: false,
     target: null, reactT: 0, aimTime: 0, lastSeenPos: new THREE.Vector3(), lastSeenT: -10,
+    heardPos: new THREE.Vector3(), heardT: -10, heardKind: '', heardQuality: 0, stepDist: 0, heardDefuseUntil: 0,
     burstLeft: 0, burstPause: 0, strafeDir: 1, strafeT: 0,
     flashUntil: 0, flashT: 0, alertT: 0, lastHitBy: null, lastHitT: -10, lastHitFrom: null,
     defusing: false, retakeDefuser: false, plantT: 0, planting: false,
@@ -80,7 +81,7 @@ function replaceBotGun(bot, weaponId) {
 function initBomb() {
   bomb = {
     state: 'carried', carrier: null, planter: null, pos: new THREE.Vector3(),
-    timer: BOMB_TIMER, defuseProgress: 0, botDefuser: null, playerDefusing: false,
+    timer: BOMB_TIMER, defuseProgress: 0, activeDefuser: null, botDefuser: null, playerDefusing: false,
     retriever: null, nextBeep: 0, nextDefuseTick: 0, plantProgress: 0, site: 'A',
     mesh: createBombMesh()
   };
@@ -211,6 +212,7 @@ function startRound(first) {
     b.reloading = false; b.reloadT = 0; b.nextFire = 0; b.reactT = 0; b.aimTime = 0;
     b.burstLeft = 0; b.burstPause = 0; b.flashUntil = 0; b.flashT = 0; b.alertT = 0;
     b.lastHitBy = null; b.lastSeenT = -10; b.defusing = false; b.retakeDefuser = false;
+    b.heardT = -10; b.heardKind = ''; b.heardQuality = 0; b.stepDist = 0; b.heardDefuseUntil = 0;
     b.plantT = 0; b.planting = false; b.moving = false; b.speedNow = 0; b.walkT = 0;
     b.deathT = 0; b.spottedUntil = -1; b.stuckT = 0; b.postPlant = false; b.routeSite = null;
     b.throwT = 0; b.gunKick = 0; b.flashT = 0; b.rotating = false; b.rotSite = null;
@@ -251,7 +253,7 @@ function startRound(first) {
   }
   // bomb
   bomb.state = 'carried'; bomb.planter = null; bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.retriever = null; bomb.nextBeep = 0; bomb.nextDefuseTick = 0; bomb.plantProgress = 0;
   bomb.site = G.tSite;
   bomb.pos.set(0, 0, 0);
@@ -414,7 +416,7 @@ function endRound(winner, reason, type) {
     if (b.mesh.flash) b.mesh.flash.visible = false;
     b.flashT = 0;
   }
-  bomb.botDefuser = null;
+  bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false;
   player.defusing = false;
   G.ctRotateSite = '';
   if (player.scoped) {
@@ -511,7 +513,7 @@ function plantBomb(bot) {
   bomb.pos.copy(tileCenter(...PLANT_TILES[bomb.site]));
   bomb.pos.y = 0;
   bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
@@ -540,7 +542,7 @@ function plantBombByPlayer(site) {
   bomb.pos.set(player.pos.x - dx / d * off, 0, player.pos.z - dz / d * off);
   bomb.carrier = null; bomb.planter = player; bomb.plantProgress = 0;
   bomb.timer = BOMB_TIMER;
-  bomb.defuseProgress = 0; bomb.botDefuser = null; bomb.playerDefusing = false;
+  bomb.defuseProgress = 0; bomb.activeDefuser = null; bomb.botDefuser = null; bomb.playerDefusing = false; bomb.nextDefuseAlertT = 0;
   bomb.nextBeep = G.time + 0.3; bomb.retriever = null;
   bomb.mesh.position.copy(bomb.pos);
   bomb.mesh.visible = true;
@@ -635,6 +637,12 @@ function reassignDefuser() {
   }
 }
 
+function canDefuseAtBomb(entity) {
+  return !!entity && entity.alive && entity.team === CT && bomb.state === 'planted' &&
+    Math.hypot(entity.pos.x - bomb.pos.x, entity.pos.z - bomb.pos.z) < 2.35 &&
+    losClear(entity.pos.x, entity.pos.z, bomb.pos.x, bomb.pos.z, true);
+}
+
 function updateBomb(dt) {
   if (!bomb) return;
   if (bomb.state === 'dropped') {
@@ -645,48 +653,51 @@ function updateBomb(dt) {
     }
   }
   if (bomb.state === 'planted') {
-    bomb.timer = Math.max(0, bomb.timer - dt);
-    G.phaseTime = bomb.timer;
-    // T-side defenders hear the defuse kit: converge on the bomb to stop it
-    if (G.time >= (bomb.nextDefuseAlertT || 0)) {
-      const defusingNow = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ||
-        (bomb.playerDefusing && player.alive && player.defusing) || bomb.defuseProgress > 0.02;
-      if (defusingNow) {
-        bomb.nextDefuseAlertT = G.time + 0.7;
-        for (const b of bots) {
-          if (b.team !== TT || !b.alive) continue;
-          const d = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
-          if (d < 26) {
-            b.alertT = Math.max(b.alertT || 0, G.time + 2.6);
-            if (!b.target) { b.lastSeenPos.copy(bomb.pos); b.lastSeenT = G.time; }
-            if (b.state === 'hold' && !b.target && d > 6.5) {
-              const bt = worldToTile(bomb.pos.x, bomb.pos.z);
-              const t = nearestFloorTile(bt.c + randInt(-2, 2), bt.r + randInt(-2, 2));
-              const tp = tileCenter(t.c, t.r);
-              b.pushUntil = G.time + 2.4; b.pushTarget = { x: tp.x, z: tp.z };
-            }
-          }
-        }
-      }
+    const fuse = bomb.timer;
+    const liveDefuse = G.phase === 'planted';
+    const pDef = liveDefuse && player.defusing && canDefuseAtBomb(player);
+    const b = bomb.botDefuser;
+    const bDef = liveDefuse && b && b.defusing && canDefuseAtBomb(b);
+    const owner = bomb.activeDefuser === b && bDef ? b : (pDef ? player : (bDef ? b : null));
+    if (owner !== bomb.activeDefuser || !owner) {
+      bomb.activeDefuser = owner;
+      bomb.defuseProgress = 0;
+      bomb.nextDefuseTick = G.time;
+      bomb.nextDefuseAlertT = G.time;
     }
-    const pDef = player.alive && player.defusing;
-    const bDef = bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing;
-    if (bomb.defuseProgress <= 0) bomb.playerDefusing = pDef;
-    else if (pDef) bomb.playerDefusing = true;
-    if (pDef || bDef) {
-      if (!bDef) bomb.botDefuser = null;
-      // a defuse kit halves the time (CS-style: 5 s → 2.5 s)
-      const dtime = (pDef && player.defuseKit) || (bDef && bomb.botDefuser && bomb.botDefuser.defuseKit) ? DEFUSE_KIT_TIME : DEFUSE_TIME;
-      bomb.defuseProgress += dt / dtime;
+    bomb.playerDefusing = owner === player;
+    bomb.timer = Math.max(0, fuse - dt);
+    if (liveDefuse) G.phaseTime = bomb.timer;  // post-round planting cannot replace the round-end UI clock
+
+    if (owner) {
+      const duration = owner.defuseKit ? DEFUSE_KIT_TIME : DEFUSE_TIME;
+      const remaining = Math.max(0, (1 - bomb.defuseProgress) * duration);
+      // Compare completion times, not event order within a simulation frame. A tie detonates.
+      if (remaining <= dt + 1e-7 && remaining < fuse - 1e-7) {
+        bomb.defuseProgress = 1;
+        defuseBomb();
+        return;
+      }
+      bomb.defuseProgress = Math.min(1, bomb.defuseProgress + Math.min(dt, fuse) / duration);
       if (G.time >= bomb.nextDefuseTick) {
         bomb.nextDefuseTick = G.time + 0.3;
         Sound.defuseTick();
       }
-      if (bomb.defuseProgress >= 1) { bomb.defuseProgress = 1; defuseBomb(); return; }
-    } else if (bomb.defuseProgress > 0) {
-      bomb.defuseProgress = Math.max(0, bomb.defuseProgress - dt * 1.3);
-      if (bomb.defuseProgress <= 0) bomb.playerDefusing = false;
-      bomb.botDefuser = null;
+      // Audible action reveals the known bomb spot, never the hidden CT's exact position.
+      if (G.time >= (bomb.nextDefuseAlertT || 0)) {
+        bomb.nextDefuseAlertT = G.time + 0.7;
+        for (const b of bots) {
+          if (b.team !== TT || !b.alive || !hearBotSound(b, bomb.pos, 21, 'defuse')) continue;
+          b.heardDefuseUntil = G.time + 1;
+          const distance = Math.hypot(b.pos.x - bomb.pos.x, b.pos.z - bomb.pos.z);
+          if (b.state === 'hold' && !b.target && distance > 6.5) {
+            const bt = worldToTile(bomb.pos.x, bomb.pos.z);
+            const t = nearestFloorTile(bt.c + randInt(-2, 2), bt.r + randInt(-2, 2));
+            const tp = tileCenter(t.c, t.r);
+            b.pushUntil = G.time + 2.4; b.pushTarget = { x: tp.x, z: tp.z };
+          }
+        }
+      }
     }
     // beeping
     const interval = clamp(0.16 + 0.84 * (bomb.timer / BOMB_TIMER), 0.14, 1.0);
@@ -723,6 +734,7 @@ function defuseBomb() {
   const byPlayer = !!bomb.playerDefusing;
   bomb.state = 'defused';
   bomb.defuseProgress = 1;
+  bomb.activeDefuser = null;
   if (bomb.botDefuser) { bomb.botDefuser.defusing = false; bomb.botDefuser.state = 'retake_hold'; }
   bomb.botDefuser = null;
   player.defusing = false;
@@ -817,7 +829,7 @@ function applyDamage(entity, raw, zone, attacker, weaponId, flags) {
   // bot
   entity.lastHitBy = attacker; entity.lastHitT = G.time; entity.alertT = G.time + 2.8;
   entity.hitShake = Math.min(1.4, (entity.hitShake || 0) + 0.55 + dmg / 90);
-  if (attacker && attacker.pos) { entity.lastSeenPos.copy(attacker.pos); entity.lastSeenT = G.time; }
+  if (attacker && attacker.pos && attacker.team !== entity.team) hearBotSound(entity, attacker.pos, 32, 'impact');
   if (attacker && attacker !== entity) {
     const aid = attacker.isPlayer ? 'player' : attacker.id;
     if (!entity.damageContrib) entity.damageContrib = {};
@@ -1002,15 +1014,40 @@ function wdefKillReward(weaponId) {
   return w && w.killReward !== undefined ? w.killReward : 300;
 }
 
+// A virtual sound is a fallible position hint. It cannot grant line of sight.
+function hearBotSound(bot, point, radius, kind) {
+  const dx = point.x - bot.pos.x, dz = point.z - bot.pos.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= radius) return false;
+  const clear = losClear(bot.pos.x, bot.pos.z, point.x, point.z, true);
+  const loud = kind === 'shot' || kind === 'impact' || kind === 'defuse';
+  const reach = radius * (clear ? 1 : (loud ? 0.64 : 0.43));
+  if (distance >= reach) return false;
+  const quality = (loud ? 1 : 0.68) * (1 - distance / reach * 0.65);
+  bot.alertT = Math.max(bot.alertT || 0, G.time + (loud ? 2.2 : 1.4));
+  if (G.time - (bot.heardT ?? -10) < 0.25 && quality < (bot.heardQuality || 0) * 0.72) return true;
+  const r = Math.min(4.2, (0.75 + distance * 0.09) * (clear ? 1 : 1.7));
+  // Stable error per listener and event window avoids tracking a stream of noisy coordinates exactly.
+  const a = (bot.index || 0) * 2.399963 + Math.floor(G.time * 1.5) * 1.91;
+  if (!bot.heardPos) bot.heardPos = new THREE.Vector3();
+  bot.heardPos.set(point.x + Math.cos(a) * r, point.y || 0, point.z + Math.sin(a) * r);
+  bot.heardT = G.time; bot.heardKind = kind; bot.heardQuality = quality;
+  return true;
+}
+
+function reportBotSound(point, team, radius, kind) {
+  if (G.phase !== 'live' && G.phase !== 'planted') return;
+  for (const b of bots) if (b.alive && b.team !== team) hearBotSound(b, point, radius, kind);
+}
+
 function alertBotsNear(point, attackerTeam, radius) {
-  for (const b of bots) {
-    if (!b.alive || b.team === attackerTeam) continue;
-    const d = Math.hypot(b.pos.x - point.x, b.pos.z - point.z);
-    if (d < radius) {
-      b.alertT = Math.max(b.alertT || 0, G.time + 2.2);
-      if (!b.target) { b.lastSeenPos.copy(point); b.lastSeenT = G.time; }
-    }
-  }
+  reportBotSound(point, attackerTeam, radius, 'impact');
+}
+
+function botThreatCue(bot) {
+  if (G.time - (bot.lastSeenT ?? -10) < 2.8) return bot.lastSeenPos;
+  if (G.time - (bot.heardT ?? -10) < 1.8) return bot.heardPos;
+  return null;
 }
 
 /* ---------------- bot perception & combat ---------------- */
@@ -1026,7 +1063,7 @@ function botThink(bot, flashed) {
     if (dist > 46) return;
     const dot = (dx * fx + dz * fz) / (dist || 1);
     // Sight only: smoke and solid cover really hide enemies — no "magic feel" through a wall.
-    if (dist > 3.4 && !alert && dot < 0.2) return;
+    if (dist > 3.4 && dot < (alert ? -0.22 : 0.2)) return;
     if (!losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z)) return;
     let score = dist * (e.isPlayer ? 0.8 : 1.0);
     if (bot.target === e) score *= 0.72;
@@ -1034,15 +1071,7 @@ function botThink(bot, flashed) {
   };
   if (player.alive && player.team !== bot.team) consider(player);
   for (const b of bots) if (b.alive && b.team !== bot.team) consider(b);
-  // spam the smoke: a defuse is audible, so T defenders shoot through the cloud at the bomb / the defuser
   bot.throughSmoke = false;
-  if (!best && bot.team === TT && bomb.state === 'planted' && bomb.defuseProgress > 0) {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive) ? bomb.botDefuser : (bomb.playerDefusing && player.alive && player.team === CT ? player : null);
-    if (defuser) {
-      const dd = Math.hypot(defuser.pos.x - bot.pos.x, defuser.pos.z - bot.pos.z);
-      if (dd < 17 && (dd < 3.8 || losClear(bot.pos.x, bot.pos.z, defuser.pos.x, defuser.pos.z, true))) { best = defuser; bot.throughSmoke = true; }
-    }
-  }
   if (best) {
     if (bot.target !== best) {
       const diff = DIFFICULTY[G.difficulty];
@@ -1065,26 +1094,30 @@ function botThink(bot, flashed) {
     // spot. It is a judgement call (personality / range / weapon), not an obligation, and it always aims at the
     // remembered position — never at the enemy's real-time position behind the smoke.
     const canSpray = (G.phase === 'live' || G.phase === 'planted') && !bot.defusing && bot.state !== 'defuse' && bot.state !== 'plant';
-    if (canSpray && bot.lastSeenPos && G.time - (bot.lastSeenT || -10) < 2.2) {
+    const heardDefuse = bot.team === TT && bomb.state === 'planted' && G.time < (bot.heardDefuseUntil || 0);
+    const recentSight = G.time - (bot.lastSeenT ?? -10) < 2.2;
+    const freshShot = (bot.heardKind === 'shot' || bot.heardKind === 'impact') && G.time - (bot.heardT ?? -10) < 0.95;
+    const sprayPos = heardDefuse ? bomb.pos : (recentSight ? bot.lastSeenPos : (freshShot ? bot.heardPos : null));
+    if (canSpray && (sprayPos || (bot.memTarget && G.time < bot.smokeSprayUntil))) {
       if (bot.smokeSprayUntil && G.time < bot.smokeSprayUntil) {
         bot.target = bot.memTarget; bot.throughSmoke = true;
       } else {
         if (bot.smokeSprayUntil && G.time >= bot.smokeSprayUntil) bot.smokeSprayUntil = 0;
-        if (G.time >= (bot.smokeSprayCooldown || 0)) {
+        if (sprayPos && G.time >= (bot.smokeSprayCooldown || 0)) {
           const w = WEAPONS[bot.weapon];
-          const mx = bot.lastSeenPos.x, mz = bot.lastSeenPos.z;
+          const mx = sprayPos.x, mz = sprayPos.z;
           const md = Math.hypot(mx - bot.pos.x, mz - bot.pos.z);
           // the memory spot is hidden by smoke (ignoring smoke it is still a clear line, so it is the cloud doing the hiding)
           const bySmoke = md > 3.5 && md < 30 && !losClear(bot.pos.x, bot.pos.z, mx, mz) && losClear(bot.pos.x, bot.pos.z, mx, mz, true);
           if (w && w.kind === 'gun' && !w.scope && bot.ammoMag > 0 && !bot.reloading && bySmoke) {
             const skill = G.difficulty === 'hard' ? 1.0 : (G.difficulty === 'easy' ? 0.5 : 0.8);
-            let chance = 0.24 + 0.2 * skill;
+            let chance = heardDefuse ? 0.64 : (freshShot && !recentSight ? 0.2 : 0.24 + 0.2 * skill);
             if (bot.state === 'hold' || bot.state === 'retake_hold') chance += 0.16;   // holding an angle: pre-fire the spot
             if (bot.lootStyle === 'rush') chance += 0.12;
             if (md > 22) chance *= 0.6;
             if (Math.random() < chance) {
               if (!bot.memTarget) bot.memTarget = { pos: new THREE.Vector3(), alive: true, isMemory: true, moving: true };
-              bot.memTarget.pos.copy(bot.lastSeenPos);
+              bot.memTarget.pos.copy(sprayPos);
               bot.smokeSprayUntil = G.time + rand(0.55, 1.25);
               bot.smokeSprayCooldown = G.time + rand(1.6, 3.0);
               bot.reactT = rand(0.1, 0.28);
@@ -1103,6 +1136,7 @@ function botStartReload(bot, def) {
   bot.reloading = true;
   bot.reloadT = def.reload || 2.3;
   bot.burstLeft = 0;
+  reportBotSound(bot.pos, bot.team, 7, 'reload');
 }
 
 /* ---------------- tactical grenade planner ----------------
@@ -1196,27 +1230,23 @@ function botConsiderGrenade(bot, target) {
 
   // 2) HE — T defenders grenade a CT who is defusing the bomb ("手雷逼拆")
   if (hasHe && bot.team === TT && bomb && bomb.state === 'planted') {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ? bomb.botDefuser
-      : ((bomb.playerDefusing && player.alive && player.team === CT && player.defusing) ? player : null);
-    if (defuser && defuser !== bot) {
-      const dd = distTo(defuser.pos.x, defuser.pos.z);
-      if (dd > 7.5 && dd < 27 && !allyNear(defuser.pos.x, defuser.pos.z, 6.5)) {
-        if (Math.random() < 0.45 + 0.35 * skill) {
-          return botThrowSetup(bot, 'he', { x: defuser.pos.x, z: defuser.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
-        }
-      }
+    const heardDefuse = G.time < (bot.heardDefuseUntil || 0);
+    const dd = distTo(bomb.pos.x, bomb.pos.z);
+    if (heardDefuse && dd > 7.5 && dd < 27 && !allyNear(bomb.pos.x, bomb.pos.z, 6.5) &&
+      Math.random() < 0.45 + 0.35 * skill) {
+      return botThrowSetup(bot, 'he', { x: bomb.pos.x, z: bomb.pos.z, y: 0.16 }, clamp(dd / 12.5, 0.5, 1.55), clamp(dd * 0.045, 0.3, 1.0) * errScale);
     }
   }
 
-  // 2b) MOLOTOV — T defenders set the bomb spot ablaze to deny a defuse (bot fire never burns its own squad)
+  // Deny the fixed objective after setup or a nearby defuse cue; don't track a smoke-hidden player.
   if (hasMolt && bot.team === TT && bomb && bomb.state === 'planted') {
-    const defuser = (bomb.botDefuser && bomb.botDefuser.alive && bomb.botDefuser.defusing) ? bomb.botDefuser
-      : ((bomb.playerDefusing && player.alive && player.team === CT && player.defusing) ? player : null);
-    const tx = defuser ? defuser.pos.x : bomb.pos.x, tz = defuser ? defuser.pos.z : bomb.pos.z;
+    const heardDefuse = G.time < (bot.heardDefuseUntil || 0);
+    const tx = bomb.pos.x, tz = bomb.pos.z;
     const dd = distTo(tx, tz);
     const burning = typeof fireAt === 'function' && fireAt(tx, tz);
-    const fresh = bomb.timer > BOMB_TIMER - 9 && !burning;   // right after the plant: pre-fire the bomb spot
-    if (dd > 6.5 && dd < 24 && (defuser || fresh) && Math.random() < (defuser ? 0.7 : 0.3)) {
+    const fresh = bomb.timer > BOMB_TIMER - 9 && !burning;
+    if (dd > 6.5 && dd < 24 && !allyNear(tx, tz, 5.0) && (heardDefuse || fresh) &&
+      Math.random() < (heardDefuse ? 0.7 : 0.3)) {
       return botThrowSetup(bot, 'molotov', { x: tx, z: tz, y: 0.1 }, clamp(dd / 13, 0.45, 1.1), clamp(dd * 0.04, 0.25, 0.9) * errScale);
     }
   }
@@ -1296,6 +1326,13 @@ function botFire(bot, def, dt) {
   if (bot.burstPause > 0) { bot.burstPause -= dt; return; }
   if (G.time < bot.nextFire) return;
   if (bot.ammoMag <= 0) { botStartReload(bot, def); return; }
+  // The target may have moved behind cover since the last batched perception update.
+  if (!losClear(bot.pos.x, bot.pos.z, target.pos.x, target.pos.z, !!target.isMemory)) {
+    bot.target = null;
+    return;
+  }
+  const aimYaw = yawTo(target.pos.x - bot.pos.x, target.pos.z - bot.pos.z);
+  if (Math.abs(angDiff(bot.yaw, aimYaw)) > (target.isMemory ? 0.28 : 0.18)) return;
   // do not fire through a teammate standing in the line of fire
   {
     const tdx = target.pos.x - bot.pos.x, tdz = target.pos.z - bot.pos.z;
@@ -1342,10 +1379,10 @@ function botFire(bot, def, dt) {
   const pan = spatialPan(bot.pos);
   Sound.gun(def.sound, clamp(1 / (1 + camDist * 0.085), 0.05, 1), pan);
   bot.spottedUntil = Math.max(bot.spottedUntil, G.time + 1.2);
-  // gunfire makes nearby bots of both teams alert
-  alertBotsNear(bot.pos, bot.team, 22);
+  // Nearby enemies hear an uncertain bearing, not a sighting.
+  reportBotSound(bot.pos, bot.team, 22, 'shot');
   for (const ally of bots) {
-    if (ally === bot || !ally.alive || ally.team !== bot.team) continue;
+    if (target.isMemory || ally === bot || !ally.alive || ally.team !== bot.team) continue;
     if (Math.hypot(ally.pos.x - bot.pos.x, ally.pos.z - bot.pos.z) < 16) {
       ally.alertT = Math.max(ally.alertT || 0, G.time + 1.6);
       if (!ally.target) { ally.lastSeenPos.copy(target.pos); ally.lastSeenT = G.time; }
@@ -1380,7 +1417,7 @@ function botFire(bot, def, dt) {
   let victim = target;
   if (target.isMemory) {
     victim = null;
-    const nearSpot = (e) => e && e.alive && e.team !== bot.team && Math.hypot(e.pos.x - target.pos.x, e.pos.z - target.pos.z) < 1.0;
+    const nearSpot = (e) => e && e.alive && e.team !== bot.team && Math.hypot(e.pos.x - target.pos.x, e.pos.z - target.pos.z) < 1.0 && losClear(bot.pos.x, bot.pos.z, e.pos.x, e.pos.z, true);
     if (nearSpot(player)) victim = player;
     if (!victim) for (const b of bots) if (nearSpot(b)) { victim = b; break; }
   }
@@ -1694,7 +1731,21 @@ function botFollowPath(bot, dt, speed) {
     dist = Math.hypot(dx, dz);
   }
   const vx = dx / dist * speed, vz = dz / dist * speed;
+  const prevX = bot.pos.x, prevZ = bot.pos.z;
   moveEntity(bot.pos, vx * dt, vz * dt, 0.36);
+  if (bot.walking || bot.crouch) bot.stepDist = 0;
+  else {
+    bot.stepDist = (bot.stepDist || 0) + Math.hypot(bot.pos.x - prevX, bot.pos.z - prevZ);
+    if (bot.stepDist >= 2.05) {
+      bot.stepDist -= 2.05;
+      reportBotSound(bot.pos, bot.team, 12, 'step');
+      const distToCamera = Math.hypot(bot.pos.x - camera.position.x, bot.pos.z - camera.position.z);
+      if (distToCamera < 12) {
+        const clear = losClear(bot.pos.x, bot.pos.z, camera.position.x, camera.position.z, true);
+        Sound.step((1 - distToCamera / 12) * (clear ? 0.5 : 0.17), spatialPan(bot.pos));
+      }
+    }
+  }
   const desiredYaw = yawTo(dx, dz);
   bot.yaw += clamp(angDiff(bot.yaw, desiredYaw), -7.5 * dt, 7.5 * dt);
   bot.moving = true; bot.speedNow = speed;
@@ -1860,9 +1911,9 @@ function botStateUpdate(bot, dt, def) {
   let wantYaw = bot.holdYaw || 0;
   if (bot.state === 'retake_hold' && bomb.state === 'planted') {
     wantYaw = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
-  } else if (G.time < (bot.alertT || 0) && bot.lastSeenPos) {
-    const d = Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
-    if (d > 0.5) wantYaw = yawTo(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z);
+  } else {
+    const cue = botThreatCue(bot);
+    if (cue && Math.hypot(cue.x - bot.pos.x, cue.z - bot.pos.z) > 0.5) wantYaw = yawTo(cue.x - bot.pos.x, cue.z - bot.pos.z);
   }
   bot.yaw += clamp(angDiff(bot.yaw, wantYaw), -3.6 * dt, 3.6 * dt);
   // if T bot idle/hold but bomb dropped and retriever is me -> pickup
@@ -1892,10 +1943,10 @@ function defuseDecision(bot, flashed) {
   const underFire = G.time - (bot.lastHitT || -10) < 1.4;
   const lowHp = bot.health <= 35;
   // Only credible cues: a visible target, or a recently called-out / shot-at position. No hidden-enemy sixth sense.
-  const cue = G.time < (bot.alertT || 0) && bot.lastSeenPos && (G.time - (bot.lastSeenT || -10) < 6) &&
-    Math.hypot(bot.lastSeenPos.x - bomb.pos.x, bot.lastSeenPos.z - bomb.pos.z) < 13;
+  const hint = botThreatCue(bot);
+  const cue = hint && Math.hypot(hint.x - bomb.pos.x, hint.z - bomb.pos.z) < 13;
   const enemyNear = bot.target ? Math.hypot(bot.target.pos.x - bot.pos.x, bot.target.pos.z - bot.pos.z)
-    : (cue ? Math.hypot(bot.lastSeenPos.x - bot.pos.x, bot.lastSeenPos.z - bot.pos.z) : 99);
+    : (cue ? Math.hypot(hint.x - bot.pos.x, hint.z - bot.pos.z) : 99);
   // if the bomb is smoked AND we have fresh info that someone is around, wait for sight instead of blindly defusing
   if (smokeCovers(bomb.pos.x, bomb.pos.z) && cue && slack > 2.2) return 'abort';
   if (flashed) {
@@ -1979,7 +2030,7 @@ function updateBot(bot, dt) {
   if (bot.target && (!bot.target.alive || flashed)) bot.target = null;
 
   // defuse decision: commit (stay on the C4), abort (step off and wait) or fight (enemy in sight)
-  if (bot.state === 'defuse' && bomb.state === 'planted' && bot.retakeDefuser) {
+  if (bot.state === 'defuse' && bot.retakeDefuser && canDefuseAtBomb(bot)) {
     const dec = defuseDecision(bot, flashed);
     if (dec === 'commit') {
       bot.defusing = true; bomb.botDefuser = bot; bot.moving = false; bot.speedNow = 0;
@@ -2067,7 +2118,7 @@ function updateBot(bot, dt) {
       if (path) { bot.path = path; bot.pathIdx = 0; bot.goalTile = [bt.c, bt.r]; bot.state = 'retake_move'; bot.holdReached = false; }
     }
     // CT defuse trigger: only starts a new defuse with clear sight (blind bots must decide via defuseDecision)
-    if (distB < 2.3 && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold')) {
+    if (distB < 2.3 && !player.defusing && canDefuseAtBomb(bot) && (bot.state === 'retake_hold' || bot.state === 'defuse' || bot.state === 'retake_move' || bot.state === 'hold')) {
       bot.state = 'defuse'; bot.defusing = true; bot.moving = false; bot.speedNow = 0; bot.reloading = false;
       bomb.botDefuser = bot;
       const dy = yawTo(bomb.pos.x - bot.pos.x, bomb.pos.z - bot.pos.z);
@@ -2343,7 +2394,8 @@ function halftimeSwap() {
   swapSides();
   G.half = 2;
   // fresh half economy/loadout
-  for (const b of bots) b.looted = false;
+  G.lossStreak = { CT: 0, T: 0 };
+  for (const b of bots) { b.looted = false; b.money = 800; }
   player.money = 800;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound
@@ -2354,7 +2406,7 @@ function halftimeSwap() {
 
 function resetForOvertime() {
   G.lossStreak = { CT: 0, T: 0 };
-  for (const b of bots) b.looted = false;
+  for (const b of bots) { b.looted = false; b.money = OT_MONEY; }
   player.money = OT_MONEY;
   player.armor = 0; player.helmet = false;
   player.wasDead = true;       // forces loadout reset in startRound
