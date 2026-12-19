@@ -149,6 +149,10 @@ function initUI() {
   for (const el of document.querySelectorAll('[data-match-format]')) {
     el.textContent = `MR${HALF_ROUNDS} · ${HALF_ROUNDS} 回合换边 · ${HALF_ROUNDS}:${HALF_ROUNDS} 进入 MR${OT_HALF_ROUNDS} 加时`;
   }
+  for (const el of document.querySelectorAll('[data-match-summary]')) {
+    el.textContent = `常规赛每 ${HALF_ROUNDS} 回合换边，先拿 ${MATCH_WIN} 胜；${HALF_ROUNDS}:${HALF_ROUNDS} 进入 MR${OT_HALF_ROUNDS} 加时（每半场 ${OT_HALF_ROUNDS} 回合，先拿 ${OT_WIN} 胜）。`;
+  }
+  initReleaseNotes();
   initBindingUI();
   loadStartingSidePreference();
   syncSettingsUI();

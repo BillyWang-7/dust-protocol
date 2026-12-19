@@ -332,7 +332,7 @@ function resetForOvertime() {
   G.justSwapped = true;
 }
 
-// 常规时间 8:8 → 加时赛 OT1（MR3：每半场 3 回合，先取 4 个加时回合胜者赢下比赛；3:3 则再打一个加时）
+// After a tied regulation, play MR3 overtime (first to four; repeat on ties).
 function startOvertime() {
   G.ot = 1; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
   resetForOvertime();

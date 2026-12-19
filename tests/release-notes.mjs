@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const notes=fs.readFileSync(new URL('../CHANGELOG.md',import.meta.url),'utf8');
+const html=fs.readFileSync(process.argv[2]||new URL('../index.html',import.meta.url),'utf8');
+const pkg=JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'));
+const releases=Array.from(notes.matchAll(/^##\s+\[(V\d+(?:\.\d+){3})\]/gm),x=>x[1]);
+const options=Array.from(html.matchAll(/<option value="(V\d+(?:\.\d+){3})">/g),x=>x[1]);
+const cards=Array.from(html.matchAll(/<article data-release="(V\d+(?:\.\d+){3})" hidden>(.*?)<\/article>/gs),x=>[x[1],x[2]]);
+assert.deepEqual(options,releases);
+assert.deepEqual(cards.map(c=>c[0]),releases);
+assert.equal(releases[0],'V'+pkg.version);
+assert.ok(cards.every(([,body])=>/<(?:ul|p|blockquote|h4)>/.test(body)));
+assert.ok(!html.includes('/*__RELEASE_'));
+assert.ok(!/<script\b[^>]+src=/i.test(html));
+const rules=Array.from(html.matchAll(/<span data-match-summary>(.*?)<\/span>/g),x=>x[1]);
+assert.equal(rules.length,2);
+assert.ok(rules.every(s=>s.includes('13')&&s.includes('12:12')&&!s.includes('8:8')));
+console.log('Offline release history: '+releases.length+' exact editions; both MR12 intro strings synced.');

@@ -1010,6 +1010,31 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .hub-path-steps small,.hub-fixture .hub-fixture-reason{font-size:10px;color:#b9d5d0;}
 .hub-fixture .hub-fixture-reason{margin-top:6px;border-top:1px solid #506268;padding-top:5px;}
 @media(max-width:480px){.hub-path-steps{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Offline history dialog. Native dialog provides modal focus and an inert background. */
+button.ver-tag[data-open-release-notes]{cursor:pointer;color:inherit;background:none;border:0;border-bottom:1px solid currentColor;font:inherit;padding:0 1px;}
+button.ver-tag[data-open-release-notes]:hover{color:var(--amber-soft,#ffd899);}
+button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-visible{outline:2px solid var(--amber-soft,#ffd899);outline-offset:3px;}
+.release-dialog{width:min(720px,calc(100vw - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:0;color:#f7e8cf;background:#171511;border:1px solid #8c7145;border-radius:12px;box-shadow:0 18px 70px #000c;overflow:hidden}
+.release-dialog[open]{display:flex;flex-direction:column;}
+.release-dialog::backdrop{background:#0c0a07c9;}
+.release-head,.release-picker{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #ffffff22;}
+.release-head h2{margin:.22rem 0 0;font-size:1.25rem;}
+.release-head small,.release-picker label{color:#d6b47d;}
+.release-head .btn-ghost{min-height:38px;white-space:nowrap;}
+.release-picker{justify-content:flex-start;padding-block:10px;}
+.release-picker select{flex:1;min-width:0;color:#f7e8cf;font:inherit;background:#262017;border:1px solid #8c7145;border-radius:4px;padding:8px;}
+.release-body{padding:16px 20px;overflow:auto;overscroll-behavior:contain;line-height:1.65;}
+.release-body h3{margin:0 0 .6em;color:#ffdb9b;font-size:1.10rem}
+.release-body h4{margin:1em 0 .25em;color:#ffdb9b;}
+.release-body p,.release-body ul,.release-body blockquote{margin:.55em 0;}
+.release-body ul{padding-inline-start:1.4em;}
+.release-body blockquote{padding-inline-start:.75em;border-inline-start:2px solid #8c7145;color:#d6b47d;}
+.release-body pre{white-space:pre-wrap;overflow-wrap:anywhere;}
+.release-body code{color:#ffdb9b;overflow-wrap:anywhere;}
+.release-body li + li{margin-top:.35em;}
+@media(max-width:480px){.release-head,.release-picker,.release-body{padding-inline:12px;}.release-picker{align-items:flex-start;flex-direction:column;}.release-picker select{width:100%;}}
+
 </style>
 </head>
 <body>
@@ -1177,14 +1202,14 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
     <div class="menu-bg"></div>
     <div class="menu-top">
       <div class="brand"><span class="brand-mark">DP</span><span class="brand-sep"></span><span class="brand-text">TACTICAL OPERATIONS<br><i>SECTOR 07 · DUST BASIN</i></span></div>
-      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <b class="ver-tag">V0.1.2.1</b></div>
+      <div class="menu-top-right"><span class="live-dot"></span> 单人行动 · 重绘工作稿 · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.2.2</button></div>
     </div>
     <div class="menu-main">
       <div class="menu-left">
         <div class="eyebrow"><i></i> TACTICAL 5V5 · BOMB DEFUSAL</div>
         <h1 class="title"><span class="title-dust">DUST</span><span class="title-proto">PROTOCOL</span></h1>
         <div class="cn-title">沙城协议 <span>爆破行动</span></div>
-        <p class="menu-desc">任选先守或先攻，也可开局抽签。打完前八回合双方换边；先得 9 分获胜，8:8 进入加时。</p>
+        <p class="menu-desc">可选先攻或先守，也可以随机抽签。<span data-match-summary>常规赛每 12 回合换边，先拿 13 胜；12:12 进入 MR3 加时。</span></p>
         <div class="menu-stats">
           <div><b>5 v 5</b><span>战术爆破 · CT / T 双阵营</span></div>
           <div><b data-match-target></b><span data-match-format></span></div>
@@ -1269,7 +1294,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
           <div class="brief-radar"><canvas id="menuRadar" width="520" height="520"></canvas><span class="radar-n">N</span></div>
           <div class="brief-objective">
             <div class="obj-title">CT 守点 · T 攻坚 · 半场换边</div>
-            <p><b class="amber">CT</b> 守住 A / B 点，必要时拆除 C4。<b class="amber">T</b> 在 A / B 点安放后守到引爆。8 回合换边；8:8 进入 <b class="amber">MR3 加时赛</b>。装备可按 <kbd data-key-label="interact">E</kbd> 拾取。</p>
+            <p><b class="amber">CT</b> 守住 A / B 点，必要时拆除 C4。<b class="amber">T</b> 在 A / B 点安放并守住 C4。<span data-match-summary>常规赛每 12 回合换边，先拿 13 胜；12:12 进入 MR3 加时。</span>掉落装备可按 <kbd data-key-label="interact">E</kbd> 拾取。</p>
           </div>
           <div class="brief-tips">
             <span><i class="dot ct"></i> 同色点：队友</span>
@@ -1280,7 +1305,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <div class="menu-note">点击「开始行动」后浏览器将锁定鼠标 · 若锁定被拦截会自动切换为边缘转向模式<br>按 Esc 调整画质、准星和键位。设置自动保存。</div>
       </div>
     </div>
-    <div class="menu-footer"><span>© DUST PROTOCOL · <b class="ver-tag">V0.1.2.1</b> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
+    <div class="menu-footer"><span>© DUST PROTOCOL · <button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.2.2</button> — 网页 3D 战术射击</span><span>PROCEDURAL AUDIO · REAL-TIME AI · SINGLE FILE BUILD</span></div>
   </div>
 
   <!-- ============ 暂停 ============ -->
@@ -1433,7 +1458,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
         <button id="btnRestart" class="btn-ghost">重新开始</button>
         <button id="btnQuit" class="btn-ghost">返回主菜单</button>
       </div>
-      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><b class="ver-tag">V0.1.2.1</b> · 设置自动保存 · <span data-match-format></span></div>
+      <div class="pause-help">左键射击 · 右键开镜 · <kbd data-key-label="reload">R</kbd> 装填 · <kbd data-key-label="interact">E</kbd> 互动 · <kbd data-key-label="drop">G</kbd> 丢枪 · <kbd data-key-label="cycle">X</kbd> 切换拾取 · <kbd data-key-label="buy">B</kbd> 购买 · <kbd>Tab</kbd> 战绩<br><button type="button" class="ver-tag" data-open-release-notes aria-haspopup="dialog" title="查看版本更新日志">V0.1.2.2</button> · 设置自动保存 · <span data-match-format></span></div>
     </div>
   </div>
 
@@ -1452,6 +1477,45 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
     </div>
   </div>
 
+  <dialog id="releaseDialog" class="release-dialog" aria-labelledby="releaseTitle">
+    <div class="release-head">
+      <div><small>RELEASE HISTORY</small><h2 id="releaseTitle">版本更新日志</h2></div>
+      <button id="releaseClose" class="btn-ghost" type="button" aria-label="关闭更新日志">关闭</button>
+    </div>
+    <div class="release-picker">
+      <label for="releaseVersion">查看版本</label>
+      <select id="releaseVersion"><option value="V0.1.2.2">V0.1.2.2 · 2026-12-19 — 版本档案与赛制提示</option>
+<option value="V0.1.2.1">V0.1.2.1 · 2026-12-19 — 贯穿反馈小修</option>
+<option value="V0.1.2.0">V0.1.2.0 · 2026-12-19 — B 点重划、贯穿与离线电台</option>
+<option value="V0.1.1.0">V0.1.1.0 · 2026-12-19 — Major 大厅与竞技细节</option>
+<option value="V0.1.0.0">V0.1.0.0 · 2026-12-19 — Major 锦标赛</option>
+<option value="V0.0.4.0">V0.0.4.0 · 2026-12-19 — 竞技重绘与操作打磨</option>
+<option value="V0.0.3.0">V0.0.3.0 · 2026-12-19 · 回合判定、听觉 AI 与画质改造</option>
+<option value="V0.0.2.2">V0.0.2.2 · 2026-12-18 · 迭代版本：性能优化（卡顿修复）/ 拆弹时间对齐 CS / 回合后下包保护</option>
+<option value="V0.0.2.1">V0.0.2.1 · 2026-12-18 · 迭代版本：AI 战斗行为与混烟 / 购买退款 / 拆弹钳 / 燃烧瓶与雷达 / 回合结束拾取保留 / 修复</option>
+<option value="V0.0.2.0">V0.0.2.0 · 2026-12-17 · 特性版本：56×56 沙城扩建（四个新街区） / AI 站位与拾取智能化 / 高爆与燃烧瓶 / C4 爆炸伤害 / 观战双视角 / 界面焕新</option>
+<option value="V0.0.1.0">V0.0.1.0 · 2026-12-17 · 特性版本：地图视线修正 / MR3 加时赛 / AI 战术与投掷物 2.0 / 烟雾与手雷物理重做 / 交互与 HUD 打磨</option>
+<option value="V0.0.0.3">V0.0.0.3 · 2026-12-17 · 双阵营 MR17 / 助攻 / 掉落拾取 / AI 强化 / 准心与碰撞修复</option>
+<option value="V0.0.0.2">V0.0.0.2 · 2026-12-17 · 48×48 大地图 / 20 把枪械 / 精细化建模（回溯记录）</option>
+<option value="V0.0.0.1">V0.0.0.1 · 2026-12-17 · 初版（回溯记录）</option></select>
+    </div>
+    <div id="releaseBody" class="release-body" tabindex="0" aria-label="当前版本更新内容"><article data-release="V0.1.2.2" hidden><h3>V0.1.2.2 · 2026-12-19 — 版本档案与赛制提示</h3><ul><li><strong>版本档案</strong>：点击主菜单或暂停页的版本号，可以离线查看所有已记录版本的更新说明。可用键盘选择版本，关闭后焦点回到刚才的入口。</li><li><strong>赛制文案</strong>：首页和任务简报读取实际规则，常规赛 12 回合换边，先到 13 分获胜；12:12 进入加时。不改比赛判定或旧版本的历史文本。</li><li><strong>自查</strong>：旧版记录的规则仅对应旧快照；可点开的日志不等于切换到那个版本。后续版本计划见 路线图。</li></ul></article>
+<article data-release="V0.1.2.1" hidden><h3>V0.1.2.1 · 2026-12-19 — 贯穿反馈小修</h3><ul><li><strong>反馈</strong>：不再把武器穿透力显示为固定的穿墙层数。同一颗子弹在明视条件下实际命中多人才提示；不把多颗霰弹算成一发贯穿，不借此透露隔墙、隔烟或被闪白时的敌情。</li><li><strong>判定不变</strong>：保留业已实现的血量、护甲、材质与剩余穿透力规则，不强行限制为双杀。</li><li><strong>验收</strong>：离线 Edge 的 10 项针对用例通过，满甲胸口队列实测剩余血量 0/0/4/11/17，后排血量足够低时可一发全部击倒；友军和实墙停止续击。</li><li><strong>自查</strong>：一次穿透的人数不代表击倒数；比赛精彩片段也不能用来倒得全套伤害参数。下几版计划见 路线图。</li></ul></article>
+<article data-release="V0.1.2.0" hidden><h3>V0.1.2.0 · 2026-12-19 — B 点重划、贯穿与离线电台</h3><ul><li><strong>地图</strong>：B 外环在出生区附近即与主路分开，沿受掩护路线从另一侧进 B；中路、主路及两条 CT 回防入口保留。B 连接道新增 0.66 米真实缓坡；角色、AI、镜头、掉落物、C4、烟火和弹道共享地表。原型没有叠加楼层，也没有重画完整 A 区。见 地图设计。</li><li><strong>枪械</strong>：20 把枪均可在剩余能量允许时贯穿敌人；续击伤害递减，无法保证连续击倒。离线模式保持枪械不伤队友，队友身体会挡弹。曳光仅为画面提示，和实际伤害判定分开，普通枪与消音枪视觉反馈有所区别。</li><li><strong>电台</strong>：内置 12 条原创普通话语音，报告确实看见的敌情或 C4、时间和回合结果。防守方不因公共下包声提前得知点位；语音与字幕各自可关，全程离线。</li><li><strong>观战与投掷物</strong>：你阵亡且场上只剩 AI 时可切自由镜头；若有真人存活则锁回跟随，复活自动恢复正常操作。HE 能短暂打开烟雾视线，但不会让烟中的火重新烧起。</li><li><strong>Major</strong>：有公开依据的选手打法偏好扩至 141/160；其余 19 人未添加猜测性能力。原存档可继续用。</li><li><strong>验收</strong>：真实离线 HTML 验证两名满甲敌人连续被 AWP 击倒、第三人衰减存活、手枪续击及友军遮挡；验证浏览器实际启动内置电台音频、字幕开关、退菜单清场。立体坡、自由观战和含加时的 5v5 重开已另验收。</li></ul></article>
+<article data-release="V0.1.1.0" hidden><h3>V0.1.1.0 · 2026-12-19 — Major 大厅与竞技细节</h3><ul><li><strong>Major 大厅与档案</strong>：俱乐部卡片可按入场阶段筛选、搜选手和队伍；展开五名真实首发。赛事中心展示赛制、赛程、积分榜、淘汰轮次和真实历史比分（107 场系列赛、208 张已打地图），历史赛果与玩家征程分开。</li><li><strong>选手打法</strong>：从 18 人扩到 124 人。可确认的 T 方进攻与 CT 方防守位置分别建模，配枪服从经济，职责影响进点、支援、绕后、守点和补防选择；不照搬命中率，不给额外反应、伤害或视野。其余 36 人保留通用 AI。详见 Major 风格记录。</li><li><strong>对阵解释</strong>：能看到哪些阶段直邀跳过、何时可晋级或会出局，以及下一场为什么是 BO1、BO3 或 BO5。</li><li><strong>枪感和音效</strong>：20 把枪的点射和连发镜头后坐分开调校；精度散布仍独立。快换声音跟随每把枪的脱匣、入匣和收势，静音仍不泄漏声音，也不重播已经过去的动作。</li><li><strong>碰撞</strong>：四处市场雨棚和薄挂边的射线、投掷反弹改用实物轮廓及倾斜面；人眼高度通道不加空气墙。未改原路线或加入可走楼梯。</li><li><strong>发行限制</strong>：仍为离线单文件，系列赛只使用原创沙城地图；未实现真实地图池与禁选。</li></ul></article>
+<article data-release="V0.1.0.0" hidden><h3>V0.1.0.0 · 2026-12-19 — Major 锦标赛</h3><ul><li>新增独立 Major 生涯：2026 新加坡赛事 32 支真实参赛队伍、160 名首发比赛 ID 和公开姓名、32 枚内置队徽。可接替一位首发，用原 5v5 对局亲自打每局。</li><li>新增赛程、战绩、系列比分与奖杯。各队从对应邀请阶段入场，三阶段瑞士轮、八强单败、决赛 BO5；完成一局即保存本地进度。额外确认后才覆盖已有征程。</li><li>修复与优化：普通比赛和 Major 独立；结算不重复计图，返回赛程不会误重开；真实名单随队伍换边，观战和普通残局仍用原入口。</li><li>当前限制：系列赛复用同一张原创沙城地图，尚无地图禁选、季军赛或选手独立风格。详见 Major 模式。</li><li>验收范围：从选队到冠军的 17 项新模式用例与 74 项普通玩法用例通过；另测 32 份名单徽标与完整瑞士轮分组、续档及决赛边界。</li></ul></article>
+<article data-release="V0.0.4.0" hidden><h3>V0.0.4.0 · 2026-12-19 — 竞技重绘与操作打磨</h3><ul><li>新增：五档 AI 和画质、两侧开局选择、中立 5v5 观战、第一人称／跟随／自由飞行观战。添加 CT 拆弹钳掉落与拾取、普通和静音换弹。</li><li>玩法：采用 MR12 常规赛与 MR3 加时，重做回合经济、投掷物购买预算、整匣换弹。AWP 按命中部位、护甲和遮挡分别结算；实测 90.6 米无遮挡命中满甲胸口仍可一枪击倒。</li><li>修复：换边后战绩身份和历史阵营；去掉重复出生旗，修正若干空气墙、投掷物反弹和画面／实际射线不一致处。</li><li>优化：重新布置 A/B 进点与回防，重绘 UI、角色和武器，20 把可换弹武器都有逐枪第一人称换弹动作；重做烟火、准心和观战装备显示。</li><li>验收范围：无 Major 模式；原离线入口。重绘快照覆盖 74 项离线玩法与 66 项界面用例，按本发版另行核对版本号。</li></ul></article>
+<article data-release="V0.0.3.0" hidden><h3>V0.0.3.0 · 2026-12-19 · 回合判定、听觉 AI 与画质改造</h3><ul><li>按真实完成时刻处理同一模拟步内的拆弹/引爆竞争；只允许附近且未隔实体障碍的 CT 拆除，松手/换人重新计时；回合后下包获奖且不改结果。</li><li>视觉记忆与带误差的声音线索分开，墙体衰减脚步；隔烟听见拆除只锁定固定包点，不锁定玩家对象。普通、静步、蹲伏行动有不同的暴露与交战方式；常规换边与新一组加时重置对应经济及连败。</li><li>换枪退款恢复购买前武器和弹药；本轮已购的同槽装备以差额结算；满护甲时头盔按升级差价；支持双闪与逐枚退款；火焰伤害按标示半径判断。</li><li>自适应、清晰、流畅模式及日间/黄昏，暂停与买枪仅必要时重绘；打开菜单支持系统减少动态效果偏好；新增沙城四区导视、窗框和窗面合批。</li><li>入库了独立的规则测试、断网浏览器测试与真实操作冒烟测试。单文件仍可用 <code>file://</code> 启动，不安装运行依赖。</li></ul></article>
+<article data-release="V0.0.2.2" hidden><h3>V0.0.2.2 · 2026-12-18 · 迭代版本：性能优化（卡顿修复）/ 拆弹时间对齐 CS / 回合后下包保护</h3><blockquote>迭代位 +1（V0.0.2.1 → V0.0.2.2）。本轮针对「玩起来有点卡」做了一轮性能优化，并把拆弹时间对齐 CS:GO / CS2。</blockquote><h4>性能：卡顿修复</h4><ul><li><strong>静态场景按材质合并</strong>：新增 <code>mergeStaticWorld()</code>，在 <code>buildWorld()</code> 结束时把 <code>worldGroup</code> 中所有不透明静态网格（约 750 个）按材质合并为约 1 个批次 / 材质；场景网格 978 → 469，<strong>每帧 draw calls 1113 → 418（-62%）</strong>；透明与顶点色对象保持独立，排序与着色不受影响。</li><li><strong>阴影隔帧更新</strong>：<code>renderer.shadowMap.autoUpdate = false</code>，主循环每 2 帧刷新一次阴影（<code>needsUpdate = true</code>），阴影 pass 开销减半，视觉上无明显差异。</li><li><strong><code>updateSpotted</code> 节流</strong>：雷达侦察 / CT 轮转触发从每帧改为 12.5Hz（<code>0.08s</code> 间隔），省去每帧 敌人 × 队友 的全量视线扫描。</li></ul><h4>拆弹时间对齐 CS</h4><ul><li>无拆弹钳 <strong>10 秒</strong>（原 5 秒），拆弹钳 <strong>5 秒</strong>（原 2.5 秒）；<code>DEFUSE_TIME</code> / <code>DEFUSE_KIT_TIME</code>、HUD 拆弹提示、购买菜单描述、AI 拆弹决策与计时全部同步。</li></ul><h4>机制说明 / 修复</h4><ul><li><strong>回合结束后仍可下包</strong>：6 秒窗口内 T 方在包点安放照常 +$300；安放后的 C4 仍会继续读秒（符合 CS 机制——回合结果已定，炸弹只是继续滴答，6 秒窗口结束后随下一回合重置，不会重复结算）；回合结束也可捡回掉落的 C4 再去安放。</li><li>其余 V0.0.2.1 回归项保持通过。</li></ul><h4>验证</h4><ul><li>性能：draw calls 1113 → 418，静态世界网格 978 → 469（<code>&lt; 600</code> / <code>&lt; 400</code> 断言通过）。</li><li>功能：拆弹 10s / 拆弹钳 5s、拆弹钳购买、回合后安放 +$300 且炸弹继续读秒、回合结束可拾回 C4、AI 整回合模拟稳定、无控制台错误。</li></ul></article>
+<article data-release="V0.0.2.1" hidden><h3>V0.0.2.1 · 2026-12-18 · 迭代版本：AI 战斗行为与混烟 / 购买退款 / 拆弹钳 / 燃烧瓶与雷达 / 回合结束拾取保留 / 修复</h3><blockquote>迭代位 +1（V0.0.2.0 → V0.0.2.1）。本轮聚焦「让 AI 更像 CS 玩家」与购买/回合流程的体验补完，并修掉一个 CT 轮转崩溃。</blockquote><h4>AI：战斗行为更贴近 CS</h4><ul><li><strong>急停射击</strong>：AI 看到目标先停稳再开火，不再跑打；移动中开火精度 ×0.5，横移射击 ×0.72。</li><li><strong>蹲射</strong>：远距离对枪（&gt;12m）且处于守点状态时会蹲下，蹲射精度 ×1.12；近距离或推进中自动起身。</li><li><strong>点射间隙横移</strong>：只在连发间隙（<code>burstPause</code>）小幅侧移，开火瞬间站定；蹲下/安放/拆弹时不横移。</li><li><strong>静步潜行</strong>：T 接近包点最后 9m、CT 回防接近 C4 最后 11m 自动减速到 55%（约 2.3m/s）。</li><li><strong>混烟（烟雾记忆压制）</strong>：看到 / 听到 / 被报点的敌人被烟吞没后，按「性格 × 距离 × 难度」概率朝记忆位置打一个短点射（0.55–1.25 秒）；只打记忆位置，绝不追踪烟后实时位置；守点与突击型更愿意混烟；不会对记忆目标扔雷。</li><li><strong>卡死修复</strong>：两个 AI 迎面顶牛时加入切向错身；卡住检测阈值 0.85s → 0.5s，侧移优先选没被队友/墙挡住的一侧。</li><li><strong>战术剧本</strong>：T 方每回合随机抽取 <code>rush</code>（快攻）/ <code>split</code>（分路夹击）/ <code>default</code>（错峰推进），影响路线分配与等待节奏；CT 在非 stack 阵型时约 25% 概率让一名队员开局前压观察。</li></ul><h4>AI：回合结束智能拾取（并保留到下一回合）</h4><ul><li>6 秒窗口内按「价值 × 武器性格 ÷ 距离」评分挑选目标（不再只是最近最贵），会为远处的好枪（AWP / 步枪）跑动；队友已认领且更近的物品不抢。</li><li>拾取移动速度 4.6 → 5.4 m/s；捡到的枪与投掷物<strong>保留到下一回合</strong>（阵亡、半场换边、加时重置除外）。</li></ul><h4>购买与拆弹</h4><ul><li><strong>购买阶段退款</strong>：已购买且可退款的卡片显示「退款 +$xxx」，再次点击全额退款；买新枪覆盖同槽位时自动退还原枪；防弹衣与头盔组合包一并退；回合开始清空购买记录。</li><li><strong>拆弹钳（CT，$400）</strong>：拆弹时间 5 秒 → 2.5 秒；CT AI 从第 2 回合起约 55% 概率携带；阵亡后丢失；HUD 拆弹提示与进度同步显示。</li><li><strong>回合结束后仍可安放</strong>：6 秒自由窗口内 T 方在包点按住 E 仍可安放 C4，照常 +$300 安放奖励，回合结果不变（炸弹不进入倒计时）。</li></ul><h4>投掷物</h4><ul><li><strong>燃烧瓶范围扩大</strong>：半径 2.6m → 3.8m（对齐 CS2 约 150 units），火焰/焦痕/光源同步放大；雷达新增火区圆显示（含淡入淡出）。</li><li><strong>友方投掷物生效</strong>：高爆手雷、燃烧瓶、闪光弹对队友同样生效（移除 AI 投掷物的队友豁免）；AI 误伤队友或炸死自己不再记击杀/发奖励，改为系统播报。</li></ul><h4>修复</h4><ul><li>修复 CT 轮转时 <code>CT_REINFORCE[site][holdIdx]</code> 越界（<code>holdIdx</code> 2/3）导致 <code>planPath</code> 崩溃的问题：补全每个包点 4 个可站立增援点并加取模保护。</li><li>修复玩家被自己的燃烧瓶烧死时，击杀播报误显示「高爆手雷」。</li><li>回合结束后的空开火不再计入命中率统计。</li><li>击杀标签精简：移除「致盲」（击杀被闪目标），只保留「盲杀」（自己被闪时击杀）。</li><li>AWP 架点保留不再是 100%：按性格决定（狙击型 92% / 普通 82% / 突击型 66%），决定带 6–11 秒粘性避免反复摇摆。</li></ul><h4>验证</h4><ul><li>新功能验证 20 项全部通过：退款（单件 / 替换自动退 / 投掷物）、烟雾记忆压制、友方 HE / 燃烧 / 闪光、回合结束智能拾取与跨回合保留、急停 / 蹲射 / 点射间隙横移 / 静步、T 方战术剧本、拆弹钳（购买 / 退款 / 拆弹速度减半）、回合结束后安放奖励；无控制台错误。</li><li>既有回归 18 项全部通过（出生点视线、路线连通、CT 分点随机、回合结束移动 / 开火、AWP 决策、无穿烟感知、战绩情报、观战 HUD、高爆 / 燃烧 / 烟雾 / C4、加时换边、AI 整回合模拟）。</li></ul></article>
+<article data-release="V0.0.2.0" hidden><h3>V0.0.2.0 · 2026-12-17 · 特性版本：56×56 沙城扩建（四个新街区） / AI 站位与拾取智能化 / 高爆与燃烧瓶 / C4 爆炸伤害 / 观战双视角 / 界面焕新</h3><blockquote>tag <code>v0.0.2.0</code>。本轮把「地图扩容重设计」与一批玩法/AI/界面升级合并发布；场景与建模的深度细化（建筑立面、兵种外观、第一人称手臂、黄昏光照）顺延到 V0.0.2.1。</blockquote><h4>地图：48×48 → 56×56（112m × 112m）</h4><ul><li>原有布局整体平移 (+4,+4) 进入 56×56 网格（所有世界坐标保持有效），并在其外围新增 <strong>四个街区</strong>：</li><li><strong>CT 北庭院</strong>（21–42 列 × 1–6 行）：连接 CT 出生点、CT→A、CT→B 的新回防 / 轮转通道；</li><li><strong>A 侧庭院</strong>（50–55 列 × 28–45 行）：A 大道 ↔ 长道拐角的东侧迂回环线；</li><li><strong>T 南巷</strong>（11–43 列 × 50–54 行）：T 出生点背后的南侧广场，打通 B / A 两侧的横向转移；</li><li><strong>B 后巷</strong>（2–5 列 × 30–47 行 + 两条连接道）：通往 B 通道弯道与左下走廊的西侧绕后路线。</li><li>新增 3 组箱堆（NC1 / AC1 / SL1）、14 个单箱、1 个集市摊位与遮阳棚、4 条灯笼串、油桶与陶罐；T 方新增两条<strong>侧翼路线</strong>（A 庭院线、B 后巷线），slot 2 的 AI 会走侧翼；小地图与区域名同步（CT YARD / A YARD / S LANE / B ALLEY）。</li><li>回归：出生点互不可见 5576 对 + 北庭院/南巷对敌方出生点 0 可见；所有脚本点位、六条 T 路线、16 组关键连通路径全部通过；天际线、阴影范围、雾、菜单镜头与雷达路线随之放大。</li></ul><h4>AI：不再原地站桩</h4><ul><li><strong>动态守点 / 巡逻</strong>：CT 防守与 T 守包 AI 会围绕自己的锚点轮换站位、换角度观察，收到报点后滑到能观察或侧翼的位置，再回到锚点；到达新位置后朝向预期威胁方向，而不是死盯旧角度。</li><li>修复 CT 分点不均（玩家在 CT 时变成 1 A / 3 B），改为稳定的 2-2 分点；修复两个 AI 迎面顶牛的卡死（卡住时自动侧移并重新寻路）。</li></ul><h4>AI：智能拾取</h4><ul><li>回合中与回合结束后 AI 都会主动拾取：按「提升幅度 × 武器偏好（awp / rush / 通用）× 距离 × 风险（刚被报点、正在被射击、火焰中）× 需求（空弹匣 / 缺投掷物）」打分，并带每回合随机的“购物欲”；不会无脑去拿最贵的枪，拾取后会把旧枪留在地上。</li><li>回合结束 6 秒窗口内 AI 也会走过去捡掉落物。</li></ul><h4>投掷物</h4><ul><li><strong>高爆手雷大幅加强</strong>：10m 范围；4m 内基本必死（约 3.5m 内穿甲也死），4–6m 重伤，6–10m 递减；AI 投雷安全距离同步加大。</li><li><strong>新增燃烧瓶（Molotov，$400，数字键 7）</strong>：落地即碎，燃起 7 秒、半径 2.6m 的火区（约 30 dps，3.3 秒致死，无视护甲，可跳过火焰）；AI 会走出火区，巡逻 / 拾取会避开火焰；T 防守方会用燃烧瓶封锁 C4 逼拆；击杀与助攻照常结算。</li></ul><h4>C4 爆炸</h4><ul><li>爆炸对范围内所有人造成伤害：<strong>11m 内必死</strong>（穿甲也无效），11–30m 随距离衰减（有实体掩体则减伤 60%）；地面与雷达同时显示致命圈（红色）与衰减圈（浅色）。</li><li>血条采用 CS2 式反馈：受伤瞬间显示 <code>−伤害</code>，血条保留一段“残影”再收缩，并提示剩余生命；爆炸伤害另有提示条。</li><li>爆炸结算期间屏蔽回合结束判定，避免“全员阵亡”抢先结算。</li></ul><h4>观战</h4><ul><li>阵亡后观战队友支持 <strong>第三人称 / 第一人称</strong>（<code>V</code> 切换，<code>空格</code> 换人）：两种视角都显示队友的生命条、护甲、武器与当前动作（交火 / 换弹 / 投掷 / 拆弹 / 安放 / 拾取 / 移动 / 架枪）；第一人称显示队友自己的武器视角（后坐、换弹、投掷动作）与准星。</li></ul><h4>击杀信息</h4><ul><li>助攻会显示在击杀行上（“击杀者 + 助攻者 击杀了 受害者”）；</li><li>新增 <strong>穿墙 / 穿烟 / 致盲（击杀被闪目标）/ 盲杀</strong> 标签，击杀播报同步带这些标签。</li></ul><h4>AI 感知与战术补强</h4><ul><li><strong>近身感知</strong>：3.8m 内的敌人即使被烟或掩体遮挡也能察觉（听声），拆弹中的 AI 发现敌人贴脸会停止拆弹转为交火；</li><li><strong>穿烟扫射</strong>：T 防守方听到拆弹声后，即使烟雾遮蔽也会朝 C4 / 拆弹者方向射击（命中下降）；</li><li>修复 AI 投掷物在烟雾里“脸贴脸才发现敌人”的问题。</li></ul><h4>回合与胜负</h4><ul><li>修复 <strong>玩家打 T 时不被计入 T 方存活</strong> 的严重 Bug（队友全灭即判负）；胜负条件与 CS2 一致：未下包时任一方全灭立即结算，下包后只有 CT 全灭才直接判负（否则等拆除 / 引爆），并每帧兜底检查。</li></ul><h4>界面</h4><ul><li>界面焕新：新配色与圆角面板、顶栏 / 生命 / 弹药区重做、主菜单标题流光、军火库与卡片悬停效果、击杀信息与横幅的层次；底栏按键提示补充 <code>G</code> / <code>X</code>；主菜单文案更新为 112m 沙城与加时赛说明。</li></ul><h4>验证</h4><ul><li>无头 Edge <strong>47 项检查全部通过</strong>：56×56 布局与四个新街区连通、出生点互不可见、动态守点、AI 拾取（含“挑食”AI 不拿远处小幅升级）、回合后自由移动/开火（不造成伤害）、高爆致死半径与衰减、燃烧瓶（玩家投掷 / 燃烧致死 / 7 秒熄灭 / AI 封 C4）、C4 爆炸（致命圈 / 衰减伤害 / 血条读数 / 地面与雷达圈）、CS2 胜负条件五种情形、观战第一/第三人称、击杀标签与助攻显示、AI 整回合模拟；无控制台错误。</li></ul><h4>后续修订（仍为 V0.0.2.0，未升版本号 / 未发新 tag）</h4><ul><li><strong>CT 分点改为战术随机</strong>：每回合从 2-2 / 3A / 3B / 1A3B / 依 T 方意向堆叠中抽取，每个包点扩充到 4 个守点，杜绝重复站位；不再固定 2-2。</li><li><strong>残局换枪交给 AI 判断</strong>：不再有“残局瞄准加成”。架点 / 守远角时保留 AWP（一枪一个）；近点推进或敌人贴近且有确切线索时，按性格概率决定是否换成地上的步枪（突击型更愿意换，狙击手通常保留）。</li><li><strong>第三人称观战改为自由视角</strong>：鼠标可自由环绕观察，队友始终是焦点；<code>V</code> 仍可切换第一人称，视角切换不丢失自由角度。</li><li><strong>撤回穿烟透视式近身感知</strong>：烟与实体遮挡就是看不见；拆弹中的 AI 只根据“看得见的目标 / 近期报点或枪声”等确切线索判断是否撤离，之前“烟里贴脸自动警觉”的设定已删除；T 方听到拆弹声还保留穿烟扫射（声源线索）。</li><li><strong>战绩界面补齐</strong>：每个人（自己 / 队友 / 敌人）都显示<strong>武器 + 资金</strong>两列；敌方武器为未知情报，只有在己方亲眼看到其使用（或听到近处开枪）后才记录并显示，阵亡前从未被看到就显示「未知」。</li><li><strong>观战 HUD 跟随当前队友</strong>：切到哪名队友，左下生命 / 护甲、右下武器 / 弹药 / 投掷物与武器槽都显示该队友的实时状态；第一人称队友视角也同步显示其手中的武器与操作。</li></ul></article>
+<article data-release="V0.0.1.0" hidden><h3>V0.0.1.0 · 2026-12-17 · 特性版本：地图视线修正 / MR3 加时赛 / AI 战术与投掷物 2.0 / 烟雾与手雷物理重做 / 交互与 HUD 打磨</h3><blockquote>特性位 +1（迭代位归零）：本轮包含新系统（加时赛、AI 战术大脑、烟雾真实遮挡、回合后自由拾取窗口、设置持久化）与地图结构改动，属于「较大升级」。</blockquote><blockquote>tag <code>v0.0.1.0</code>。</blockquote><h4>地图</h4><ul><li><strong>修正出生点互视缺陷</strong>：在中路中段（列 21–26、行 18–19）加入 12m 宽的石砌隔墙（带窗、挂毯），两侧各留 2m 绕行小巷；CT 与 T 出生点之间 5576 对视线组合全部被阻断（自动化测试覆盖），开局不再能看到敌人动向。T 侧中路 A 路线同步改道西侧小巷。</li><li>其余脚本点位（出生点、包点、守点、增援点、AI 路线）全部保持连通，并新增连通性回归测试。</li></ul><h4>玩法</h4><ul><li><strong>MR3 加时赛</strong>：常规时间 8:8 进入加时（OT1）：双方换边、$10000 起手、每半场 3 回合、先取 4 个加时回合胜者赢下比赛；3:3 则进入 OT2（OTn），直至分出胜负。HUD 显示 <code>OT1 · R17</code>，结算标注「经过 N 次加时」。</li><li><strong>回合结束 6 秒自由窗口</strong>：回合结束后不再立即定身 —— 6 秒内可自由移动、切换武器、按 <code>E</code> 拾取敌人掉落的枪械/投掷物（保留到下一回合），期间不能开火；HUD 显示倒计时提示。</li><li><strong>主动丢枪与拾取循环</strong>：<code>G</code> 丢出当前主武器/手枪（保留余弹与备弹）或一枚投掷物；附近多个掉落物按 <code>X</code> 循环选择，<code>E</code> 拾取当前高亮项，提示显示 <code>1/3</code> 序号；拾取同款武器补弹并自动切回该枪。</li><li><strong>烟雾弹重做</strong>：12 秒、半径 3m、42 层浓烟体积（核心/中层/贴地裙边三层叠加，平均不透明度 0.79）；<strong>对真人玩家同样完全遮挡视线</strong> —— 相机与角色连线穿过烟幕时角色会被隐藏，离开烟幕或烟散后恢复（与 AI 视线的烟雾规则一致）。</li><li><strong>手雷物理修复（不再&quot;空气墙&quot;）</strong>：碰撞改为高度感知 —— 飞越木箱/摊位/货柜上方不再被弹回，可落在箱顶/摊顶/喷泉沿上滚动；墙体和障碍侧面在低于其顶部时才会反弹；贴墙投掷时出手点自动回拉到墙外，不会一出手就被弹回。投掷轨迹预览同步按高度与落点表面绘制。</li></ul><h4>AI</h4><ul><li><strong>拆弹决策智能化（含闪光）</strong>：拆弹中的 CT 会按「剩余时间余量 × 是否被闪 × 是否被压制 × 是否残血 × 敌人距离」实时决定 <code>commit / abort / fight</code>：时间不够就顶着闪光与交火硬拆；时间充裕但被闪且受威胁则松手后撤一步等视野恢复再回来拆；被闪但时间中等则继续摸黑拆；看得见敌人时先对枪（残局时间不足除外）。盲拆不再有新开限制之外的硬规则。</li><li><strong>战术投掷物 2.0</strong>：所有 AI（含队友与敌人）都会按局势使用三种投掷物，并带弹跳/滚动补偿的抛物线预演落点（误差按难度缩放）：</li><li>烟雾：CT 回防时向 C4 投烟掩护拆弹；T 安放后向 C4 投烟遮蔽回防；残血被压制时在敌我之间投烟并撤退。</li><li>高爆：T 向正在拆弹的 CT 投雷&quot;逼拆&quot;；对可见目标或刚消失的已知位置（掩体后）投雷，避开队友。</li><li>闪光：对可见目标或队友报点的位置投闪，随后<strong>真的会推进</strong>（<code>pushUntil</code> → 走到被闪位置附近）；残血被压制且无烟时直接选择后撤。</li><li><strong>团队战术</strong>：T 方错峰入场（持包者与尖兵先出，支援位在路口等待 1–5 秒再跟进）；T 防守方<strong>听到拆弹声会向 C4 集结</strong>（选择 C4 附近落点推进）；CT 回防拆弹被闪/被压制退出后会走回 C4 继续拆。</li><li>难度影响投掷精度与使用概率；AI 开局携带的投掷物更丰富（闪光/高爆/烟雾）。</li></ul><h4>界面与反馈</h4><ul><li><strong>准星自定义</strong>：5 种颜色、间隙 2–14、长度 3–12、中心点开关、开镜是否隐藏、投掷轨迹预览开关 —— 全部在暂停面板调整并自动保存（<code>localStorage</code>），灵敏度/音量/难度/轨迹/准星一并持久化，刷新后恢复。</li><li>修复 CSS 变量设置方式（<code>style[&#39;--gap&#39;]</code> 无效）导致的动态准星扩散从未生效的问题。</li><li>HUD 武器区新增<strong>穿透标签</strong>（可穿透 N 层 / 不可穿箱，按 0.8/层计算）；弹匣 ≤25% 时弹药数字脉冲告警；击杀播报加入<strong>武器图标</strong>；计分板新增<strong>伤害</strong>列（按实际扣血计算，不记溢出伤害）。</li><li>拾取高亮动画（光环旋转/发光/缩放）、<code>X 切换拾取</code> 提示与序号、回合结束倒计时提示、<code>G</code> 丢枪与 <code>X</code> 切换按键提示（HUD 底栏与主菜单操作表同步）。</li><li>被击中的 AI 有受击后仰抖动、护甲火花与音效；不同材质（石材/木材/金属）的弹孔与碎屑颜色不同；阵亡瞬间增加轻微弹起；第一人称武器加入待机呼吸、弹簧平滑与投掷物拉环扭转动作。</li></ul><h4>性能与工程</h4><ul><li>新增<strong>障碍物栅格空间哈希</strong>：<code>circleBlocked / losClear / physicalBlockedAt</code> 只检测所在格子的障碍（50 个障碍不再全表扫描），AI 寻路/视线与移动碰撞显著减负；雷达重绘节流到约 22FPS。</li><li>设置读写、渲染循环与测试接口整理；新增 <code>GAME_VERSION</code>、<code>__DP.version</code>；调试接口补充 <code>defuseDecision / botConsiderGrenade / botLobPlan / dropCurrentWeapon / spawnSmoke / groundHeightAt</code> 等。</li><li>回归：无头 Edge 82 项检查全部通过（地图出生点互不可见 5576 对 + 连通性、版本号、准心/弹道、AWP 开镜、材质射线、掉落/拾取循环/丢枪/助攻/AI 投掷、鼠标转向、轨迹预览、AI 拆弹决策与集成、AI 战术六项、设置持久化与刷新恢复、常规时间 9 分 / 8:8 加时 / OT2、6 秒回合后拾取、手雷高度碰撞与箱顶停驻、烟雾遮挡与视觉密度、AI 整回合模拟）。</li></ul></article>
+<article data-release="V0.0.0.3" hidden><h3>V0.0.0.3 · 2026-12-17 · 双阵营 MR17 / 助攻 / 掉落拾取 / AI 强化 / 准心与碰撞修复</h3><blockquote>第一个纳入 Git 的版本（tag <code>v0.0.0.3</code>）。V0.0.0.1、V0.0.0.2 为此前的迭代，回溯记录于下方。</blockquote><h4>新增</h4><ul><li><strong>MR17 赛制与半场换边</strong>：每半场 8 回合、先胜 9 分（8:8 时第 17 回合决胜）；半场结束玩家与全部 AI 换边，比分、连败补贴、经济（$800）与阵营模型全部对调。</li><li><strong>完整 T 方玩法</strong>：T 方专属军火库（Glock-18、MAC-10、Galil AR、AK-47、SG 553 等 18 个购买项）；玩家作为 T 时固定携带 C4，可在 A / B 任一包点按住 <code>E</code> 安放（+$300），阵亡后掉落并可拾回。</li><li><strong>助攻系统</strong>：对敌人造成 ≥40 伤害但未击杀 → 玩家 +$300、助攻 +1、击杀播报「助攻 xxx +$300」；AI 同样记助攻；计分板与结算新增助攻数据。</li><li><strong>掉落与拾取</strong>：AI 阵亡掉落枪械（保留剩余弹匣与备弹）与全部剩余投掷物；<code>E</code> 拾取，同款补弹、异款换枪并掉回旧枪，投掷物每种上限 2 枚。</li><li><strong>子弹穿透</strong>：每把武器带穿透值，可击穿木箱、军品箱堆、单箱与集市摊位（每层伤害 ×0.62，最多 3 层）；墙体、货柜、喷泉不可穿透。</li><li><strong>AI 强化</strong>：目标呼喊共享（16m）、枪声警觉（22m）、队友挡枪线停火、HE / 闪光 / 烟雾投掷（抛物线 + 避让队友）、战斗侧移、38% 弹匣安全换弹、残局强拆规则（炸弹 &lt;7s 且无近身敌人）；闪光不再打断正在进行的拆弹。</li><li><strong>地图掩体</strong>：集市广场新增木箱堆 <code>MK1</code>，T 出生点、A/B 包点与角落新增 6 个单箱掩体（避开 AI 主路线并通过连通性测试）。</li><li><strong>界面</strong>：CT / T 双主题 HUD（生命、弹药、雷达、观战、横幅配色随阵营切换）、换边横幅、比分跳动动画、C4 携带脉冲指示、安放 / 拆弹 / 拾取提示。</li><li><strong>版本号</strong>：游戏内（加载页、主菜单右上与页脚、暂停面板）显示版本号，<code>package.json</code> 为唯一版本源，由 <code>build.mjs</code> 自动注入。</li></ul><h4>修复</h4><ul><li>子弹与准心不一致：开火先读取镜头当前朝向（开镜后同为准心）再施加本发后坐力；站立首发散布钳至极小值。</li><li>旋转视角卡住：偏航角归一化到 <code>[-π, π]</code>；忽略指针锁定瞬间的超大 <code>movementX/Y</code> 尖峰；取消 180px 硬截断避免高速甩枪丢步；自由鼠标模式贴边持续转向，点击 / 按键自动重新锁定。</li><li>空气墙：移动碰撞、AI 视线、子弹射线、手雷反弹统一改用障碍物精确外形，不再把整格方块视作实心墙。</li><li>回合奖励、胜负判定、观战、雷达、AI 敌我判断原先把玩家或阵营写死为 CT 的问题。</li><li>结算统计网格在 10 项数据下最后一行留空、观战提示与队伍不符、T 方军火库标题未切换等界面问题。</li></ul><h4>验证</h4><ul><li>无头 Edge 回归 72 项全部通过：地图连通性（20 条路径）、真实点击开始与 <code>B</code> 键购买、四向 + 俯仰 + AWP 开镜的准心命中、墙体 / 木箱 / 货柜射线、掉包拾取 / 换枪 / 助攻 / AI 扔雷、鼠标转向与边缘转向、8 回合换边 → 9 分获胜、8:8 第 17 回合、玩家安放 / 拆弹、3 局纯 AI 对战；全程无控制台错误。</li></ul></article>
+<article data-release="V0.0.0.2" hidden><h3>V0.0.0.2 · 2026-12-17 · 48×48 大地图 / 20 把枪械 / 精细化建模（回溯记录）</h3><ul><li>地图从 36×36 扩至 <strong>48×48（96m × 96m）</strong>：新增中路集市广场（喷泉、两处摊位、灯串、遮阳棚）、A 连接、B 窗口房、长道拐角庭院与 T 出生点广场。</li><li>武器扩充到 15 把（Five-SeveN、UMP-45、MP5-SD、P90、M4A1-S、AUG 开镜、SSG 08、MAG-7 霰弹枪）；AI 加入 Galil AR、MAC-10；军火库改为横向卡片。</li><li>第一人称武器与手部、AI 角色装备大幅细化；新增喷泉、摊位、油桶、陶罐、灯笼串与 6 张凹凸贴图；静态几何与 AI 部件合并批次优化。</li><li>修复：旧边界钳制、闪光只影响单一阵营、C4 拾取者阵亡无人接替、回合结束残留动画、暂停 / 结算重开丢失自由鼠标模式、购买阶段误开镜 / 装填、门楼立柱无碰撞等。</li></ul></article>
+<article data-release="V0.0.0.1" hidden><h3>V0.0.0.1 · 2026-12-17 · 初版（回溯记录）</h3><ul><li>首个可玩版本：单文件 <code>index.html</code>，内联 Three.js r160，36×36 沙城地图，5v5 爆破（玩家 + 4 名 CT AI vs 5 名 T AI），先胜 5 回合。</li><li>武器：USP-S、P250、沙漠之鹰、MP9、FAMAS、M4A4、AWP、匕首 + 高爆 / 闪光 / 烟雾弹 + 护甲；经济与购买菜单、C4 安放 / 拆除、雷达、计分板、暂停与结算。</li><li>全程序化 Canvas 纹理与 WebAudio 音效，A* 寻路 AI，无外部依赖、离线可玩。</li></ul></article></div>
+  </dialog>
+
+
   <div id="toast" class="hidden"></div>
 
   <div id="loading">
@@ -1459,7 +1523,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
       <div class="brand-mark big">DP</div>
       <div class="load-title">DUST PROTOCOL</div>
       <div class="load-sub">正在生成沙城战区…</div>
-      <div class="load-ver">V0.1.2.1</div>
+      <div class="load-ver">V0.1.2.2</div>
       <div class="load-bar"><i></i></div>
     </div>
   </div>
@@ -1518,7 +1582,7 @@ const PLAYER_RADIUS = 0.4;
 const EYE_STAND = 1.66;
 const EYE_CROUCH = 1.12;
 
-const GAME_VERSION = 'V0.1.2.1';
+const GAME_VERSION = 'V0.1.2.2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
@@ -10513,7 +10577,7 @@ function resetForOvertime() {
   G.justSwapped = true;
 }
 
-// 常规时间 8:8 → 加时赛 OT1（MR3：每半场 3 回合，先取 4 个加时回合胜者赢下比赛；3:3 则再打一个加时）
+// After a tied regulation, play MR3 overtime (first to four; repeat on ties).
 function startOvertime() {
   G.ot = 1; G.otScore = { CT: 0, T: 0 }; G.otHalf = 1; G.otRoundInHalf = 0;
   resetForOvertime();
@@ -13395,6 +13459,42 @@ function releaseGamePhysical(physical) {
 }
 
 
+/* ===== src/js/release-notes.js ===== */
+// Native modal keeps keyboard focus in the offline version history.
+function initReleaseNotes(){
+  const dialog=$('releaseDialog'), select=$('releaseVersion'), body=$('releaseBody');
+  if(!dialog||!select||!body)return;
+  const articles=[...body.querySelectorAll('[data-release]')];
+  let trigger=null;
+  function showVersion(id){
+    for(const article of articles)article.hidden=article.dataset.release!==id;
+    body.scrollTop=0;
+  }
+  select.addEventListener('change',()=>showVersion(select.value));
+  for(const button of document.querySelectorAll('[data-open-release-notes]'))button.addEventListener('click',()=>{
+    if(dialog.open)return;
+    trigger=button;
+    select.value=articles.some(article=>article.dataset.release===GAME_VERSION)?GAME_VERSION:articles[0]?.dataset.release||'';
+    showVersion(select.value);
+    dialog.showModal();
+    select.focus();
+  });
+  function close(){
+    if(!dialog.open)return;
+    dialog.close();
+    trigger?.focus();
+    trigger=null;
+  }
+  $('releaseClose').addEventListener('click',close);
+  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  dialog.addEventListener('keydown',event=>{
+    // Escape closes this dialog, never the game pause screen beneath it.
+    if(event.key==='Escape'){event.preventDefault();close();}
+    event.stopPropagation();
+  });
+}
+
+
 /* ===== src/js/ui.js ===== */
 /* ============================================================
    DUST PROTOCOL — HUD, radar, menus, input & pointer lock
@@ -13547,6 +13647,10 @@ function initUI() {
   for (const el of document.querySelectorAll('[data-match-format]')) {
     el.textContent = `MR${HALF_ROUNDS} · ${HALF_ROUNDS} 回合换边 · ${HALF_ROUNDS}:${HALF_ROUNDS} 进入 MR${OT_HALF_ROUNDS} 加时`;
   }
+  for (const el of document.querySelectorAll('[data-match-summary]')) {
+    el.textContent = `常规赛每 ${HALF_ROUNDS} 回合换边，先拿 ${MATCH_WIN} 胜；${HALF_ROUNDS}:${HALF_ROUNDS} 进入 MR${OT_HALF_ROUNDS} 加时（每半场 ${OT_HALF_ROUNDS} 回合，先拿 ${OT_WIN} 胜）。`;
+  }
+  initReleaseNotes();
   initBindingUI();
   loadStartingSidePreference();
   syncSettingsUI();

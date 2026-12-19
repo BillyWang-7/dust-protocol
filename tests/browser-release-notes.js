@@ -1,0 +1,30 @@
+(() => {
+  const d=__DP,assert=(ok,msg)=>{if(!ok)throw Error(msg);checks.push(msg);},checks=[];
+  d.quitToMenu();
+  const chips=[...document.querySelectorAll('#menu [data-open-release-notes]')];
+  const dialog=document.querySelector('#releaseDialog'),picker=document.querySelector('#releaseVersion');
+  const shown=()=>dialog.querySelector('[data-release]:not([hidden])');
+  const summary=[...document.querySelectorAll('#menu [data-match-summary]')].map(x=>x.textContent);
+  assert(chips.length===2&&chips.every(c=>c.textContent===d.version),'both version chips are real clickable buttons');
+  assert(summary.length===2&&summary.every(s=>s.includes('12 回合换边')&&s.includes('13 胜')&&s.includes('12:12')&&s.includes('MR3')),'intro and mission briefing show runtime MR12 rules');
+  chips[0].focus();chips[0].click();
+  assert(dialog.open&&dialog.matches(':modal')&&document.activeElement===picker,'header chip opens a native modal focused on version picker');
+  assert(picker.value===d.version&&shown().dataset.release===d.version&&picker.options[0].value===d.version,'current release is default and newest is first');
+  const entries=[...dialog.querySelectorAll('[data-release]')].map(a=>a.dataset.release);
+  assert(entries.length>=13&&entries.join()===Array.from(picker.options,o=>o.value).join(),'every embedded edition is browseable with a matching option');
+  picker.selectedIndex=picker.options.length-1;picker.dispatchEvent(new Event('change'));
+  assert(shown().dataset.release==='V0.0.0.1'&&shown().textContent.trim().length>25,'oldest release is present with the actual notes');
+  picker.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+  assert(!dialog.open&&document.activeElement===chips[0]&&d.G.state==='menu','Escape closes only the modal and restores the invoking focus');
+  chips[1].focus();chips[1].click();
+  assert(dialog.open&&picker.value===d.version,'footer entrance opens current version again');
+  document.querySelector('#releaseClose').click();
+  assert(document.activeElement===chips[1],'close button restores footer focus');
+  d.startMatch({startingSide:'CT'});d.pauseGame();
+  const pauseButton=document.querySelector('#pause [data-open-release-notes]');
+  assert(d.G.paused&&!!pauseButton,'pause page exposes version history without starting play');
+  pauseButton.focus();pauseButton.click();
+  picker.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));
+  assert(d.G.paused&&!dialog.open&&document.activeElement===pauseButton,'Escape returns to pause, not live gameplay');
+  return {versions:entries.length,checks};
+})()

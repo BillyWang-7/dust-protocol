@@ -1003,3 +1003,27 @@ input[type=range]::-webkit-slider-thumb{background:var(--ops-signal);box-shadow:
 .hub-path-steps small,.hub-fixture .hub-fixture-reason{font-size:10px;color:#b9d5d0;}
 .hub-fixture .hub-fixture-reason{margin-top:6px;border-top:1px solid #506268;padding-top:5px;}
 @media(max-width:480px){.hub-path-steps{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Offline history dialog. Native dialog provides modal focus and an inert background. */
+button.ver-tag[data-open-release-notes]{cursor:pointer;color:inherit;background:none;border:0;border-bottom:1px solid currentColor;font:inherit;padding:0 1px;}
+button.ver-tag[data-open-release-notes]:hover{color:var(--amber-soft,#ffd899);}
+button.ver-tag[data-open-release-notes]:focus-visible,.release-dialog :focus-visible{outline:2px solid var(--amber-soft,#ffd899);outline-offset:3px;}
+.release-dialog{width:min(720px,calc(100vw - 28px));max-height:calc(100dvh - 28px);margin:auto;padding:0;color:#f7e8cf;background:#171511;border:1px solid #8c7145;border-radius:12px;box-shadow:0 18px 70px #000c;overflow:hidden}
+.release-dialog[open]{display:flex;flex-direction:column;}
+.release-dialog::backdrop{background:#0c0a07c9;}
+.release-head,.release-picker{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #ffffff22;}
+.release-head h2{margin:.22rem 0 0;font-size:1.25rem;}
+.release-head small,.release-picker label{color:#d6b47d;}
+.release-head .btn-ghost{min-height:38px;white-space:nowrap;}
+.release-picker{justify-content:flex-start;padding-block:10px;}
+.release-picker select{flex:1;min-width:0;color:#f7e8cf;font:inherit;background:#262017;border:1px solid #8c7145;border-radius:4px;padding:8px;}
+.release-body{padding:16px 20px;overflow:auto;overscroll-behavior:contain;line-height:1.65;}
+.release-body h3{margin:0 0 .6em;color:#ffdb9b;font-size:1.10rem}
+.release-body h4{margin:1em 0 .25em;color:#ffdb9b;}
+.release-body p,.release-body ul,.release-body blockquote{margin:.55em 0;}
+.release-body ul{padding-inline-start:1.4em;}
+.release-body blockquote{padding-inline-start:.75em;border-inline-start:2px solid #8c7145;color:#d6b47d;}
+.release-body pre{white-space:pre-wrap;overflow-wrap:anywhere;}
+.release-body code{color:#ffdb9b;overflow-wrap:anywhere;}
+.release-body li + li{margin-top:.35em;}
+@media(max-width:480px){.release-head,.release-picker,.release-body{padding-inline:12px;}.release-picker{align-items:flex-start;flex-direction:column;}.release-picker select{width:100%;}}

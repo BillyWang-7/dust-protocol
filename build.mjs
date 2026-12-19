@@ -32,6 +32,7 @@ const jsFiles = [
   'src/js/bots.js',
   'src/js/runtime-clock.js',
   'src/js/input-bindings.js',
+  'src/js/release-notes.js',
   'src/js/ui.js',
   'src/js/major-styles.js',
   'src/js/major-hub.js',
@@ -46,15 +47,57 @@ game = game.replace(/<\/script/gi, '<\\/script');
 let three = read('vendor/three.min.js').replace(/^console\.warn\(/, 'void (');
 three = three.replace(/<\/script/gi, '<\\/script');
 
+// Release history is part of the single-file build, never fetched at runtime.
+const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+function releaseInline(line){
+  return escapeHtml(line)
+    .replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+}
+function renderReleaseBody(content){
+  let html='', list=false, code=false, raw=[];
+  function endList(){if(list){html+='</ul>';list=false;}}
+  for(const line of content.split('\n')){
+    if(/^\s*`{3}/.test(line)){
+      endList();
+      if(code){html+='<pre>'+escapeHtml(raw.join('\n'))+'</pre>';raw=[];}
+      code=!code;continue;
+    }
+    if(code){raw.push(line);continue;}
+    const bullet=/^\s*[-*+]\s+(.+)$/.exec(line);
+    if(bullet){if(!list){html+='<ul>';list=true;}html+='<li>'+releaseInline(bullet[1])+'</li>';continue;}
+    endList();
+    if(!line.trim()||/^\s*(?:---+|\*\*\*)\s*$/.test(line))continue;
+    const head=/^#{3,6}\s+(.+)$/.exec(line), quote=/^>\s*(.+)$/.exec(line);
+    if(head)html+='<h4>'+releaseInline(head[1])+'</h4>';
+    else if(quote)html+='<blockquote>'+releaseInline(quote[1])+'</blockquote>';
+    else html+='<p>'+releaseInline(line)+'</p>';
+  }
+  endList();
+  if(code&&raw.length)html+='<pre>'+escapeHtml(raw.join('\n'))+'</pre>';
+  return html;
+}
+function releaseHistory(markdown) {
+  const headings=[...markdown.matchAll(/^##\s+\[(V\d+(?:\.\d+){3})\]([^\n]*)$/gm)];
+  if(!headings.length||new Set(headings.map(m=>m[1])).size!==headings.length)
+    throw Error('CHANGELOG.md must contain unique four-part version headings');
+  return headings.map((m,i)=>({version:m[1],label:m[2].trim().replace(/^\s*[—–-]\s*/,''),content:markdown.slice(m.index+m[0].length,headings[i+1]?.index)}));
+}
+const releases=releaseHistory(read('CHANGELOG.md'));
+const releaseOptions=releases.map(r=>'<option value="'+r.version+'">'+escapeHtml(r.version+(r.label?' · '+r.label:''))+'</option>').join('\n');
+const releaseContent=releases.map(r=>'<article data-release="'+r.version+'" hidden><h3>'+escapeHtml(r.version+(r.label?' · '+r.label:''))+'</h3>'+renderReleaseBody(r.content)+'</article>').join('\n');
 const css = read('src/style.css');
 let html = read('src/index.template.html');
-for (const marker of ['/*__CSS__*/','/*__THREE__*/','/*__GAME__*/']) {
+for (const marker of ['/*__CSS__*/','/*__THREE__*/','/*__GAME__*/','/*__RELEASE_OPTIONS__*/','/*__RELEASE_CONTENT__*/']) {
   if (html.split(marker).length !== 2) throw new Error('Expected one template marker: '+marker);
 }
 html = html.replace('/*__CSS__*/', () => css);
 html = html.replace('/*__THREE__*/', () => three);
 html = html.replace('/*__GAME__*/', () => game);
 html = html.replace(/__VERSION__/g, version);
+html = html.replace('/*__RELEASE_OPTIONS__*/', () => releaseOptions);
+html = html.replace('/*__RELEASE_CONTENT__*/', () => releaseContent);
 
 // Verify that the whole packed game parses before replacing the double-click entry.
 new Function(game);
