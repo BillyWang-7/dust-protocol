@@ -185,3 +185,7 @@ node build.mjs        # 或 npm run build：把 src/ 合并内联成单文件 in
 ## 公开归档说明
 
 本仓库保留全部 19 个历史版本标签，清理私人路径和 Git 身份，保留原版队徽、赛事来源和非官方声明；原工程序列不变。提交哈希因脱敏发生变化。详情见 [PUBLIC-ARCHIVE.md](PUBLIC-ARCHIVE.md)。
+
+## 在线试玩
+
+[直接打开《沙城协议》](https://billywang-7.github.io/dust-protocol/)（Chrome / Edge，建议电脑键鼠）。历史离线版本在 [Releases](https://github.com/BillyWang-7/dust-protocol/releases)。
